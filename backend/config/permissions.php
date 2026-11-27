@@ -58,6 +58,9 @@ return [
         'agents.manage' => 'Créer un agent, rattacher un joueur, suspendre un agent (motif)',
         'commissions.view' => 'Consulter les commissions des agents',
         'commissions.manage' => 'Modifier les taux de commission (double validation)',
+        // V2-G04 (#232) : réclamations des joueurs (décision de Rubly du 2026-11-22).
+        'complaints.view' => 'Consulter les réclamations (file, fiche, pièces jointes)',
+        'complaints.manage' => 'Traiter une réclamation : répondre, changer le statut (motif), attribuer',
     ],
 
     'roles' => [
@@ -68,6 +71,7 @@ return [
             'settings.update', 'responsible_gaming.view', 'aml.view', 'audit.view', 'audit.export', 'roles.manage',
             'kyc.view', 'kyc.approve', 'kyc.reject',
             'risk.manage', 'agents.view', 'agents.manage', 'commissions.view', 'commissions.manage',
+            'complaints.view', 'complaints.manage',
         ],
         'operations' => [
             'dashboard.view', 'events.view', 'markets.suspend', 'events.update', 'odds.override', 'results.enter', 'results.approve',
@@ -77,22 +81,23 @@ return [
             'dashboard.view', 'events.view', 'settlement.run', 'settlement.approve', 'users.view',
             'users.view_personal_data', 'tickets.view', 'ledger.view', 'finance.correct', 'finance.approve', 'aml.view',
             'audit.view', 'audit.export', 'commissions.view', 'commissions.manage',
+            'complaints.view', // lecture seule (réclamations liées à une transaction)
         ],
         'support' => [
             'dashboard.view', 'events.view', 'users.view', 'users.suspend', 'tickets.view',
-            'kyc.view', 'kyc.approve',
+            'kyc.view', 'kyc.approve', 'complaints.view', 'complaints.manage',
         ],
         'compliance' => [
             'dashboard.view', 'events.view', 'users.view', 'users.view_personal_data', 'users.suspend',
             'tickets.view', 'ledger.view', 'settings.view', 'responsible_gaming.view',
             'responsible_gaming.manage', 'aml.view', 'aml.review', 'audit.view', 'audit.export',
-            'kyc.view', 'kyc.approve', 'kyc.reject',
+            'kyc.view', 'kyc.approve', 'kyc.reject', 'complaints.view', 'complaints.manage',
         ],
         // V2-G03 : plafonds de risque (paramètres du groupe Risque seulement), exposition, AML, mise maximale d'un
         // joueur, suspension d'un marché ; ni ledger ni corrections financières.
         'risk_fraud' => [
             'dashboard.view', 'events.view', 'markets.suspend', 'users.view', 'tickets.view', 'settings.view',
-            'risk.manage', 'aml.view', 'aml.review', 'audit.view', 'audit.export',
+            'risk.manage', 'aml.view', 'aml.review', 'audit.view', 'audit.export', 'complaints.view', 'complaints.manage',
         ],
         // V2-G03, D-13 : agents et commissions en consultation ; ni ledger global ni taux de commission.
         'agent_manager' => [
