@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { digitsOnly } from './phone';
+import { digitsOnly, phoneInput } from './phone';
 
 describe('digitsOnly', () => {
   it('garde un numéro local déjà propre', () => {
@@ -23,7 +23,21 @@ describe('digitsOnly', () => {
     expect(digitsOnly('5091234')).toBe('5091234');
   });
 
-  it('tronque à 8 chiffres au-delà (saisie trop longue, hors cas de l\'indicatif)', () => {
-    expect(digitsOnly('123456789012')).toBe('12345678');
+  it('ne coupe pas une saisie trop longue : le serveur répond « 8 chiffres » au lieu d\'un compte inconnu', () => {
+    expect(digitsOnly('123456789')).toBe('123456789');
+  });
+});
+
+describe('phoneInput', () => {
+  it('laisse taper l\'indicatif chiffre par chiffre jusqu\'au bout, puis le retire', () => {
+    let value = '';
+    for (const key of '50936050310') value = phoneInput(value + key);
+    expect(value).toBe('36050310');
+  });
+
+  it('garde les chiffres seulement, 11 au plus', () => {
+    expect(phoneInput('34 12-34 56')).toBe('34123456');
+    expect(phoneInput('123456789012')).toBe('12345678901');
+    expect(phoneInput('+509 34 12 34 56')).toBe('34123456');
   });
 });
