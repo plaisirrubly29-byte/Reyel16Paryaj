@@ -145,7 +145,8 @@ class KycService
     /** @throws ApiException kyc_required */
     public function assertCanDeposit(User $player, int $amountMinor): void
     {
-        if ($player->kyc_status === KycStatus::Approved) {
+        // KYC facultatif pour les dépôts (KYC_REQUIRED_FOR_DEPOSITS=false) : aucun seuil.
+        if (! config('kyc.deposits_require_kyc') || $player->kyc_status === KycStatus::Approved) {
             return;
         }
 

@@ -9,8 +9,10 @@ export type KycDocumentType = 'cin' | 'passport' | 'driving_licence' | 'nif';
 export type KycState = {
   status: KycStatus;
   verified_at: string | null;
-  /** Cumul des dépôts autorisés sans identité vérifiée. */
-  deposit_threshold: Money;
+  /** Cumul des dépôts autorisés sans identité vérifiée ; null : le KYC ne bloque aucun dépôt. */
+  deposit_threshold: Money | null;
+  /** true : un retrait exige une identité vérifiée. */
+  required_for_withdrawal: boolean;
   latest_submission: {
     id: string;
     document_type: KycDocumentType;

@@ -68,9 +68,12 @@ class AdminWalletController extends Controller
         $type = LedgerEntryType::from($data['type']);
         $actor = $request->user();
 
-        // V2-C03 : retrait seulement avec une identité vérifiée ; dépôts libres jusqu'au seuil kyc.deposit_threshold_minor.
+        // V2-C03 : retrait avec une identité vérifiée si PAYMENTS_WITHDRAWALS_REQUIRE_KYC (comme les retraits du joueur) ;
+        // dépôts libres jusqu'au seuil kyc.deposit_threshold_minor si KYC_REQUIRED_FOR_DEPOSITS.
         if ($type === LedgerEntryType::Withdrawal) {
-            $kyc->assertCanWithdraw($user);
+            if (config('payments.withdrawals.require_kyc')) {
+                $kyc->assertCanWithdraw($user);
+            }
         } else {
             $kyc->assertCanDeposit($user, $data['amount_minor']);
         }

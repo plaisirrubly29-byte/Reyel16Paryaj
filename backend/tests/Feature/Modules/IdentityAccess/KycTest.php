@@ -211,6 +211,23 @@ class KycTest extends TestCase
         $this->walletOperation($super, 'deposit', 50_000_00)->assertCreated();
     }
 
+    public function test_an_optional_kyc_blocks_neither_deposits_nor_withdrawals(): void
+    {
+        // Choix de Rubly (2026-11-30) : le KYC aide à vérifier un compte, il ne bloque rien.
+        config(['kyc.deposits_require_kyc' => false, 'payments.withdrawals.require_kyc' => false]);
+        $super = $this->admin(RoleSlug::SuperAdmin);
+
+        $this->walletOperation($super, 'deposit', 6_000_00)->assertCreated();
+        $this->walletOperation($super, 'deposit', 9_000_00)->assertCreated(); // au-delà des 10 000 HTG cumulés
+        $this->walletOperation($super, 'withdrawal', 100_00)->assertCreated(); // sans identité vérifiée
+
+        $this->actingAs($this->player)->getJson('/api/v1/me/kyc')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'none')
+            ->assertJsonPath('data.deposit_threshold', null)
+            ->assertJsonPath('data.required_for_withdrawal', false);
+    }
+
     public function test_admins_do_not_submit_a_kyc_file(): void
     {
         $this->submit(as: $this->admin(RoleSlug::Support))->assertStatus(422)->assertJsonPath('error.code', 'kyc_not_for_admins');
