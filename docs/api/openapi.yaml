@@ -337,7 +337,8 @@ paths:
       description: |
         V2-C03. status : none (aucun dossier), pending (en revue), approved, rejected (le joueur peut envoyer un
         nouveau dossier). rejection_reason : motif du dernier refus, à montrer au joueur. deposit_threshold : cumul
-        des dépôts autorisés sans identité vérifiée ; tout retrait exige un KYC validé.
+        des dépôts autorisés sans identité vérifiée (null : le KYC ne bloque aucun dépôt) ; required_for_withdrawal : un
+        retrait exige un KYC validé. KYC facultatif (les deux réglages coupés) : il aide à vérifier un compte sans rien bloquer.
       x-task: V2-C03
       security: [{ sessionCookie: [] }]
       responses:
@@ -1967,9 +1968,9 @@ paths:
         ou est payé auprès de l'opérateur, puis l'opération est inscrite au ledger (écriture deposit ou withdrawal).
         Compte administrateur : 422 not_a_player. Retrait supérieur au solde : 422 insufficient_funds ; solde gelé :
         423 wallet_frozen. Audit : wallet.deposited / wallet.withdrawn.
-        KYC (V2-C03) : 422 kyc_required pour tout retrait sans identité vérifiée (details.kyc_status), et pour un dépôt
-        qui porterait le cumul des dépôts au-delà de kyc.deposit_threshold_minor (details.threshold_minor,
-        details.deposited_minor).
+        KYC (V2-C03) : 422 kyc_required pour un retrait sans identité vérifiée (details.kyc_status) si
+        PAYMENTS_WITHDRAWALS_REQUIRE_KYC, et pour un dépôt qui porterait le cumul des dépôts au-delà de
+        kyc.deposit_threshold_minor (details.threshold_minor, details.deposited_minor) si KYC_REQUIRED_FOR_DEPOSITS.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -4100,7 +4101,10 @@ components:
       properties:
         status: { type: string, enum: [none, pending, approved, rejected] }
         verified_at: { type: [string, "null"], format: date-time }
-        deposit_threshold: { $ref: "#/components/schemas/Money" }
+        deposit_threshold:
+          description: "Cumul des dépôts autorisés sans identité vérifiée ; null quand le KYC ne bloque aucun dépôt (KYC_REQUIRED_FOR_DEPOSITS=false)"
+          oneOf: [{ $ref: "#/components/schemas/Money" }, { type: "null" }]
+        required_for_withdrawal: { type: boolean, description: "true : un retrait exige une identité vérifiée (PAYMENTS_WITHDRAWALS_REQUIRE_KYC)" }
         latest_submission:
           type: [object, "null"]
           properties:

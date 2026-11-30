@@ -9,7 +9,7 @@ const htg = (minor: number) => ({ minor, currency: 'HTG' });
 
 const kycState = (status: string, latest: Record<string, unknown> | null = null) => ({
   status: 200,
-  body: { data: { status, verified_at: status === 'approved' ? '2026-11-10T15:00:00+00:00' : null, deposit_threshold: htg(10_000_00), latest_submission: latest } },
+  body: { data: { status, verified_at: status === 'approved' ? '2026-11-10T15:00:00+00:00' : null, deposit_threshold: htg(10_000_00), required_for_withdrawal: true, latest_submission: latest } },
 });
 
 const submission = (status: string, overrides: Record<string, unknown> = {}) => ({
@@ -64,6 +64,17 @@ describe('Vérification d\'identité du joueur (V2-C03)', () => {
     expect((form.get('front') as File).name).toBe('recto.jpg');
     expect((form.get('back') as File).name).toBe('verso.jpg');
     expect((form.get('selfie') as File).name).toBe('selfie.jpg');
+  });
+
+  it('KYC facultatif : ne promet aucun blocage, rappelle seulement qu’il sécurise le compte', async () => {
+    mockApi({
+      ...base,
+      'GET /me/kyc': { status: 200, body: { data: { ...kycState('none').body.data, deposit_threshold: null, required_for_withdrawal: false } } },
+    });
+    renderApp('/verification');
+
+    expect(await screen.findByText(/La vérification est facultative/)).toHaveTextContent('Elle ne bloque ni vos dépôts ni vos retraits.');
+    expect(screen.queryByText(/exigée pour retirer/)).toBeNull();
   });
 
   it('passeport : pas de verso demandé ni envoyé', async () => {
