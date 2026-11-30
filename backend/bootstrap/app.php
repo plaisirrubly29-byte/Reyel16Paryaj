@@ -57,8 +57,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToGroup('api', CountApiResponses::class);
 
         // Administration sur son sous-domaine (ADMIN_HOST) : API /admin absente du site des joueurs, pas d'inscription
-        // sur le sous-domaine. Sans ADMIN_HOST, un seul site.
-        $middleware->appendToGroup('api', SeparateAdminHost::class);
+        // sur le sous-domaine. Sans ADMIN_HOST, un seul site. Middleware global, donc avant la session et auth:sanctum :
+        // sur le site des joueurs, l'API /admin répond « introuvable » (404) même sans session, jamais « non connecté »
+        // (401), qui trahirait son existence.
+        $middleware->append(SeparateAdminHost::class);
 
         // Durée maximale d'une session depuis la connexion : 12 h joueur, 8 h admin (V2-C06). Après la session Sanctum,
         // mais avant auth:sanctum, que la liste de priorité ferait passer devant : sinon le compte, déjà chargé, servirait

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { PlayerSiteLink } from '../PlayerSiteLink';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { RequireAdmin } from '../../admin/components/RequireAdmin';
 import { AlertsBell, GlobalSearch, ServiceStatus, UserMenu } from '../../admin/components/TopbarTools';
 import { sectionFor, visibleSections, type AdminSection } from '../../admin/navigation';
@@ -93,10 +94,10 @@ function AdminShell() {
         </nav>
 
         <div className="admin-sidebar-foot">
-          <Link to="/" className="admin-nav-link" title={collapsed ? 'Voir le site' : undefined}>
+          <PlayerSiteLink className="admin-nav-link" title={collapsed ? 'Voir le site' : undefined}>
             <Icon name="external" size={19} />
             <span className="admin-nav-label">Voir le site</span>
-          </Link>
+          </PlayerSiteLink>
           <button type="button" className="admin-nav-link" onClick={signOut} title={collapsed ? 'Se déconnecter' : undefined}>
             <Icon name="logout" size={19} />
             <span className="admin-nav-label">Se déconnecter</span>
