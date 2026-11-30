@@ -6,7 +6,7 @@ import { ErrorAlert } from '../../../shared/components/ErrorAlert';
 import { TextField } from '../../../shared/components/TextField';
 import { safeRedirect, useLogin, type LoginInput } from '../api/auth';
 import { AuthShell } from '../components/AuthShell';
-import { digitsOnly } from '../phone';
+import { digitsOnly, phoneInput } from '../phone';
 
 /** Équipe : un « @ » désigne un email ; sinon un numéro haïtien, normalisé comme à l'inscription. */
 function adminLoginInput(login: string, password: string): LoginInput {
@@ -87,7 +87,7 @@ export function LoginPage({ admin = false }: { admin?: boolean }) {
             required
             value={form.login}
             // Un numéro collé avec l'indicatif (+509 34 12 34 56) est ramené aux 8 chiffres locaux.
-            onChange={(e) => setForm({ ...form, login: digitsOnly(e.target.value) })}
+            onChange={(e) => setForm({ ...form, login: phoneInput(e.target.value) })}
             error={fieldErrors.phone}
           />
         )}
