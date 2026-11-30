@@ -14,3 +14,12 @@ export function siteMode(hostname: string, adminHost = import.meta.env.VITE_ADMI
 }
 
 export const SITE_MODE: SiteMode = siteMode(typeof window === 'undefined' ? '' : window.location.hostname);
+
+/**
+ * Adresse du site des joueurs vue depuis le sous-domaine de l'administration : même domaine sans le premier label
+ * (bo.reyel16paryaj.com → https://reyel16paryaj.com/). Ailleurs : « / » du site courant.
+ */
+export function playerSiteUrl(mode: SiteMode = SITE_MODE, location: Pick<Location, 'protocol' | 'hostname'> = window.location): string {
+  if (mode !== 'admin') return '/';
+  return `${location.protocol}//${location.hostname.replace(/^[^.]+\./, '')}/`;
+}

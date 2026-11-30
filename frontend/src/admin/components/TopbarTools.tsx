@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { PlayerSiteLink } from '../../app/PlayerSiteLink';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../../shared/components/Icon';
 import { Spinner } from '../../shared/components/Spinner';
@@ -155,7 +156,7 @@ export function UserMenu({ name, initials, roles, onSignOut }: UserMenuProps) {
       {open && (
         <div className="dropdown user-dropdown" role="menu">
           <Link to="/account" className="dropdown-item" role="menuitem"><Icon name="user" size={16} /><span>Mon compte</span></Link>
-          <Link to="/" className="dropdown-item" role="menuitem"><Icon name="external" size={16} /><span>Voir le site</span></Link>
+          <PlayerSiteLink className="dropdown-item" role="menuitem"><Icon name="external" size={16} /><span>Voir le site</span></PlayerSiteLink>
           <button type="button" className="dropdown-item" role="menuitem" onClick={onSignOut}><Icon name="logout" size={16} /><span>Se déconnecter</span></button>
         </div>
       )}

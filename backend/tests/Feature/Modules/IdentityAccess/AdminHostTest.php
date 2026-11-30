@@ -49,6 +49,9 @@ class AdminHostTest extends TestCase
         $admin = $this->staff();
 
         $this->actingAsVerifiedAdmin($admin)->getJson(self::SITE.'/api/v1/admin/alerts')->assertNotFound();
+        $this->app['auth']->forgetGuards();
+        // Sans session non plus : « introuvable », pas « non connecté » (rien ne trahit l'API sur le site des joueurs).
+        $this->getJson(self::SITE.'/api/v1/admin/alerts')->assertNotFound();
         $this->actingAsVerifiedAdmin($admin)->getJson(self::ADMIN.'/api/v1/admin/alerts')->assertOk();
     }
 

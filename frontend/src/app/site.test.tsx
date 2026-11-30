@@ -24,3 +24,12 @@ describe('administration sur son sous-domaine', () => {
     expect(paths('both')).toEqual(['(site)', 'admin/login', 'admin']);
   });
 });
+
+describe('lien vers le site des joueurs', () => {
+  it('sort du sous-domaine de l’administration vers le site des joueurs', async () => {
+    const { playerSiteUrl } = await import('./site');
+    expect(playerSiteUrl('admin', { protocol: 'https:', hostname: 'bo.reyel16paryaj.com' })).toBe('https://reyel16paryaj.com/');
+    expect(playerSiteUrl('players', { protocol: 'https:', hostname: 'reyel16paryaj.com' })).toBe('/');
+    expect(playerSiteUrl('both', { protocol: 'http:', hostname: 'localhost' })).toBe('/');
+  });
+});

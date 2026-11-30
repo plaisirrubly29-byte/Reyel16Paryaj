@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Link, Navigate, useLocation } from 'react-router-dom';
+import { PlayerSiteLink } from '../../app/PlayerSiteLink';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Alert } from '../../shared/components/Alert';
 import { ErrorAlert } from '../../shared/components/ErrorAlert';
 import { Spinner } from '../../shared/components/Spinner';
@@ -26,7 +27,7 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
   if (!user.is_admin) {
     return (
       <div className="content">
-        <Alert tone="error" title="Accès refusé">Cet espace est réservé aux administrateurs. <Link to="/">Retour au site</Link></Alert>
+        <Alert tone="error" title="Accès refusé">Cet espace est réservé aux administrateurs. <PlayerSiteLink>Retour au site</PlayerSiteLink></Alert>
       </div>
     );
   }
