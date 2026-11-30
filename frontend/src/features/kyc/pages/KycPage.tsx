@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { ApiError } from '../../../shared/api/client';
+import { ApiError, type Money } from '../../../shared/api/client';
 import { Alert } from '../../../shared/components/Alert';
 import { Button } from '../../../shared/components/Button';
 import { ErrorAlert } from '../../../shared/components/ErrorAlert';
@@ -32,6 +32,18 @@ const DOCUMENT_ICONS: Record<KycDocumentType, IconName> = { cin: 'idCard', passp
  * formulaire (pièce, photos, selfie) ou le résultat. Le serveur décide (revue par l'équipe Conformité) ; l'écran
  * affiche son statut.
  */
+/** Ce que la vérification débloque : retraits, dépôts au-delà d'un seuil, ou rien (KYC facultatif, il sécurise le compte). */
+function KycPurpose({ required, threshold }: { required: boolean; threshold: Money | null }) {
+  if (!required && threshold === null) {
+    return <>La vérification est facultative : elle aide à sécuriser votre compte et à le récupérer en cas de problème. Elle ne bloque ni vos dépôts ni vos retraits.</>;
+  }
+  if (required && threshold !== null) {
+    return <>Une identité vérifiée est exigée pour retirer vos gains, et pour déposer plus de <MoneyText value={threshold} /> au total.</>;
+  }
+  if (required) return <>Une identité vérifiée est exigée pour retirer vos gains.</>;
+  return <>Une identité vérifiée est exigée pour déposer plus de <MoneyText value={threshold!} /> au total.</>;
+}
+
 export function KycPage() {
   const kyc = useKyc();
   const status = kyc.data?.status;
@@ -42,10 +54,7 @@ export function KycPage() {
         <span className="kyc-hero-icon" aria-hidden="true"><Icon name="shield" size={26} /></span>
         <div className="kyc-hero-text">
           <h1>Vérification d'identité</h1>
-          <p>
-            Une identité vérifiée est exigée pour retirer vos gains
-            {kyc.data && <>, et pour déposer plus de <MoneyText value={kyc.data.deposit_threshold} /> au total</>}.
-          </p>
+          <p>{kyc.data ? <KycPurpose required={kyc.data.required_for_withdrawal} threshold={kyc.data.deposit_threshold} /> : 'Vérifiez votre identité pour sécuriser votre compte.'}</p>
         </div>
         {status && <span className={`kyc-badge kyc-badge-${status}`}>{STATUS_BADGES[status]}</span>}
       </header>

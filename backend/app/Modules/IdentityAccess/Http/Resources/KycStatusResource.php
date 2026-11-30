@@ -28,7 +28,11 @@ class KycStatusResource extends JsonResource
         return [
             'status' => $this->kyc_status->value,
             'verified_at' => $this->kyc_verified_at?->toIso8601String(),
-            'deposit_threshold' => ['minor' => (int) config('kyc.deposit_threshold_minor'), 'currency' => (string) config('wallet.currency')],
+            // Ce que le KYC débloque : null / false quand il est facultatif (il ne bloque alors rien).
+            'deposit_threshold' => config('kyc.deposits_require_kyc')
+                ? ['minor' => (int) config('kyc.deposit_threshold_minor'), 'currency' => (string) config('wallet.currency')]
+                : null,
+            'required_for_withdrawal' => (bool) config('payments.withdrawals.require_kyc'),
             'latest_submission' => $latest === null ? null : [
                 'id' => (string) $latest->id,
                 'document_type' => $latest->document_type->value,
