@@ -10,7 +10,7 @@ import { LEGAL_VERSION } from '../../legal/legal';
 import { AuthShell } from '../components/AuthShell';
 import { BIRTH_DATE_FORMAT, checkBirthDate, maskBirthDate } from '../birthDate';
 import { DEFAULT_COUNTRY } from '../countries';
-import { digitsOnly } from '../phone';
+import { digitsOnly, phoneInput } from '../phone';
 
 type Form = Omit<RegisterInput, 'terms_accepted' | 'terms_version' | 'referral_code'>;
 
@@ -72,7 +72,7 @@ export function RegisterPage() {
     }
     if (!accepted) return;
     // Un email vide n'est pas envoyé : il reste facultatif côté serveur. La date part au format AAAA-MM-JJ de l'API.
-    const { email, ...rest } = { ...form, birth_date: birth.iso };
+    const { email, ...rest } = { ...form, phone: digitsOnly(form.phone), birth_date: birth.iso };
     const terms = { terms_accepted: true as const, terms_version: LEGAL_VERSION };
     // Le serveur revérifie l'âge minimum et applique la politique de mot de passe.
     const referral = referralCode ? { referral_code: referralCode } : {};
@@ -108,7 +108,7 @@ export function RegisterPage() {
             placeholder="34 12 34 56"
             required
             value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: digitsOnly(e.target.value) })}
+            onChange={(e) => setForm({ ...form, phone: phoneInput(e.target.value) })}
             error={fieldErrors.phone}
             hint="Vous l'utiliserez pour vous connecter."
           />

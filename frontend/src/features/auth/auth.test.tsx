@@ -84,6 +84,23 @@ describe('connexion', () => {
     expect(bodies()[0]).toEqual({ phone: '34123456', password: 'motdepasse123' });
   });
 
+  it('connecte un ancien compte dont le numéro est tapé avec 509 devant, chiffre par chiffre', async () => {
+    const fetchMock = mockApi({
+      'GET /me': guest,
+      'POST /auth/login': { status: 422, body: { error: { code: 'invalid_credentials', message: 'Identifiants invalides.' } } },
+    });
+    renderApp('/login');
+    const phone = await screen.findByLabelText('Numéro de téléphone');
+
+    await userEvent.type(phone, '50936050310');
+    expect(phone).toHaveValue('36050310');
+    await userEvent.type(screen.getByLabelText('Mot de passe', { exact: true }), 'motdepasse123');
+    await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/auth/login'))).toBe(true));
+    const call = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/auth/login'));
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ phone: '36050310', password: 'motdepasse123' });
+  });
+
   it('affiche ou masque le mot de passe', async () => {
     mockApi({ 'GET /me': guest });
     renderApp('/login');
