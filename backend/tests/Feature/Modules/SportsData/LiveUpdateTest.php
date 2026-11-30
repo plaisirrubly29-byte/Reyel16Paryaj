@@ -74,6 +74,7 @@ class LiveUpdateTest extends TestCase
     {
         $this->fake->setResult('fake-1', '2', '1', completed: false);
         $this->live();
+        app(CatalogueSyncService::class)->sync('soccer_epl'); // cotes d'avant-match fraîches pour fake-2 (sinon masqué)
 
         $events = collect($this->getJson('/api/v1/events')->assertOk()->json('data'));
         $live = $events->firstWhere('home_team', 'Arsenal');
