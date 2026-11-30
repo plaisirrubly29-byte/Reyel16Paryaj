@@ -1,4 +1,5 @@
 import { useState, type ComponentProps, type FormEvent } from 'react';
+import { PlayerSiteLink } from '../../../app/PlayerSiteLink';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/api/client';
 import { Button } from '../../../shared/components/Button';
@@ -109,7 +110,7 @@ export function LoginPage({ admin = false }: { admin?: boolean }) {
       </form>
 
       {admin ? (
-        <p className="auth-foot"><Link to="/">Retour au site</Link></p>
+        <p className="auth-foot"><PlayerSiteLink>Retour au site</PlayerSiteLink></p>
       ) : (
         <div className="auth-switch">
           <span className="auth-switch-line" aria-hidden="true" />
