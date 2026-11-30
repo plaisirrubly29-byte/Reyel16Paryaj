@@ -22,6 +22,11 @@ return [
     // tout changement de fond d'un texte = nouvelle version des deux côtés.
     'terms_version' => env('IDENTITY_TERMS_VERSION', '2026-11-02'),
 
+    // Sous-domaine de l'administration (ex. bo.reyel16paryaj.com) : l'API /admin et la connexion des comptes de l'équipe
+    // n'y répondent qu'à ce nom ; le site des joueurs n'a plus d'administration et un joueur ne s'y connecte pas.
+    // Vide (développement, tests) : un seul site, comme avant.
+    'admin_host' => strtolower(trim((string) env('ADMIN_HOST', ''))),
+
     // Limitation des tentatives de connexion, sur le numéro normalisé.
     'login' => [
         'max_attempts_per_phone' => 5, // par minute, par couple téléphone + IP

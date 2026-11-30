@@ -3,6 +3,7 @@
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\RequireIdempotencyKey;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SeparateAdminHost;
 use App\Modules\IdentityAccess\Http\Middleware\EnforceSessionLifetime;
 use App\Modules\IdentityAccess\Http\Middleware\EnsureAccountIsActive;
 use App\Modules\IdentityAccess\Http\Middleware\EnsureMfaVerified;
@@ -54,6 +55,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Compteurs des réponses de l'API et des 5xx pour l'alerte « erreurs API » (P9-02, monitoring:check).
         $middleware->appendToGroup('api', CountApiResponses::class);
+
+        // Administration sur son sous-domaine (ADMIN_HOST) : API /admin absente du site des joueurs, pas d'inscription
+        // sur le sous-domaine. Sans ADMIN_HOST, un seul site.
+        $middleware->appendToGroup('api', SeparateAdminHost::class);
 
         // Durée maximale d'une session depuis la connexion : 12 h joueur, 8 h admin (V2-C06). Après la session Sanctum,
         // mais avant auth:sanctum, que la liste de priorité ferait passer devant : sinon le compte, déjà chargé, servirait

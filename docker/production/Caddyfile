@@ -3,11 +3,15 @@
 #   ACME_EMAIL   : adresse de contact Let's Encrypt (expiration, incidents).
 #   SITE_REDIRECT_FROM : facultatif, autre nom renvoyé vers SITE_ADDRESS (ex. www.reyel16paryaj.com), avec son propre
 #                        certificat. Absent : un nom réservé qui ne correspond à aucune visite, sans certificat demandé.
+#   ADMIN_SITE_ADDRESS : facultatif, sous-domaine de l'administration (ex. bo.reyel16paryaj.com) : mêmes fichiers et même
+#                        API, avec son propre certificat ; le backend (ADMIN_HOST) et le frontend (VITE_ADMIN_HOST) n'y
+#                        servent que l'administration. Absent : nom réservé, sans certificat demandé.
 {
 	email {$ACME_EMAIL}
 }
 
-{$SITE_ADDRESS} {
+# Application (frontend + API), servie sur le site des joueurs et sur le sous-domaine de l'administration.
+(app) {
 	encode zstd gzip
 
 	# API Laravel (php-fpm) : /api/v1/…, cookie CSRF de Sanctum, santé de Laravel (/up).
@@ -48,6 +52,16 @@
 	}
 
 	log
+}
+
+{$SITE_ADDRESS} {
+	import app
+}
+
+# Administration : mêmes fichiers et même API ; jamais indexée par les moteurs de recherche.
+{$ADMIN_SITE_ADDRESS:http://admin.invalid} {
+	import app
+	header X-Robots-Tag "noindex, nofollow"
 }
 
 # www.<domaine> → <domaine> (redirection permanente, chemin et paramètres gardés).

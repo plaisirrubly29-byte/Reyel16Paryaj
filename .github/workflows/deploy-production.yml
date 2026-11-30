@@ -99,6 +99,7 @@ jobs:
           # Aucune option du Staging : jeux virtuels absents tant que D-11 n'est pas validée.
           build-args: |
             VITE_VIRTUAL_GAMES=false
+            VITE_ADMIN_HOST=bo.reyel16paryaj.com
           load: true
           tags: ${{ needs.prepare.outputs.image }}-${{ matrix.target }}:${{ needs.prepare.outputs.tag }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
