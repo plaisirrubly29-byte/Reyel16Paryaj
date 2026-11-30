@@ -10,6 +10,7 @@ import { useLotteryAvailable } from '../../features/lottery/api/lottery';
 import { virtualGamesEnabled } from '../../features/virtual/api/virtualGames';
 import { Icon } from '../../shared/components/Icon';
 import { useMediaQuery } from '../../shared/hooks/useMediaQuery';
+import { SITE_MODE } from '../site';
 import { CookieBanner } from '../../features/legal/components/CookieBanner';
 import { SessionReminder } from '../../features/responsible/components/SessionReminder';
 import { BrandLogo } from './BrandLogo';
@@ -109,7 +110,8 @@ function PublicShell() {
               <NavLink to="/jeux-virtuels" aria-label="Jeux virtuels" title="Jeux virtuels"><Icon name="gamepad" size={20} />Virtuels</NavLink>
             )}
             {user && <NavLink to="/bets"><Icon name="tickets" size={20} />Mes paris</NavLink>}
-            {user?.is_admin && <NavLink to="/admin"><Icon name="shield" size={20} />Administration</NavLink>}
+            {/* Administration sur son sous-domaine (app/site.ts) : plus de lien depuis le site des joueurs. */}
+            {user?.is_admin && SITE_MODE === 'both' && <NavLink to="/admin"><Icon name="shield" size={20} />Administration</NavLink>}
           </nav>
 
           {/* Sur mobile, les championnats sont dans l'onglet « Menu » de la barre du bas. */}

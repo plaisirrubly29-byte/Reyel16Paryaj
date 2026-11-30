@@ -60,6 +60,9 @@ ENV VITE_API_URL=/api/v1
 # Jeux virtuels (V2-D08, D-11) : masqués sauf si le build les demande (activés par deploy-staging.yml).
 ARG VITE_VIRTUAL_GAMES=false
 ENV VITE_VIRTUAL_GAMES=${VITE_VIRTUAL_GAMES}
+# Sous-domaine de l'administration (app/site.ts) : vide, un seul site ; renseigné, l'administration n'est servie que là.
+ARG VITE_ADMIN_HOST=
+ENV VITE_ADMIN_HOST=${VITE_ADMIN_HOST}
 RUN npm run build
 
 # ---------------------------------------------------------------------------------------------------------------

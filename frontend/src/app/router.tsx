@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { PublicLayout } from './layouts/PublicLayout';
 import { HomePage } from '../features/catalogue/pages/HomePage';
 import { SportsPage } from '../features/catalogue/pages/SportsPage';
@@ -10,6 +10,7 @@ import { ADMIN_SECTIONS } from '../admin/navigation';
 import { NotFoundPage } from '../features/legal/pages/NotFoundPage';
 import { Spinner } from '../shared/components/Spinner';
 import { RouteError } from './RouteError';
+import { SITE_MODE, type SiteMode } from './site';
 import { importOrReload } from './staleAssets';
 
 /**
@@ -90,7 +91,8 @@ function section(path: string, element: ReactNode, sectionPath = path.split('/')
   return { ...(path ? { path } : { index: true }), element: <Suspense fallback={adminLoading}><RequirePermission permissions={permissions}>{element}</RequirePermission></Suspense> };
 }
 
-export const routes = [
+/** Site des joueurs : catalogue, paris, espace joueur. */
+const playerRoutes = [
   {
     element: <PublicLayout />,
     errorElement: <RouteError />,
@@ -134,6 +136,10 @@ export const routes = [
       { path: '*', element: <NotFoundPage /> },
     ],
   },
+];
+
+/** Administration (connexion de l'équipe et écrans /admin). */
+const adminRoutes = [
   // Connexion de l'équipe : hors AdminLayout (qui exige déjà une session admin).
   { path: 'admin/login', element: <div className="admin-login">{page(<LoginPage admin />)}</div>, errorElement: <RouteError /> },
   {
@@ -169,6 +175,19 @@ export const routes = [
     ],
   },
 ];
+
+/**
+ * Routes du site selon son nom (app/site.ts) : sur le sous-domaine de l'administration, seule l'administration (toute
+ * autre adresse mène à /admin) ; sur le site des joueurs, plus d'administration (« page introuvable ») ; sans
+ * sous-domaine configuré, les deux.
+ */
+export function routesFor(mode: SiteMode) {
+  if (mode === 'admin') return [...adminRoutes, { path: '*', element: <Navigate to="/admin" replace /> }];
+  if (mode === 'players') return playerRoutes;
+  return [...playerRoutes, ...adminRoutes];
+}
+
+export const routes = routesFor(SITE_MODE);
 
 // basename = sous-dossier de publication (ex. XAMPP : /dashboard/…/frontend/dist), "/" sinon.
 export const router = createBrowserRouter(routes, { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' });

@@ -3,6 +3,7 @@
 namespace App\Modules\IdentityAccess\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\SeparateAdminHost;
 use App\Models\User;
 use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Audit\Services\AuditLogger;
@@ -34,6 +35,8 @@ class AuthController extends Controller
     {
         $login = $request->identifier();
         $user = $this->auth->verifyCredentials($login['field'], $login['value'], $request->validated('password'));
+        // Équipe sur le sous-domaine de l'administration, joueurs sur le site (ADMIN_HOST).
+        $this->auth->assertSiteAllows($user, $login['field'], $login['value'], SeparateAdminHost::onAdminHost($request));
 
         $this->startSession($request, $user);
         $this->auth->recordLogin($user);

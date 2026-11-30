@@ -112,6 +112,31 @@ class AuthService
         return $user;
     }
 
+    /**
+     * Administration sur son sous-domaine (identity.admin_host) : un compte de l'équipe ne se connecte que là, un joueur
+     * jamais. Après un mot de passe correct, comme le statut du compte. Sur le sous-domaine, un joueur reçoit la même
+     * réponse qu'un mauvais identifiant (rien ne révèle l'existence de son compte à cet endroit) ; sur le site des
+     * joueurs, un compte de l'équipe est renvoyé vers l'administration. Sans admin_host : aucun tri.
+     */
+    public function assertSiteAllows(User $user, string $field, string $login, bool $onAdminHost): void
+    {
+        if ((string) config('identity.admin_host') === '') {
+            return;
+        }
+
+        if ($onAdminHost && ! $user->isAdmin()) {
+            $this->recordFailure($user, $field, $login, 'player_on_admin_site');
+
+            throw new ApiException('invalid_credentials', __('Identifiants invalides.'), 422);
+        }
+
+        if (! $onAdminHost && $user->isAdmin()) {
+            $this->recordFailure($user, $field, $login, 'admin_on_player_site');
+
+            throw new ApiException('admin_site_required', __('Les comptes de l’équipe se connectent sur l’espace d’administration.'), 403);
+        }
+    }
+
     /** Connexion réussie (session ouverte) : date de dernière connexion et audit (revue P8-02, F12). */
     public function recordLogin(User $user): void
     {
