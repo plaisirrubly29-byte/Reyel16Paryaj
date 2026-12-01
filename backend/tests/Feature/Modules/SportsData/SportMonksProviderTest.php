@@ -258,18 +258,24 @@ class SportMonksProviderTest extends TestCase
         $this->assertCount(1, Http::recorded(fn (Request $r) => str_contains($r->url(), 'livescores/inplay')));
     }
 
-    public function test_the_main_provider_skips_the_leagues_covered_by_sportmonks(): void
+    public function test_football_comes_only_from_sportmonks(): void
     {
+        // Football du fournisseur principal déjà au catalogue (avant SportMonks) : il en est retiré.
         $this->fakeApi([$this->fixture()]);
         $this->artisan('sports-data:sportmonks')->assertSuccessful();
+        Competition::create([
+            'sport_id' => Competition::where('provider', 'sportmonks')->value('sport_id'), 'provider' => 'fake',
+            'external_key' => 'soccer_spain_la_liga', 'name' => 'LaLiga', 'country' => 'Espagne', 'is_active' => true,
+        ]);
 
-        config(['sports_data.sports' => ['soccer_epl', 'basketball_nba'], 'sports_data.budget_enabled' => false]);
-
+        // Ni la ligue que SportMonks couvre, ni celles qu'il ne couvre pas : tout le football vient de SportMonks.
+        config(['sports_data.sports' => ['soccer_epl', 'soccer_spain_la_liga', 'basketball_nba'], 'sports_data.budget_enabled' => false]);
         $this->artisan('sports-data:sync')
-            ->expectsOutputToContain('Couvertes par SportMonks : soccer_epl')
+            ->expectsOutputToContain('Football par SportMonks seulement (ignorées : soccer_epl, soccer_spain_la_liga)')
             ->assertSuccessful();
 
         $this->assertTrue(Competition::where('provider', 'fake')->where('external_key', 'soccer_epl')->doesntExist());
+        $this->assertFalse(Competition::where('provider', 'fake')->where('external_key', 'soccer_spain_la_liga')->value('is_active'));
         $this->assertTrue(Competition::where('provider', 'fake')->where('external_key', 'basketball_nba')->exists());
     }
 
