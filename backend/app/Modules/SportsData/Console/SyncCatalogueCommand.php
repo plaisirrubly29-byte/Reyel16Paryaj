@@ -71,11 +71,12 @@ class SyncCatalogueCommand extends Command
             $competitions = $matching->merge(array_diff($configured, $patterns))->unique()->sort()->values()->all();
         }
 
-        // Ligues déjà synchronisées par SportMonks (sports-data:sportmonks) : pas de match en double ni de crédit dépensé.
-        $covered = $this->coveredBySportMonks($provider);
-        if ($covered !== []) {
-            $competitions = array_values(array_diff($competitions, $covered));
-            $this->line('Couvertes par SportMonks : '.implode(', ', $covered));
+        // Football : SportMonks seulement (Rubly, 2026-11-30). Le fournisseur principal ne synchronise plus aucune
+        // compétition de football tant que SportMonks est branché.
+        if ($this->footballBySportMonks($provider)) {
+            $football = array_values(array_filter($competitions, self::isFootball(...)));
+            $competitions = array_values(array_diff($competitions, $football));
+            $this->line('Football par SportMonks seulement'.($football !== [] ? ' (ignorées : '.implode(', ', $football).')' : '').'.');
         }
 
         $this->info("Fournisseur : {$provider->name()} — compétitions : ".implode(', ', $competitions));
@@ -135,11 +136,12 @@ class SyncCatalogueCommand extends Command
     private function applySelection(SportsDataProvider $provider, array $configured): void
     {
         $changed = ['activées' => [], 'retirées' => []];
-        $covered = $this->coveredBySportMonks($provider);
+        $footballBySportMonks = $this->footballBySportMonks($provider);
 
         Competition::where('provider', $provider->name())->orderBy('external_key')->get()
-            ->each(function (Competition $competition) use ($configured, $covered, &$changed) {
-                $wanted = Str::is($configured, $competition->external_key) && ! in_array($competition->external_key, $covered, true);
+            ->each(function (Competition $competition) use ($configured, $footballBySportMonks, &$changed) {
+                $wanted = Str::is($configured, $competition->external_key)
+                    && ! ($footballBySportMonks && self::isFootball($competition->external_key));
                 if ($competition->is_active !== $wanted) {
                     $competition->update(['is_active' => $wanted]);
                     $changed[$wanted ? 'activées' : 'retirées'][] = $competition->external_key;
@@ -158,18 +160,18 @@ class SyncCatalogueCommand extends Command
     }
 
     /**
-     * Compétitions au catalogue de SportMonks (actives) quand SportMonks est branché : le fournisseur principal ne
-     * les synchronise plus. SportMonks coupé (clé vide), elles reviennent au fournisseur principal.
-     *
-     * @return list<string>
+     * SportMonks branché (clé présente) : tout le football vient de lui, le fournisseur principal (The Odds) n'en
+     * synchronise plus et ses compétitions de football sont retirées du catalogue (matchs, direct, marchés
+     * supplémentaires). Leurs résultats restent importés tant qu'un pari les attend. SportMonks coupé (clé vide), le
+     * football revient au fournisseur principal.
      */
-    private function coveredBySportMonks(SportsDataProvider $provider): array
+    private function footballBySportMonks(SportsDataProvider $provider): bool
     {
-        if ($provider->name() === SportMonksProvider::NAME || empty(config('sports_data.sportmonks.key'))) {
-            return [];
-        }
+        return $provider->name() !== SportMonksProvider::NAME && ! empty(config('sports_data.sportmonks.key'));
+    }
 
-        return Competition::where('provider', SportMonksProvider::NAME)->where('is_active', true)
-            ->orderBy('external_key')->pluck('external_key')->all();
+    private static function isFootball(string $key): bool
+    {
+        return str_starts_with($key, 'soccer');
     }
 }
