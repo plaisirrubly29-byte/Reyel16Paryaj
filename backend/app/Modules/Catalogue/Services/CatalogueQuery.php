@@ -11,8 +11,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Lecture du catalogue public (P3-05) : les événements à venir ou en cours qui ont au moins un marché ouvert
- * et coté (Market::scopeDisplayable). Une cote trop ancienne reste affichée mais n'est pas pariable
- * (règle de fraîcheur, Market::isBettable, exposée par MarketResource en "bettable").
+ * et coté (Market::scopeDisplayable). Avant le match, une cote trop ancienne n'est pas montrée (règle de fraîcheur) ;
+ * pendant le match, elle reste affichée mais n'est pas pariable (Market::isBettable, MarketResource "bettable").
  * Lecture seule des tables du module SportsData.
  */
 class CatalogueQuery

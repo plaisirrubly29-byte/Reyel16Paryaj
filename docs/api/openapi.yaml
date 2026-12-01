@@ -580,8 +580,10 @@ paths:
       summary: Matchs en cours et à venir avec un marché affiché (1X2 par défaut), triés par heure de début
       description: |
         Public. Un match apparaît s'il est programmé et pas encore commencé, ou en cours (status "live", avec son
-        score), et qu'un marché est ouvert et coté. Une cote trop ancienne (SPORTS_DATA_MAX_ODDS_AGE, ou
-        SPORTS_DATA_MAX_LIVE_ODDS_AGE pendant le match) est affichée mais non pariable. Cotes en chaînes décimales.
+        score), et qu'un marché est ouvert et coté. Avant le match, un marché dont la cote est trop ancienne
+        (SPORTS_DATA_MAX_ODDS_AGE) n'est pas montré : un match sans marché à jour disparaît jusqu'au rafraîchissement
+        de sa cote. Pendant le match, une cote trop ancienne (SPORTS_DATA_MAX_LIVE_ODDS_AGE) est affichée mais non
+        pariable. Cotes en chaînes décimales.
       parameters:
         - { name: sport, in: query, schema: { type: string, example: soccer } }
         - { name: competition, in: query, schema: { type: integer } }
@@ -4552,7 +4554,7 @@ components:
               line: { type: [string, "null"], example: "2.5", description: "Ligne du plus/moins ou du handicap (celle de l'équipe à domicile, ex. \"-0.5\") ; null pour les autres marchés, dont ceux à plusieurs lignes (ligne dans la clé de la sélection)" }
               odds_version: { type: integer, description: "À renvoyer avec le pari ; le serveur refuse une version périmée (P4-03)" }
               odds_updated_at: { type: string, format: date-time }
-              bettable: { type: boolean, description: "false : cote trop ancienne (règle de fraîcheur) ou marché en direct suspendu (suspended_reason), affichée mais non pariable" }
+              bettable: { type: boolean, description: "false : cote du direct trop ancienne ou marché en direct suspendu (suspended_reason), affichée mais non pariable ; avant le match, une cote trop ancienne n'est pas montrée" }
               suspended_reason: { $ref: "#/components/schemas/LiveSuspendedReason" }
               selections:
                 type: array

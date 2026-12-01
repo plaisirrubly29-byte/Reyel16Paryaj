@@ -71,14 +71,20 @@ class Market extends Model
     }
 
     /**
-     * Marchés affichés au catalogue : ouverts et déjà cotés, quel que soit l'âge de la cote.
-     * Une cote trop ancienne reste visible mais n'est pas pariable (isBettable).
+     * Marchés affichés au catalogue : ouverts et déjà cotés. Avant le match, la cote doit aussi être à jour (même âge
+     * maximal que isBettable) : une cote trop ancienne n'est plus montrée, sinon le joueur voit un match qu'il ne peut
+     * pas jouer (Rubly, 2026-11-30 : 61 matchs de foot bloqués, crédits The Odds épuisés). Le match revient dès que sa
+     * cote est rafraîchie. Pendant le match, la cote vient du modèle en direct : l'âge de la cote du fournisseur ne
+     * compte pas (isBettable).
      *
      * @param  Builder<Market>  $query
      */
     public function scopeDisplayable(Builder $query): void
     {
-        $query->where('status', MarketStatus::Open)->whereNotNull('odds_updated_at');
+        $query->where('status', MarketStatus::Open)
+            ->whereNotNull('odds_updated_at')
+            ->where(fn ($q) => $q->where('odds_updated_at', '>=', now()->subMinutes(self::maxAgeMinutes(false)))
+                ->orWhereHas('event', fn ($e) => $e->where('status', EventStatus::Live)));
     }
 
     /**

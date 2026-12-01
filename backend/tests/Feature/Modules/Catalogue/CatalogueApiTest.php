@@ -120,13 +120,32 @@ class CatalogueApiTest extends TestCase
         $this->getJson('/api/v1/events')->assertJsonPath('data.0.markets.0.bettable', true);
     }
 
-    public function test_stale_odds_keep_events_visible_but_not_bettable(): void
+    public function test_stale_odds_hide_the_event_until_they_are_refreshed(): void
     {
+        $epl = $this->event('fake-1');
+        $nba = $this->event('fake-3');
+        // Les cotes du foot ne sont plus rafraîchies (crédits du fournisseur épuisés) ; celles du basket, si.
         $this->travel(301)->minutes();
+        $nba->markets()->update(['odds_updated_at' => now()]);
 
-        $response = $this->getJson('/api/v1/events')->assertOk()->assertJsonCount(3, 'data');
-        $this->assertSame([false, false, false], array_map(fn ($e) => $e['markets'][0]['bettable'], $response->json('data')));
-        $this->getJson('/api/v1/sports')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/events')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', (string) $nba->id)
+            ->assertJsonPath('data.0.markets.0.bettable', true);
+        $this->getJson("/api/v1/events/{$epl->id}/markets")->assertNotFound();
+        $this->getJson('/api/v1/sports')->assertOk()->assertJsonCount(1, 'data');
+
+        // Cote rafraîchie : le match revient, pariable.
+        $epl->markets()->update(['odds_updated_at' => now()]);
+        $this->getJson("/api/v1/events/{$epl->id}/markets")->assertOk()->assertJsonPath('data.markets.0.bettable', true);
+    }
+
+    public function test_a_stale_market_is_hidden_inside_a_visible_event(): void
+    {
+        $event = $this->event('fake-1');
+        $this->travel(301)->minutes();
+        $event->markets()->where('key', 'h2h')->update(['odds_updated_at' => now()]);
+
+        $markets = $this->getJson("/api/v1/events/{$event->id}/markets")->assertOk()->json('data.markets');
+        $this->assertSame(['h2h'], array_column($markets, 'key'));
     }
 
     public function test_suspended_market_started_or_finished_events_are_hidden(): void
