@@ -10,6 +10,7 @@ import { ADMIN_SECTIONS } from '../admin/navigation';
 import { NotFoundPage } from '../features/legal/pages/NotFoundPage';
 import { Spinner } from '../shared/components/Spinner';
 import { RouteError } from './RouteError';
+import { ScrollRoot } from './ScrollManager';
 import { SITE_MODE, type SiteMode } from './site';
 import { importOrReload } from './staleAssets';
 
@@ -187,7 +188,8 @@ export function routesFor(mode: SiteMode) {
   return [...playerRoutes, ...adminRoutes];
 }
 
-export const routes = routesFor(SITE_MODE);
+// Racine commune : position de défilement gérée par le site (ScrollManager), en haut à chaque nouvelle page.
+export const routes = [{ element: <ScrollRoot />, children: routesFor(SITE_MODE) }];
 
 // basename = sous-dossier de publication (ex. XAMPP : /dashboard/…/frontend/dist), "/" sinon.
 export const router = createBrowserRouter(routes, { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' });
