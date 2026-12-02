@@ -146,3 +146,9 @@ Schedule::command('lottery:settle')
     ->when(fn () => (bool) config('lottery.enabled'))
     ->withoutOverlapping()
     ->onOneServer();
+
+// Réclamations (V2-G04) : resolved depuis complaints.auto_close_days (7 jours) sans réouverture, passées en closed.
+Schedule::command('complaints:close-resolved')
+    ->hourly()
+    ->withoutOverlapping()
+    ->onOneServer();
