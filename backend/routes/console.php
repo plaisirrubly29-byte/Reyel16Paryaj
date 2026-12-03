@@ -2,6 +2,7 @@
 
 use App\Models\IdempotencyKey;
 use App\Modules\Admin\Services\SystemStatusService;
+use App\Modules\Notifications\Models\PlayerNotification;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -11,8 +12,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Purge des clés d'idempotence expirées (App\Models\IdempotencyKey::prunable).
-Schedule::command('model:prune', ['--model' => [IdempotencyKey::class]])->daily();
+// Purge des clés d'idempotence expirées (App\Models\IdempotencyKey::prunable) et des notifications de la messagerie
+// plus anciennes que notifications.retention_days (V2-E04).
+Schedule::command('model:prune', ['--model' => [IdempotencyKey::class, PlayerNotification::class]])->daily();
 
 // Signal de vie du planificateur, lu par la supervision admin (SystemStatusService) : si le cron
 // ou schedule:work s'arrête, l'écran le montre au lieu de laisser croire que les synchros tournent.
