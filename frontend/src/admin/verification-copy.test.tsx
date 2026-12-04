@@ -90,7 +90,10 @@ const printedCopy = (format: VerificationCopyFormat) => ({
 });
 
 const openDialog = async () => {
-  await userEvent.click(await screen.findByRole('button', { name: 'Imprimer une copie de vérification' }));
+  const button = await screen.findByRole('button', { name: 'Imprimer une copie de vérification' });
+  expect(button).toHaveTextContent(/^Imprimer$/); // texte visible court, nom complet pour les lecteurs d'écran
+  expect(button).toHaveClass('vc-print-btn');
+  await userEvent.click(button);
   return screen.getByRole('dialog', { name: 'Imprimer une copie de vérification' });
 };
 
@@ -137,7 +140,7 @@ describe('copie de vérification d\'un ticket', () => {
     expect(await within(dialog).findByText(/Copie n° 1 enregistrée et envoyée à l'impression/)).toBeInTheDocument();
     expect(JSON.parse(String(post?.body))).toEqual({ format: 'a4', reason: 'abc : litige' });
     expect((post?.headers as Record<string, string>)['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
-    expect(window.print).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(window.print).toHaveBeenCalledTimes(1)); // après le chargement du logo
 
     // Document imprimé : contenu renvoyé par le serveur, avec l'auteur et le numéro de copie.
     const printed = document.querySelector('.vc-print-root') as HTMLElement;
@@ -185,7 +188,12 @@ describe('mise en page de la copie', () => {
       mentions.forEach((m) => expect(m).toHaveClass('vc-mention-boxed'));
     }
 
-    expect(container.querySelector('svg, img, canvas')).toBeNull(); // aucun QR code
+    // Aucun QR code : ni svg ni canvas, et une seule image, le logo noir et blanc du papier choisi.
+    expect(container.querySelector('svg, canvas')).toBeNull();
+    const images = container.querySelectorAll('img');
+    expect(images).toHaveLength(1);
+    expect(images[0]).toHaveAttribute('alt', 'Reyel16 Paryaj');
+    expect(images[0].getAttribute('src')).toContain(`reyel16-logo-impression-${format === 'a4' ? 'A4' : format}`);
     expect(container.textContent).not.toMatch(/QR|code de vérification/i);
     expect(screen.getByText('Gagné')).toBeInTheDocument(); // statut actuel
     expect(screen.getByText(/••••0007/)).toBeInTheDocument(); // compte masqué

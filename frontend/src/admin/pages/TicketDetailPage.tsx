@@ -13,8 +13,7 @@ import {
 import { PageHeader } from '../components/PageHeader';
 import { ReasonForm } from '../components/ReasonForm';
 import { TicketStatusBadge } from '../components/TicketStatusBadge';
-import { VerificationCopyDialog } from '../components/VerificationCopyDialog';
-import { Button } from '../../shared/components/Button';
+import { PrintCopyButton, VerificationCopyDialog } from '../components/VerificationCopyDialog';
 
 const dateTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
@@ -37,7 +36,7 @@ export function TicketDetailPage() {
         actions={t && (
           <>
             <TicketStatusBadge status={t.status} />
-            {canPrintCopy && <Button variant="secondary" onClick={() => setCopyOpen(true)}>Imprimer une copie de vérification</Button>}
+            {canPrintCopy && <PrintCopyButton onClick={() => setCopyOpen(true)} />}
           </>
         )}
       />

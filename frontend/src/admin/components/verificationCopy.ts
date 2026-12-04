@@ -1,4 +1,17 @@
+import logoA4 from '../../assets/reyel16-logo-impression-A4.png';
+import logo58 from '../../assets/reyel16-logo-impression-58mm-384px.png';
+import logo80 from '../../assets/reyel16-logo-impression-80mm-576px.png';
 import type { AdminTicketDetail, VerificationCopyFormat, VerificationCopyTicket } from '../api/tickets';
+
+/**
+ * Logo noir et blanc de l'en-tête, un fichier par papier : A4 en 1853 px ; rouleaux en 1 bit, à la largeur
+ * imprimable de la tête thermique (576 points pour 80 mm, 384 pour 58 mm), imprimés à environ 60 % (CSS).
+ */
+export const PRINT_LOGOS: Record<VerificationCopyFormat, string> = {
+  a4: logoA4,
+  '80mm': logo80,
+  '58mm': logo58,
+};
 
 /** Dernier papier choisi, gardé dans ce navigateur et proposé à l'ouverture suivante. */
 export const FORMAT_STORAGE_KEY = 'r16p.admin.verificationCopyFormat';

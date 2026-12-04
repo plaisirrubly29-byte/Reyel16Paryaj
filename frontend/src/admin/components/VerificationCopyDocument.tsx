@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { formatMoney } from '../../shared/format/money';
 import { TICKET_STATUS_LABELS, type VerificationCopy, type VerificationCopyFormat, type VerificationCopyTicket } from '../api/tickets';
-import { NOT_CASHABLE } from './verificationCopy';
+import { NOT_CASHABLE, PRINT_LOGOS } from './verificationCopy';
 import './verification-copy.css';
 
 const dateTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
@@ -86,7 +86,7 @@ export function VerificationCopyDocument({ format, ticket: t, copy }: Props) {
 
       <Mention thermal={thermal} />
       <header className="vc-head">
-        <strong>Reyel16 Paryaj</strong>
+        <img className="vc-logo" src={PRINT_LOGOS[format]} alt="Reyel16 Paryaj" />
         <span>Copie de vérification d'un ticket</span>
       </header>
 

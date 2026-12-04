@@ -21,7 +21,12 @@
   letter-spacing: 0.04em;
 }
 
-.vc-head { display: flex; flex-direction: column; align-items: center; margin: 6px 0; text-align: center; }
+.vc-head { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 6px 0; text-align: center; }
+/* Logo noir et blanc centré, environ 60 % de la largeur imprimable (choix validé le 04/12). */
+.vc-logo { display: block; height: auto; margin: 0 auto; image-rendering: auto; }
+.vc-a4 .vc-logo { width: 45mm; }
+.vc-80mm .vc-logo { width: 43mm; }
+.vc-58mm .vc-logo { width: 29mm; }
 .vc-section { margin: 8px 0; }
 .vc-rows { margin: 0; }
 .vc-row { display: flex; justify-content: space-between; gap: 8px; }
@@ -63,6 +68,11 @@
 /* Aperçu dans la fenêtre : cadre et défilement. */
 .vc-preview { max-height: 60vh; overflow: auto; padding: 12px; background: var(--bg, #f0f2f5); border-radius: 8px; }
 .vc-preview .vc-doc { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
+
+/* Bouton « Imprimer » de la fiche du ticket : bordeaux du tableau de bord, bordure dorée au survol et au clavier. */
+.vc-print-btn { background: var(--brand); color: #fff; border: 2px solid var(--brand); font-weight: 600; box-shadow: 0 4px 14px rgba(161, 14, 36, 0.25); }
+.vc-print-btn:hover:not(:disabled) { background: var(--brand-dark); border-color: var(--accent); }
+.vc-print-btn:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-ring); }
 
 /* Fenêtre « Imprimer une copie de vérification ». */
 .vc-overlay {

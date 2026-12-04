@@ -26,6 +26,18 @@ function storedFormat(): VerificationCopyFormat {
   }
 }
 
+/**
+ * Attend que les images de la copie (le logo) soient chargées, sinon elles sortiraient vides. Jamais plus de 3 s :
+ * sans logo, la copie reste imprimable.
+ */
+function imagesReady(root: ParentNode): Promise<unknown> {
+  const pending = Array.from(root.querySelectorAll('img'))
+    .filter((img) => !img.complete && typeof img.decode === 'function')
+    .map((img) => img.decode().catch(() => undefined));
+
+  return Promise.race([Promise.all(pending), new Promise((resolve) => setTimeout(resolve, 3000))]);
+}
+
 /** Lance l'impression du navigateur : seule la copie est visible, au format de page du papier choisi. */
 function printWithPage(format: VerificationCopyFormat) {
   const style = document.createElement('style');
@@ -42,6 +54,21 @@ function printWithPage(format: VerificationCopyFormat) {
   window.print();
   // window.print() rend la main une fois la boîte d'impression fermée (ou tout de suite selon le navigateur).
   setTimeout(cleanup, 1000);
+}
+
+/**
+ * Bouton de la fiche du ticket : « Imprimer » à l'écran, nom complet pour les lecteurs d'écran et l'info-bulle
+ * (le texte visible fait partie du nom, WCAG 2.5.3). Fond bordeaux du tableau de bord, bordure dorée au survol.
+ */
+export function PrintCopyButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="btn vc-print-btn" onClick={onClick} aria-label="Imprimer une copie de vérification" title="Imprimer une copie de vérification">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z" />
+      </svg>
+      <span>Imprimer</span>
+    </button>
+  );
 }
 
 type Props = { ticket: AdminTicketDetail; onClose: () => void };
@@ -75,9 +102,16 @@ export function VerificationCopyDialog({ ticket, onClose }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Impression lancée après le rendu de la copie renvoyée par le serveur.
+  // Impression lancée après le rendu de la copie renvoyée par le serveur et le chargement du logo.
   useEffect(() => {
-    if (printed) printWithPage(printed.copy.format);
+    if (!printed) return;
+    let cancelled = false;
+    void imagesReady(document.querySelector('.vc-print-root') ?? document).then(() => {
+      if (!cancelled) printWithPage(printed.copy.format);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [printed]);
 
   function chooseFormat(value: VerificationCopyFormat) {
