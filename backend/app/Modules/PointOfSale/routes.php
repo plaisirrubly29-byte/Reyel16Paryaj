@@ -1,7 +1,11 @@
 <?php
 
+use App\Modules\PointOfSale\Http\Controllers\PosAuditLogController;
+use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
+use App\Modules\PointOfSale\Http\Middleware\EnsurePosAccount;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosEnabled;
+use App\Modules\PointOfSale\Http\Middleware\ResolvePosOutlet;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -18,7 +22,14 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->p
     Route::put('/settings', [PosSettingsController::class, 'update'])->middleware(['permission:settings.update', 'idempotent']);
 });
 
-// Espaces Admin PDV et Caissier : périmètre limité aux PDV attribués, lu côté serveur. MFA obligatoire (V2-H03).
-Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->prefix('pos')->group(function () {
-    // Routes ajoutées à partir de V2-H06.
+// Espaces Admin PDV et Caissier : comptes des points de vente seulement (404 pour tout autre compte), MFA obligatoire
+// (V2-H03). Périmètre lu côté serveur (PosAccess) : toute route d'un PDV se déclare sous /outlets/{outlet} avec
+// ResolvePosOutlet (V2-H04, choix I2), et ses sous-ressources avec ->scopeBindings().
+Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', EnsurePosAccount::class])->prefix('pos')->group(function () {
+    Route::get('/outlets', [PosOutletController::class, 'index']);
+
+    Route::middleware(ResolvePosOutlet::class)->prefix('outlets/{outlet}')->group(function () {
+        Route::get('/', [PosOutletController::class, 'show']);
+        Route::get('/audit-logs', [PosAuditLogController::class, 'index']);
+    });
 });
