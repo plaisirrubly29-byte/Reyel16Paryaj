@@ -21,4 +21,16 @@ enum PosOperation: string
     {
         return array_column(self::cases(), 'value');
     }
+
+    /** Opération financière : bloquable par le Super Admin (§ 6). La consultation ne l'est jamais (V2-H07, L3). */
+    public function isFinancial(): bool
+    {
+        return $this !== self::View;
+    }
+
+    /** @return list<self> */
+    public static function financial(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $o) => $o->isFinancial()));
+    }
 }

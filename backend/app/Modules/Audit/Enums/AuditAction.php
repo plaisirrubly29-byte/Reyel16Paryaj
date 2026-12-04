@@ -102,6 +102,9 @@ enum AuditAction: string
     case PosRegisterStatusChanged = 'pos.register_status_changed';
     case PosAssignmentChanged = 'pos.assignment_changed';
     case PosAssignmentRemoved = 'pos.assignment_removed';
+    // Points de vente (V2-H07) : blocage et levée d'un blocage d'une caisse par le Super Admin, avec motif.
+    case PosRegisterBlocked = 'pos.register_blocked';
+    case PosRegisterUnblocked = 'pos.register_unblocked';
 
     // Borlette (V2-D09) : boules bloquées et débloquées.
     case LotteryNumberBlocked = 'lottery.number_blocked';

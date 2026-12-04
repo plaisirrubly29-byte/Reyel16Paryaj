@@ -332,6 +332,14 @@ Motif (**obligatoire**), auteur, date et heure, statut, historique complet.
 ### 6.4. Opérations en cours
 Une opération déjà validée en base avant le blocage reste valide. Une opération non encore validée au moment du blocage est **refusée** et tracée. La vérification du blocage se fait **dans la même transaction SQL** que l'opération.
 
+### 6.5. Précisions V2-H07 (décidé)
+- Une ligne par blocage : caisse entière ou une opération financière (dépôt, retrait, pari, paiement des gains, annulation). La **consultation n'est jamais bloquée**, même par un blocage de la caisse entière.
+- Un blocage total et des blocages par opération coexistent : lever l'un ne lève pas les autres. Le même blocage ne se pose pas deux fois tant qu'il est actif.
+- Un blocage se lève une seule fois, avec motif ; il n'est jamais supprimé ni modifié (déclencheurs PostgreSQL) : c'est l'historique complet.
+- L'Admin PDV et le caissier voient les blocages en cours (caisse, opération, date), **sans le motif** ni son auteur ; les entrées d'audit des blocages sont réservées au Super Admin.
+- Un PDV fermé ne change plus ; un PDV suspendu peut encore être bloqué.
+- La vérification (`PosBlocks::assertOperationAllowed`) verrouille la ligne de la caisse, comme la pose d'un blocage : une opération et un blocage simultanés passent l'un après l'autre. Ordre des verrous : PDV, puis caisse. Le traçage des opérations refusées arrive avec les opérations (V2-H10).
+
 ---
 
 ## 7. Espace Admin PDV

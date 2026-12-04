@@ -38,6 +38,10 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
   par caisse (`pos_assignment_permissions`, `PosOperation`). L'Admin PDV n'a de caisse que par le Super Admin
   (`/admin/pos/outlets/{outlet}/registers/{register}/assignments/{user}`, motif). Activation d'un PDV : il faut aussi
   une caisse active attribuée à un caissier actif.
+- V2-H07 : blocages par le Super Admin (`/admin/pos/outlets/{outlet}/registers/{register}/blocks`, motif) : caisse
+  entière ou une opération financière, levée unique, historique (`pos_register_blocks`, déclencheurs). L'Admin PDV
+  voit les blocages en cours sans motif (`/pos/outlets/{outlet}/blocks`) ; « mes caisses » donne `blocked`.
+  `PosBlocks::assertOperationAllowed()` : à appeler dans la transaction de chaque opération (V2-H10).
 
 ## Paramètres
 

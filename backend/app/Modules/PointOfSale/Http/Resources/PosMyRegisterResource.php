@@ -3,6 +3,7 @@
 namespace App\Modules\PointOfSale\Http\Resources;
 
 use App\Modules\PointOfSale\Models\PosRegisterAssignment;
+use App\Modules\PointOfSale\Services\PosBlocks;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -24,6 +25,8 @@ class PosMyRegisterResource extends JsonResource
             'status' => $this->register->status->value,
             'print_profile' => $this->register->print_profile->value,
             'operations' => PosRegisterResource::operations($this->resource),
+            // Blocages en cours posés par le Super Admin (V2-H07) : { register: bool, operations: [...] }.
+            'blocked' => PosBlocks::summary($this->register->blocks->filter->isActive()),
         ];
     }
 }
