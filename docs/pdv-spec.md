@@ -60,12 +60,13 @@ Règles :
 |---|---|---|
 | Dépôt | ✅ Crédite le portefeuille du client | ❌ Impossible |
 | Retrait | ✅ Débite le portefeuille | ❌ Impossible |
-| Pari | ✅ Payé par le portefeuille ou en espèces, ticket rattaché au compte | ✅ Payé en espèces, mise plafonnée |
-| Paiement des gains | Crédités sur le portefeuille, ou payés en espèces au guichet | En espèces au porteur, pièce d'identité exigée au-delà d'un seuil |
+| Pari | ✅ Payé en espèces, ticket rattaché au compte (paiement par le portefeuille : pas dans la première version, G1) | ✅ Payé en espèces, mise plafonnée |
+| Paiement des gains | Toujours crédités sur le portefeuille par le règlement ; pour des espèces, retrait par code (§ 2.5) (G2) | En espèces au porteur, pièce d'identité exigée au-delà d'un seuil |
 
 - Les dépôts et retraits sont **toujours** liés à un compte identifié.
 - Chaque ticket a un **numéro unique** et un **code de vérification secret**, imprimés sur le ticket avec un QR code (voir § 5.3).
 - Un gain n'est payé **qu'une seule fois** : le ticket est verrouillé pendant le paiement.
+- **Pas de pari en direct au guichet** dans la première version (G7) : uniquement des paris d'avant-match. Le direct reste disponible en ligne.
 
 ### 2.2. Fonds de caisse (décidé) : solde d'espèces propre à chaque caisse
 
@@ -77,9 +78,8 @@ Chaque caisse a un solde d'espèces distinct des portefeuilles clients et des re
 | Dépôt client | + |
 | Pari payé en espèces | + |
 | Retrait client | − |
-| Gain payé en espèces | − |
+| Gain d'un ticket au porteur payé en espèces | − |
 | Annulation remboursée en espèces | − |
-| Pari payé par le portefeuille | Aucun |
 
 - À la fermeture de session, le caissier compte les espèces. Le système compare ce montant au **solde théorique**.
 - Un écart au-delà de la tolérance déclenche une alerte vers l'Admin PDV et le Super Admin. L'écart est enregistré et ne peut pas être modifié.
@@ -154,6 +154,7 @@ Le retrait au comptoir est **toujours initié par le joueur** depuis son compte.
 - Après plusieurs codes faux saisis à une même caisse, la caisse est bloquée temporairement et une alerte part vers l'Admin PDV.
 - Les règles habituelles s'appliquent : permission « Retrait », seuil de validation par l'Admin PDV, espèces suffisantes dans le tiroir, reçu, Audit Log.
 - Le retrait est possible dans **n'importe quel PDV actif** choisi par le joueur.
+- **Interrupteur des retraits** : quand les retraits sont suspendus sur la plateforme (`PAYMENTS_WITHDRAWALS_ENABLED`), le joueur ne peut plus créer de code et le caissier ne peut plus en payer. Les codes en attente expirent normalement et le montant est rendu au portefeuille. Le caissier voit « Retraits suspendus » (G3).
 - Un joueur qui a perdu son téléphone ou sa carte SIM se connecte depuis un autre appareil. Le changement de numéro de téléphone passe par la procédure de récupération de compte existante, **jamais au comptoir**.
 
 **Intégration au circuit de retrait existant :** le retrait en point de vente est un **nouveau mode de versement** du circuit de retrait des joueurs (`payment_transactions`), à côté des modes existants. Il est versé au guichet au lieu d'être versé automatiquement, et les modes existants ne changent pas. Il réutilise les règles existantes : KYC obligatoire, plafond sur 24 heures, un seul retrait en cours, annulation par le joueur, Audit Log. Aucun deuxième système de retrait n'est créé. Ce module est partagé avec Rubly : l'ajout est proposé à part avant d'être codé.
@@ -197,7 +198,7 @@ Permissions **individuelles et extensibles** (pas de profils figés), attribuée
 
 ### 5.2. Annulation d'un ticket (décidé)
 
-**Règle de base :** un ticket est annulable uniquement si **aucun événement du ticket n'a commencé**. Cette règle ne connaît aucune exception. Les paris en direct (live) ne sont jamais annulables.
+**Règle de base :** un ticket est annulable uniquement si **aucun événement du ticket n'a commencé**. Cette règle ne connaît aucune exception. Les paris en direct ne sont pas vendus au guichet (G7).
 
 | Niveau | Situation | Qui annule | Conditions |
 |---|---|---|---|
@@ -209,7 +210,7 @@ Permissions **individuelles et extensibles** (pas de profils figés), attribuée
 
 **Garde-fous :**
 - Le caissier saisit ou scanne le code du ticket original avant d'annuler.
-- Le client récupère la mise totale, dans la même devise et par le même moyen qu'au paiement (espèces ou portefeuille).
+- Le client récupère la mise totale en espèces, dans la même devise (G1).
 - Aucune suppression : le ticket passe au statut « annulé » et une opération de compensation est créée.
 - Un ticket déjà payé ou réglé n'est jamais annulable.
 - Les tickets annulés ne comptent pas dans les mises. Ils apparaissent dans un total « annulations » séparé.
@@ -279,9 +280,9 @@ Règles :
 
 **Ticket perdu :**
 - **Ticket au porteur :** sans le ticket (ou son numéro et son code de vérification), le gain n'est pas payé.
-- **Ticket rattaché à un compte :** le gain peut être versé au titulaire du compte après vérification de son identité, même sans le ticket papier.
+- **Ticket rattaché à un compte :** le gain est crédité automatiquement sur le portefeuille du titulaire ; le ticket papier n'est pas nécessaire (G2).
 
-**Paiement du gain avec le ticket :**
+**Paiement du gain avec le ticket :** concerne uniquement les tickets au porteur (G2).
 1. Le caissier scanne le QR code ou saisit le numéro et le code de vérification.
 2. Le système vérifie que le ticket est **gagnant, non payé, non annulé et non expiré**.
 3. Le ticket est **verrouillé** pendant le paiement : un même ticket n'est jamais payé deux fois, même dans deux caisses à la fois.

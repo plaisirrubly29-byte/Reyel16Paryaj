@@ -20,8 +20,18 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 - **G4.** Codes secrets hachés en HMAC-SHA256 avec une clé dédiée `POS_CODE_KEY` (ajoutée en V2-H12, quand elle sert).
 - **G5.** Sessions de caisse obligatoires (V2-H09, V2-H10).
 
-**En attente de décision :** G1, G2, G3, G6, G7 et G8 de la note (pari payé par le portefeuille au guichet, gain d'un
-ticket avec compte, interrupteur des retraits, `account_type`, paris en direct, ligne du runbook).
+- **G1.** Pas de pari payé par le portefeuille au guichet dans la première version : mise toujours en espèces (avec ou
+  sans compte). Raison : le caissier pourrait débiter un portefeuille sans l'accord du joueur.
+- **G2.** Le gain d'un ticket rattaché à un compte va toujours sur le portefeuille (règlement existant) ; les espèces
+  passent par un retrait par code (§ 2.5). Seul le ticket au porteur est payé en espèces. Raison : pas de double paiement,
+  règlement de Rubly inchangé.
+- **G3.** L'interrupteur des retraits (`PAYMENTS_WITHDRAWALS_ENABLED`) couvre aussi les retraits en point de vente :
+  coupé, ni création ni paiement de code ; les codes en attente expirent normalement (montant rendu).
+- **G7.** Pas de pari en direct au guichet dans la première version (délai d'acceptation D-20, refus possible après
+  impression).
+
+**En attente de décision :** G6 (`account_type`, créé par H03 ou #226, le premier arrivé) et G8 (ligne du runbook
+après la fusion de #382).
 
 ## Tâches
 
@@ -34,7 +44,7 @@ ticket avec compte, interrupteur des retraits, `account_type`, paris en direct, 
 | V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | | ⏳ |
 | V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | | ⏳ |
 | V2-H07 | Blocages : caisse entière et par opération | H06 | | ⏳ |
-| V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Terminée |
+| V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Commitée (697aed4) |
 | V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | | ⏳ |
 | V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | | ⏳ |
 | V2-H11 | Dépôt au guichet | H10 | | ⏳ |
@@ -67,4 +77,6 @@ ticket avec compte, interrupteur des retraits, `account_type`, paris en direct, 
   (AGJ-2, AGJ-3, PVJ-1) à ajouter quand leurs valeurs seront connues. Premières routes `/admin/pos/*` : trois tests
   globaux de Rubly les ont vues (option 1 validée) : module allumé dans `AccessAndSessionTest`, ligne provisoire
   « Points de vente — paramètres » dans `PermissionMatrixTest` et `docs/permissions-matrix.md`. Tests PDV 21 réussis,
-  1 ignoré ; suite backend 919 réussis, 0 échec, 7 ignorés (tests propres à PostgreSQL) ; Pint OK.
+  1 ignoré ; suite backend 919 réussis, 0 échec, 7 ignorés (tests propres à PostgreSQL) ; Pint OK. Commitée (697aed4).
+- **04/12** — G1, G2, G3 et G7 validés par Benginio. Spécification à adapter (§ 2.1, 2.2, 2.5, 5.2, 5.3) ; à montrer
+  à Rubly avec la signature de D-22.
