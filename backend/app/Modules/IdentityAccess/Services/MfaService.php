@@ -164,7 +164,10 @@ class MfaService
         });
     }
 
-    /** Réinitialise le MFA d'un autre administrateur (appareil perdu). Audité. */
+    /**
+     * Réinitialise le MFA d'un autre compte (appareil perdu) et ferme toutes ses sessions ouvertes (V2-H05) : celui qui
+     * aurait trouvé l'appareil perd aussi une session déjà validée. Audité.
+     */
     public function reset(User $actor, User $target, string $reason): void
     {
         if (! $actor->hasPermission('roles.manage')) {
@@ -184,6 +187,14 @@ class MfaService
                 'mfa_recovery_codes' => null,
                 'mfa_last_used_step' => null,
             ])->save();
+
+            // Même règle que la réinitialisation du mot de passe (PasswordResetService) : sessions en base supprimées.
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))
+                    ->table(config('session.table', 'sessions'))
+                    ->where('user_id', $target->getKey())
+                    ->delete();
+            }
 
             $this->audit->record(AuditAction::MfaReset, $target, $before, ['mfa_enabled' => false], $reason, $actor);
         });

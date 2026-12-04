@@ -38,6 +38,11 @@ class RoleAssignmentService
             throw new ApiException('cannot_modify_own_roles', __('Vous ne pouvez pas modifier vos propres rôles.'), 403);
         }
 
+        // Compte d'un point de vente : jamais de rôle admin (D-22, choix A2, V2-H05).
+        if ($target->isPosAccount() && $roleSlugs !== []) {
+            throw new ApiException('pos_account_no_role', __('Un compte de point de vente ne reçoit aucun rôle d\'administration.'), 422);
+        }
+
         return DB::transaction(function () use ($actor, $target, $roleSlugs, $reason) {
             $before = $target->roles()->pluck('slug')->sort()->values()->all();
 
