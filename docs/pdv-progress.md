@@ -28,13 +28,13 @@ ticket avec compte, interrupteur des retraits, `account_type`, paris en direct, 
 | ID | Tâche | Dépend de | Branche | État |
 |---|---|---|---|---|
 | V2-H01 | Interrupteur `PDV_ENABLED`, squelette du module, note de conception | — | `feature/pdv-h01-interrupteur` | ✅ Commitée (3cc3465) |
-| V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | `feature/pdv-h02-modele-donnees` | ✅ Terminée |
+| V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | `feature/pdv-h02-modele-donnees` | ✅ Commitée (8343d0e) |
 | V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02, #383 | | ⏳ |
 | V2-H04 | Isolation par PDV, audit `pos.*` | H03 | | ⏳ |
 | V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | | ⏳ |
 | V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | | ⏳ |
 | V2-H07 | Blocages : caisse entière et par opération | H06 | | ⏳ |
-| V2-H08 | Paramètres PDV (Super Admin) | H04 | | ⏳ |
+| V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Terminée |
 | V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | | ⏳ |
 | V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | | ⏳ |
 | V2-H11 | Dépôt au guichet | H10 | | ⏳ |
@@ -60,3 +60,11 @@ ticket avec compte, interrupteur des retraits, `account_type`, paris en direct, 
 - **04/12** — G4 et G5 validés. Début de V2-H02 (branche partie de `feature/pdv-h01-interrupteur`).
 - **04/12** — V2-H02 terminée : 4 tables, 4 modèles, 4 énumérations ; tests PDV 12/12 ; suite backend 909 réussis,
   0 échec, 6 ignorés (tests propres à PostgreSQL). Tables créées dans la base locale au prochain démarrage du backend.
+- **04/12** — V2-H08 avancée avant H03 et H04 (H03 attend #383) : elle n'attendait de H04 que l'action d'audit, qu'elle
+  ajoute elle-même (`pos.settings_updated`). Circuit propre au module (`pos_setting_versions`) plutôt qu'un groupe
+  dans `PlatformSettings`, qui ne sait pas représenter une valeur « non fixée ». Permissions existantes
+  `settings.view` et `settings.update` en attendant la matrice de H03. Bornes techniques seulement : plafonds légaux
+  (AGJ-2, AGJ-3, PVJ-1) à ajouter quand leurs valeurs seront connues. Premières routes `/admin/pos/*` : trois tests
+  globaux de Rubly les ont vues (option 1 validée) : module allumé dans `AccessAndSessionTest`, ligne provisoire
+  « Points de vente — paramètres » dans `PermissionMatrixTest` et `docs/permissions-matrix.md`. Tests PDV 21 réussis,
+  1 ignoré ; suite backend 919 réussis, 0 échec, 7 ignorés (tests propres à PostgreSQL) ; Pint OK.

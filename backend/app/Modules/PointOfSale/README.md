@@ -24,4 +24,14 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
 
 - V2-H01 : interrupteur et squelette.
 - V2-H02 : tables `pos_outlets` (créé inactif, HTG, un seul Admin PDV), `pos_registers` (code unique dans son PDV,
-  profil d'impression), `pos_staff` (un caissier, un seul PDV) et `pos_register_assignments`. Pas encore de route.
+  profil d'impression), `pos_staff` (un caissier, un seul PDV) et `pos_register_assignments`.
+- V2-H08 : paramètres des points de vente (spec § 2.4 et § 5.2), versionnés dans `pos_setting_versions` (ajout seul,
+  déclencheurs PostgreSQL). `GET /admin/pos/settings` et `/settings/versions` (`settings.view`), `PUT /admin/pos/settings`
+  (`settings.update`, Super Admin seul, motif, version de départ, audit `pos.settings_updated`).
+
+## Paramètres
+
+Lus par `PosSettings::value()` ou `::money()` à chaque usage, jamais copiés dans `config()`. `null` = **non fixé** :
+la tâche qui l'utilise applique le comportement prudent de la spec (aucune vente sans compte, pièce exigée pour tout
+gain au porteur, validation de tout retrait, pas d'expiration des gains). Une opération enregistre la valeur qu'elle a
+utilisée : un changement ne vaut que pour les opérations suivantes.

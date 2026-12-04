@@ -81,6 +81,9 @@ enum AuditAction: string
     // Admin — paramètres de la plateforme versionnés (P6-08)
     case SettingsUpdated = 'settings.updated';
 
+    // Points de vente (V2-H08, D-22) : paramètres fixés par le Super Admin
+    case PosSettingsUpdated = 'pos.settings_updated';
+
     // Borlette (V2-D09) : boules bloquées et débloquées.
     case LotteryNumberBlocked = 'lottery.number_blocked';
     case LotteryNumberUnblocked = 'lottery.number_unblocked';

@@ -58,6 +58,9 @@ class AccessAndSessionTest extends TestCase
 
         // Sessions en base, comme en production : l'expiration et la destruction sont celles du vrai stockage.
         config(['session.driver' => 'database']);
+        // Module Points de vente allumé : ses routes sont vérifiées comme les autres (éteint, elles répondent 404 avant
+        // l'authentification, voir PosSwitchTest).
+        config(['pos.enabled' => true]);
         $this->seed(PermissionSeeder::class);
     }
 
