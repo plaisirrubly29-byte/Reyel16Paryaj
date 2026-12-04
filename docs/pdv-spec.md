@@ -2,7 +2,7 @@
 
 Projet : Reyel16Paryaj · Responsable : **Benginio, développeur full stack**
 
-Benginio réalise l'ensemble du module, backend et frontend : modèle de données, migrations, API, sécurité, tests, interfaces Super Admin, Admin PDV et Caissier. Toutes les tâches de la phase P10 lui sont attribuées. *(Répartition fixée par D-22, point PV-10 ; numérotation selon PV-11.)*
+Benginio réalise l'ensemble du module, backend et frontend : modèle de données, migrations, API, sécurité, tests, interfaces Super Admin, Admin PDV et Caissier. Toutes les tâches de la phase **V2-H** lui sont attribuées. *(Répartition fixée par D-22, point PV-10 ; numérotation selon PV-11.)*
 
 **Cadre :** ce module est autorisé par la décision **D-22 — Points de vente**. La plateforme fonctionne en **argent réel** : le module est conçu pour de l'argent réel. Un nouveau PDV est créé inactif et activé par le Super Admin (D-22, PV-3). En cas de différence, D-22 prime sur ce document.
 
@@ -97,7 +97,7 @@ Chaque caisse a un solde d'espèces distinct des portefeuilles clients et des re
 | Situation | Vérification |
 |---|---|
 | Dépôt | Recherche du compte par téléphone ou identifiant, affichage du nom, confirmation par le client |
-| Retrait | Pièce d'identité **et code de confirmation** envoyé au téléphone du client |
+| Retrait | **Code de retrait** créé par le joueur depuis son compte **et** pièce d'identité **du type validé dans son KYC**, avec nom et date de naissance identiques à son compte (voir § 2.5) |
 | Retrait au-delà d'un seuil | Validation par l'Admin PDV |
 | Pari sans compte | Mise maximale par ticket |
 | Gain au porteur au-delà d'un seuil | Pièce d'identité exigée, type et numéro enregistrés |
@@ -112,6 +112,7 @@ Chaque caisse a un solde d'espèces distinct des portefeuilles clients et des re
 | Retrait au-delà duquel l'Admin PDV doit valider | Super Admin | **Tout** retrait au guichet doit être validé par l'Admin PDV. |
 | Tolérance d'écart à la fermeture de session | Super Admin | 0 HTG : **tout** écart déclenche une alerte. |
 | Délai pour réclamer un gain (en jours) | Super Admin | Les tickets gagnants n'expirent pas. |
+| Durée de validité d'un code de retrait (en heures) | Super Admin | 24 heures |
 
 **Réglage par le Super Admin :**
 - Le tableau de bord du Super Admin (Control → Points de vente) contient un écran **Paramètres** où il fixe toutes ces valeurs.
@@ -121,11 +122,43 @@ Chaque caisse a un solde d'espèces distinct des portefeuilles clients et des re
 - Les montants doivent être positifs ou nuls et le délai positif. Le backend refuse toute autre valeur.
 - Une nouvelle valeur s'applique aux opérations et sessions **suivantes**. Elle ne change pas une opération déjà faite ni une session déjà fermée. Un nouveau délai de réclamation s'applique aux tickets créés après le changement.
 
-**Confidentialité :** on enregistre seulement le type et le numéro de la pièce d'identité, partiellement masqués dans l'Audit Log. On ne stocke ni photo, ni code de confirmation, ni secret.
+**Confidentialité :** on enregistre seulement le type et le numéro de la pièce d'identité, partiellement masqués dans l'Audit Log. On ne stocke ni photo, ni code de retrait en clair, ni secret.
 
 **Conformité :** les avis juridiques AGJ-2, AGJ-3 et PVJ-1 sont obtenus (D-22). L'âge minimum est fixé à **18 ans**. Les seuils d'identification, les plafonds et les obligations de déclaration doivent respecter ces avis. Si une valeur de ce document les contredit, c'est l'avis qui s'applique. Demande ces valeurs à Benginio ou à Rubly si tu ne les trouves pas dans le projet.
 
 ---
+
+### 2.5. Retrait en point de vente (décidé)
+
+Le retrait au comptoir est **toujours initié par le joueur** depuis son compte. Le caissier ne peut jamais lancer un retrait de lui-même.
+
+**Parcours :**
+
+1. Le joueur se connecte à son compte et choisit **« Retrait en point de vente »**.
+2. Il indique le **montant** et le **PDV** où il va se présenter (liste des PDV actifs). Le système lui indique la **pièce à présenter** : celle **validée dans son KYC** (par exemple sa CIN ou son passeport). Le joueur ne choisit pas la pièce au moment du retrait.
+3. Le système **débite le montant** de son portefeuille, comme pour un retrait en ligne (écriture `withdrawal` du ledger existant), et lui affiche un **code de retrait**. Pour le joueur, ce montant apparaît comme « bloqué pour un retrait en point de vente ».
+4. Au comptoir, le joueur donne le code et présente sa pièce d'identité.
+5. Le caissier saisit le code. Le système affiche : **nom complet** et **date de naissance** du joueur, **type de pièce validé dans son KYC**, et montant.
+6. Le caissier vérifie que la pièce présentée est du bon type, que le nom et la date de naissance correspondent, et que la photo correspond à la personne. Il **saisit les 4 derniers chiffres** du numéro de la pièce présentée, puis confirme.
+7. Le système marque le retrait comme **payé**, avec la caisse, le caissier, l'heure et les 4 chiffres saisis. Aucun nouveau débit : le montant a été débité à l'étape 3. Le caissier remet les espèces (sortie du tiroir) et imprime le reçu. Le joueur reçoit une notification dans son compte (dès que les notifications V2-E04 sont en place).
+
+**Règles :**
+- Le montant débité à la demande ne peut plus être parié ni retiré ailleurs. S'il n'est pas payé, il est **rendu** au portefeuille par une écriture de remboursement (jamais par une suppression).
+- Le code est **unique, aléatoire, à usage unique**, stocké sous forme de hash, et valable **uniquement dans le PDV choisi**.
+- Le code **expire** après la durée fixée par le Super Admin (24 heures par défaut). À l'expiration, le montant est rendu au portefeuille.
+- Le joueur peut **annuler** sa demande depuis son compte tant qu'elle n'est pas payée. Le montant est rendu au portefeuille.
+- Le **montant est fixé** par la demande. Le caissier ne peut pas le modifier.
+- **Le code seul ne suffit pas** : la pièce présentée doit être du **type validé dans le KYC**, au même nom et à la même date de naissance que le compte.
+- **KYC validé obligatoire** : sans KYC validé, le joueur ne peut pas créer de demande de retrait (règle existante). Pour utiliser une autre pièce, il doit d'abord la faire valider dans son KYC, jamais au comptoir.
+- **Traçabilité** : les 4 derniers chiffres saisis par le caissier sont enregistrés avec le retrait et dans l'Audit Log. Le numéro complet n'est jamais stocké.
+- Après plusieurs codes faux saisis à une même caisse, la caisse est bloquée temporairement et une alerte part vers l'Admin PDV.
+- Les règles habituelles s'appliquent : permission « Retrait », seuil de validation par l'Admin PDV, espèces suffisantes dans le tiroir, reçu, Audit Log.
+- Le retrait est possible dans **n'importe quel PDV actif** choisi par le joueur.
+- Un joueur qui a perdu son téléphone ou sa carte SIM se connecte depuis un autre appareil. Le changement de numéro de téléphone passe par la procédure de récupération de compte existante, **jamais au comptoir**.
+
+**Intégration au circuit de retrait existant :** le retrait en point de vente est un **nouveau mode de versement** du circuit de retrait des joueurs (`payment_transactions`), à côté des modes existants. Il est versé au guichet au lieu d'être versé automatiquement, et les modes existants ne changent pas. Il réutilise les règles existantes : KYC obligatoire, plafond sur 24 heures, un seul retrait en cours, annulation par le joueur, Audit Log. Aucun deuxième système de retrait n'est créé. Ce module est partagé avec Rubly : l'ajout est proposé à part avant d'être codé.
+Depuis le 13/11, les retraits en ligne sont versés automatiquement, sans validation de la Finance. Au guichet, seule la validation de l'Admin PDV au-delà du seuil s'applique (§ 2.4).
+**Écran joueur :** l'écran « Retrait en point de vente » se trouve dans l'espace joueur, dont les écrans de retrait sont de Rubly. Qui le réalise est à décider avec lui.
 
 ## 3. Points de Vente (Super Admin)
 
@@ -381,6 +414,7 @@ Pour chacune : utilité, risques, compatibilité avec le modèle financier, prio
 8. Prise en charge du USD.
 9. Paiement d'un gain dans un autre PDV que celui de création (avec rapport des gains payés entre PDV et rééquilibrage des espèces).
 10. Admin suppléant pour un PDV.
+11. Numéro de pièce enregistré dans le KYC (saisi à la validation du dossier, chiffré), pour comparer automatiquement les 4 chiffres saisis au guichet. Modification du module KYC, à décider avec Rubly.
 
 Le fonds de caisse, le rapprochement à la fermeture et les alertes d'écart ne sont plus à évaluer : ils sont décidés au § 2.2.
 
@@ -402,7 +436,7 @@ On ne les ajoute à la répartition des tâches qu'après validation.
 
 **Annulation de ticket :** refus dès qu'un événement du ticket a commencé ; refus pour un pari live et pour un ticket déjà payé ; refus au niveau 1 après le délai, ou par un autre caissier ou une autre caisse ; niveau 2 bloqué tant que l'Admin PDV n'a pas validé ; deux annulations simultanées du même ticket donnent un seul remboursement ; ticket annulé exclu des mises ; alerte déclenchée au seuil.
 
-**Clients et espèces :** dépôt ou retrait sans compte refusé ; mise sans compte au-delà du plafond refusée ; ticket au porteur payé une seule fois, même avec deux demandes simultanées ; mauvais code de vérification refusé ; retrait sans code de confirmation refusé ; retrait ou gain refusé si la caisse n'a pas assez d'espèces ; solde théorique juste pour chaque type de mouvement ; écart de fermeture qui déclenche l'alerte ; seul le Super Admin peut modifier les paramètres ; sans seuil fixé, tout retrait exige la validation de l'Admin PDV ; sans tolérance fixée, tout écart déclenche l'alerte ; sans mise maximale fixée, la vente sans compte est refusée ; sans seuil d'identité fixé, tout gain au porteur exige une pièce d'identité ; un changement de paramètre ne modifie pas les opérations passées ; toute devise autre que HTG refusée ; compte refusé pour une date de naissance donnant moins de 18 ans.
+**Clients et espèces :** dépôt ou retrait sans compte refusé ; mise sans compte au-delà du plafond refusée ; ticket au porteur payé une seule fois, même avec deux demandes simultanées ; mauvais code de vérification refusé ; retrait refusé sans code de retrait valide, avec un code expiré, déjà utilisé, annulé ou saisi dans un autre PDV que celui choisi ; montant débité non pariable et rendu à l'expiration ou à l'annulation ; demande de retrait refusée sans KYC validé ; paiement refusé si les 4 derniers chiffres de la pièce ne sont pas saisis ; numéro complet de la pièce jamais stocké ; caissier incapable de lancer un retrait ou de changer son montant ; deux paiements simultanés du même code donnent un seul retrait ; retrait ou gain refusé si la caisse n'a pas assez d'espèces ; solde théorique juste pour chaque type de mouvement ; écart de fermeture qui déclenche l'alerte ; seul le Super Admin peut modifier les paramètres ; sans seuil fixé, tout retrait exige la validation de l'Admin PDV ; sans tolérance fixée, tout écart déclenche l'alerte ; sans mise maximale fixée, la vente sans compte est refusée ; sans seuil d'identité fixé, tout gain au porteur exige une pièce d'identité ; un changement de paramètre ne modifie pas les opérations passées ; toute devise autre que HTG refusée ; compte refusé pour une date de naissance donnant moins de 18 ans.
 
 **Impression et paiement des tickets :** ticket enregistré avant l'impression ; numéro seul refusé pour un paiement ; mauvais code de vérification refusé ; code de vérification jamais renvoyé par l'API après l'impression ni écrit dans l'Audit Log ; même ticket payé une seule fois avec deux caisses simultanées ; ticket perdant, annulé, déjà payé ou expiré refusé ; paiement refusé dans un autre PDV que celui de création, et refus enregistré ; impossible de lier deux Admins PDV au même PDV ; après un changement d'Admin, l'ancien est refusé et le nouveau voit les demandes en attente ; duplicata sans validation de l'Admin PDV refusé ; duplicata marqué et sans nouveau pari ; réimpression d'un ticket payé ou annulé refusée ; seul l'Admin PDV peut changer le profil d'impression d'une caisse ; chaque profil (80 mm, H10, A4) contient toutes les mentions obligatoires ; QR code scanné sans erreur sur le papier du H10.
 
@@ -416,7 +450,7 @@ Ces tests sont **obligatoires**. Chaque tâche écrit ceux qui la concernent. Un
 
 ### 14.1. Codes secrets
 - **Code de vérification d'un ticket :** long et aléatoire (impossible à deviner), stocké sous forme de hash. Après quelques essais ratés sur un même ticket, le ticket est bloqué temporairement et une alerte part vers l'Admin PDV.
-- **Code de confirmation de retrait :** nombre d'essais limité, expiration après quelques minutes, utilisable une seule fois.
+- **Code de retrait :** long et aléatoire, stocké sous forme de hash, usage unique, valable dans un seul PDV, expiration, nombre d'essais limité par caisse.
 - **QR code :** son contenu est vérifié par le serveur. Un QR code fabriqué ou modifié est refusé.
 
 ### 14.2. Requêtes piégées
@@ -448,7 +482,7 @@ Ces tests sont **obligatoires**. Chaque tâche écrit ceux qui la concernent. Un
 ### 14.7. Non-régression
 - Après chaque tâche, **tous les tests existants** du projet passent toujours, en particulier ceux des dépôts, retraits, paris et tickets.
 
-### 14.8. Revue finale (tâche P10-20)
+### 14.8. Revue finale (dernière tâche du module)
 - Relecture de sécurité de tout le module, endpoint par endpoint : authentification, permission, isolation, validation des données.
 - Vérification des dépendances : aucune bibliothèque avec une faille connue.
 - Lancement de tous les tests de l'application, avec un rapport complet.
