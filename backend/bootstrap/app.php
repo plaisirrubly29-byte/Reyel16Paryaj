@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\Http\Middleware\EnsureMfaVerified;
 use App\Modules\IdentityAccess\Http\Middleware\RequireHumanVerification;
 use App\Modules\IdentityAccess\Http\Middleware\RequirePermission;
 use App\Modules\Monitoring\Http\Middleware\CountApiResponses;
+use App\Modules\PointOfSale\Http\Middleware\EnsurePosEnabled;
 use App\Support\Http\ApiErrorRenderer;
 use App\Support\Http\ApiException;
 use App\Support\QueryErrorSanitizer;
@@ -67,6 +68,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // encore la requête qui dépasse la durée.
         $middleware->appendToGroup('api', EnforceSessionLifetime::class);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, EnforceSessionLifetime::class);
+
+        // Interrupteur des points de vente (PDV_ENABLED, D-22) avant l'authentification : module éteint, 404 même
+        // sans session, sans révéler que ses routes existent.
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, EnsurePosEnabled::class);
 
         // L'API ne redirige jamais : un invité reçoit 401 "unauthenticated".
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
