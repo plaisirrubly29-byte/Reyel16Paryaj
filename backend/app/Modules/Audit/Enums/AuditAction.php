@@ -48,6 +48,9 @@ enum AuditAction: string
     case TicketVoidApproved = 'ticket.void_approved';
     case TicketVoidRejected = 'ticket.void_rejected';
 
+    // Admin — copie de vérification d'un ticket, non encaissable (motif et format)
+    case TicketCopyPrinted = 'ticket.copy_printed';
+
     // Cotes fixées à la main, double validation au-delà de 20 % d'écart (V2-D03, D-18)
     case OddsOverrideRequested = 'odds.override_requested';
     case OddsOverrideApproved = 'odds.override_approved';

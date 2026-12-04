@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Alert } from '../../shared/components/Alert';
 import { DataTable } from '../../shared/components/DataTable';
@@ -12,6 +13,8 @@ import {
 import { PageHeader } from '../components/PageHeader';
 import { ReasonForm } from '../components/ReasonForm';
 import { TicketStatusBadge } from '../components/TicketStatusBadge';
+import { VerificationCopyDialog } from '../components/VerificationCopyDialog';
+import { Button } from '../../shared/components/Button';
 
 const dateTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
@@ -20,6 +23,10 @@ export function TicketDetailPage() {
   const { id = '' } = useParams();
   const ticket = useAdminTicket(id);
   const t = ticket.data;
+  const { data: me } = useMe();
+  // Copie de vérification non encaissable : Super Admin (tickets.print_copy), sur cette page seulement.
+  const canPrintCopy = Boolean(me?.permissions.includes('tickets.print_copy'));
+  const [copyOpen, setCopyOpen] = useState(false);
 
   return (
     <section className="admin-page">
@@ -27,8 +34,14 @@ export function TicketDetailPage() {
         back={{ to: '/admin/tickets', label: 'Tickets' }}
         title={t ? <span className="mono">{t.reference}</span> : 'Ticket'}
         subtitle={t ? `${t.type === 'single' ? 'Pari simple' : `Combiné de ${t.selections.length} sélections`} · placé le ${dateTime(t.placed_at)}` : undefined}
-        actions={t && <TicketStatusBadge status={t.status} />}
+        actions={t && (
+          <>
+            <TicketStatusBadge status={t.status} />
+            {canPrintCopy && <Button variant="secondary" onClick={() => setCopyOpen(true)}>Imprimer une copie de vérification</Button>}
+          </>
+        )}
       />
+      {t && copyOpen && <VerificationCopyDialog ticket={t} onClose={() => setCopyOpen(false)} />}
 
       {ticket.isPending && <div className="table-state"><Spinner /></div>}
       <ErrorAlert error={ticket.error} onRetry={() => ticket.refetch()} />

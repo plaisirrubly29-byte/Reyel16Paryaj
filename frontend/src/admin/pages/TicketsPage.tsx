@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '../../shared/components/Button';
 import { DataTable, type Column } from '../../shared/components/DataTable';
 import { ErrorAlert } from '../../shared/components/ErrorAlert';
+import { Icon } from '../../shared/components/Icon';
 import { MoneyText } from '../../shared/components/MoneyText';
 import { Pagination } from '../../shared/components/Pagination';
 import { TICKET_STATUS_LABELS, useAdminTickets, type AdminTicket, type TicketStatus } from '../api/tickets';
@@ -39,6 +40,16 @@ const columns: Column<AdminTicket>[] = [
     render: (t) => (t.payout ? <MoneyText value={t.payout} /> : <span className="muted" title="Gain potentiel"><MoneyText value={t.potential_payout} /></span>),
   },
   { key: 'status', header: 'Statut', render: (t) => <TicketStatusBadge status={t.status} /> },
+  {
+    key: 'open',
+    header: 'Détail',
+    align: 'right',
+    render: (t) => (
+      <Link to={`/admin/tickets/${t.id}`} aria-label={`Voir le détail du ticket ${t.reference}`} title="Voir le détail">
+        <Icon name="eye" size={18} />
+      </Link>
+    ),
+  },
 ];
 
 /**
