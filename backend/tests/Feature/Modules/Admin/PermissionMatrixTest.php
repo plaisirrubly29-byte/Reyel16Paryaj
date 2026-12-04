@@ -169,6 +169,11 @@ class PermissionMatrixTest extends TestCase
             'POST api/v1/admin/pos/outlets/{outlet}/registers/{register}/blocks',
             'POST api/v1/admin/pos/outlets/{outlet}/registers/{register}/blocks/{block}/lift',
         ],
+        // V2-H09 (D-22) : sessions de caisse ; fermeture forcée d'une session laissée ouverte (M5).
+        'Points de vente — sessions de caisse : consulter, écarts / forcer la fermeture (motif)' => [
+            'GET api/v1/admin/pos/sessions', 'GET api/v1/admin/pos/sessions/{session}',
+            'POST api/v1/admin/pos/sessions/{session}/force-close',
+        ],
         'Limites jeu responsable' => ['GET api/v1/admin/users/{user}/responsible-gaming', 'POST api/v1/admin/users/{user}/responsible-gaming/reopen'],
         'Alertes AML — consulter / traiter' => [
             'GET api/v1/admin/aml/alerts', 'GET api/v1/admin/aml/alerts/{alert}', 'POST api/v1/admin/aml/alerts/{alert}/review',
@@ -520,6 +525,18 @@ class PermissionMatrixTest extends TestCase
         // PDV inexistant : un rôle autorisé reçoit 404, rien n'est enregistré.
         $this->assertAccess('POST', $blocks, [self::SUPER_ADMIN]);
         $this->assertAccess('POST', $blocks.'/'.self::MISSING.'/lift', [self::SUPER_ADMIN]);
+    }
+
+    /** Sessions de caisse (V2-H09) : lues par Conformité et Risk ; fermeture forcée par le Super Admin seul. */
+    public function test_row_pos_cash_sessions_are_read_by_compliance_and_risk_and_force_closed_by_super_admin_only(): void
+    {
+        config(['pos.enabled' => true]);
+        $readers = [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK];
+
+        $this->assertAccess('GET', 'pos/sessions', $readers);
+        $this->assertAccess('GET', 'pos/sessions/'.self::MISSING, $readers);
+        // Session inexistante : un rôle autorisé reçoit 404, rien n'est enregistré.
+        $this->assertAccess('POST', 'pos/sessions/'.self::MISSING.'/force-close', [self::SUPER_ADMIN]);
     }
 
     /** risk.manage (Risk & Fraud, V2-G03) : seulement les plafonds du groupe Risque, versionnés et audités comme les autres. */

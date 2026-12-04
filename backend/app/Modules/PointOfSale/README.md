@@ -42,6 +42,11 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
   entière ou une opération financière, levée unique, historique (`pos_register_blocks`, déclencheurs). L'Admin PDV
   voit les blocages en cours sans motif (`/pos/outlets/{outlet}/blocks`) ; « mes caisses » donne `blocked`.
   `PosBlocks::assertOperationAllowed()` : à appeler dans la transaction de chaque opération (V2-H10).
+- V2-H09 : sessions de caisse (`pos_cash_sessions`, une ouverte par caisse et par caissier, fermée une seule fois) et
+  registre des espèces (`pos_cash_movements`, ajout seul). Caissier : `/pos/outlets/{outlet}/registers/{register}/session`
+  (ouvrir, consulter, fermer à l'aveugle). Admin PDV : `/pos/outlets/{outlet}/sessions` (liste, fiche, fermeture
+  forcée). Super Admin : `/admin/pos/sessions`. Pour les opérations : `PosCash::assertSessionOpen()` et
+  `PosCash::record()` (refus `insufficient_cash`), dans leur transaction ; verrous dans l'ordre PDV, caisse, session.
 
 ## Paramètres
 

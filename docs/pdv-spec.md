@@ -358,6 +358,16 @@ L'interface doit fonctionner sur **ordinateur** et sur le **terminal POS intelli
 
 Sessions de caisse, en réutilisant l'existant si le projet en a déjà : ouverture, fermeture, caissier identifié, horodatage, opérations rattachées à la session, contrôle des montants à la fermeture.
 
+**Précisions V2-H09 (décidé) :** le projet n'avait pas de session de caisse ; le module crée les siennes.
+- Une seule session ouverte à la fois par caisse et par caissier.
+- Ouverture par le compte attribué à la caisse, sur un PDV actif et une caisse active. Un blocage n'empêche pas d'ouvrir : il est vérifié à chaque opération.
+- Le caissier déclare son fonds d'ouverture. Il est comparé au montant compté à la fermeture précédente de la caisse ; un écart au-delà de la tolérance est enregistré et signalé, comme à la fermeture.
+- **Comptage à l'aveugle :** le caissier ne voit pas le solde théorique avant de saisir son comptage ; il découvre l'écart après la fermeture.
+- Écart, solde théorique et tolérance en vigueur sont figés à la fermeture. Une session fermée ne change plus ; le registre des espèces est en ajout seul, sans correction manuelle dans la première version.
+- L'Admin PDV ou le Super Admin force la fermeture d'une session laissée ouverte, avec motif et montant compté par lui. Personne ne force sa propre session. La fermeture reste possible même sur un PDV suspendu ou fermé.
+- Tant qu'un caissier a une session ouverte sur une caisse, on ne peut ni lui retirer cette caisse ni le transférer : la session se ferme d'abord. Le désactiver reste toujours possible.
+- Alertes d'écart : visibles dans les listes de sessions de l'Admin PDV et du Super Admin (filtre « écarts »). Les notifications arriveront avec V2-E04.
+
 ---
 
 ## 9. Statistiques

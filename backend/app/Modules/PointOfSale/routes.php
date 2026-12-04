@@ -1,10 +1,12 @@
 <?php
 
 use App\Modules\PointOfSale\Http\Controllers\AdminPosAccountController;
+use App\Modules\PointOfSale\Http\Controllers\AdminPosCashSessionController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterBlockController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosAuditLogController;
+use App\Modules\PointOfSale\Http\Controllers\PosCashSessionController;
 use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\PosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
@@ -56,6 +58,11 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->p
         Route::post('/outlets/{outlet}/registers/{register}/blocks', [AdminPosRegisterBlockController::class, 'store'])->middleware(['permission:pos.manage', 'idempotent']);
         Route::post('/outlets/{outlet}/registers/{register}/blocks/{block}/lift', [AdminPosRegisterBlockController::class, 'lift'])->middleware(['permission:pos.manage', 'idempotent']);
     });
+
+    // Sessions de caisse de tous les PDV (V2-H09) : consultation, filtre « écarts » ; fermeture forcée avec motif.
+    Route::get('/sessions', [AdminPosCashSessionController::class, 'index'])->middleware('permission:pos.view');
+    Route::get('/sessions/{session}', [AdminPosCashSessionController::class, 'show'])->whereNumber('session')->middleware('permission:pos.view');
+    Route::post('/sessions/{session}/force-close', [AdminPosCashSessionController::class, 'forceClose'])->whereNumber('session')->middleware(['permission:pos.manage', 'idempotent']);
 });
 
 // Espaces Admin PDV et Caissier : comptes des points de vente seulement (404 pour tout autre compte), MFA obligatoire
@@ -79,6 +86,18 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
             Route::post('/registers/{register}/status', [PosRegisterController::class, 'status'])->middleware('idempotent');
             Route::put('/registers/{register}/assignments/{user}', [PosRegisterController::class, 'assign'])->middleware('idempotent');
             Route::delete('/registers/{register}/assignments/{user}', [PosRegisterController::class, 'unassign'])->middleware('idempotent');
+
+            // Session de caisse du compte connecté sur cette caisse (V2-H09) : ouvrir, consulter, fermer.
+            Route::get('/registers/{register}/session', [PosCashSessionController::class, 'current']);
+            Route::post('/registers/{register}/session', [PosCashSessionController::class, 'open'])->middleware('idempotent');
+            Route::post('/registers/{register}/session/close', [PosCashSessionController::class, 'close'])->middleware('idempotent');
+        });
+
+        // Sessions du PDV, pour son Admin (V2-H09) : liste, fiche avec mouvements, fermeture forcée avec motif.
+        Route::get('/sessions', [PosCashSessionController::class, 'index']);
+        Route::scopeBindings()->whereNumber('session')->group(function () {
+            Route::get('/sessions/{session}', [PosCashSessionController::class, 'show']);
+            Route::post('/sessions/{session}/force-close', [PosCashSessionController::class, 'forceClose'])->middleware('idempotent');
         });
     });
 });

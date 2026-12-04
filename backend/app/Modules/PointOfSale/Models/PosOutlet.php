@@ -64,4 +64,10 @@ class PosOutlet extends Model
     {
         return $this->hasMany(PosStaff::class, 'outlet_id');
     }
+
+    /** Sessions de caisse du PDV (V2-H09) ; nom attendu par scopeBindings pour {session}. @return HasMany<PosCashSession, $this> */
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(PosCashSession::class, 'outlet_id');
+    }
 }

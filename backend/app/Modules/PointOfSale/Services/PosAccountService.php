@@ -7,9 +7,11 @@ use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\IdentityAccess\Enums\AccountType;
 use App\Modules\IdentityAccess\Services\PasswordResetService;
+use App\Modules\PointOfSale\Enums\CashSessionStatus;
 use App\Modules\PointOfSale\Enums\OutletStatus;
 use App\Modules\PointOfSale\Enums\StaffStatus;
 use App\Modules\PointOfSale\Models\PosAssignmentPermission;
+use App\Modules\PointOfSale\Models\PosCashSession;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegisterAssignment;
 use App\Modules\PointOfSale\Models\PosStaff;
@@ -65,7 +67,7 @@ class PosAccountService
      * Transfère un caissier dans un autre PDV (spec § 1.1) : il perd aussitôt ses caisses de l'ancien PDV et leurs
      * permissions d'opération.
      *
-     * @throws ApiException not_a_cashier | no_change | outlet_closed
+     * @throws ApiException not_a_cashier | no_change | outlet_closed | session_open
      */
     public function transfer(User $actor, User $cashier, PosOutlet $to, string $reason): PosStaff
     {
@@ -76,6 +78,11 @@ class PosAccountService
 
             if ((int) $staff->outlet_id === (int) $to->id) {
                 throw new ApiException('no_change', __('Ce caissier appartient déjà à ce point de vente.'), 422);
+            }
+
+            // V2-H09 (M8) : sa session ouverte se ferme d'abord, au besoin par une fermeture forcée de l'Admin PDV.
+            if (PosCashSession::where('cashier_id', $cashier->id)->where('status', CashSessionStatus::Open->value)->exists()) {
+                throw new ApiException('session_open', __('Ce caissier a une session de caisse ouverte : fermez-la d\'abord.'), 409);
             }
 
             $assignments = PosRegisterAssignment::where('user_id', $cashier->id);

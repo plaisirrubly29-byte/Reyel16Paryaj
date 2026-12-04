@@ -5,12 +5,14 @@ namespace App\Modules\PointOfSale\Services;
 use App\Models\User;
 use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\IdentityAccess\Enums\AccountType;
+use App\Modules\PointOfSale\Enums\CashSessionStatus;
 use App\Modules\PointOfSale\Enums\OutletStatus;
 use App\Modules\PointOfSale\Enums\PosOperation;
 use App\Modules\PointOfSale\Enums\PrintProfile;
 use App\Modules\PointOfSale\Enums\RegisterStatus;
 use App\Modules\PointOfSale\Enums\StaffStatus;
 use App\Modules\PointOfSale\Models\PosAssignmentPermission;
+use App\Modules\PointOfSale\Models\PosCashSession;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Models\PosRegisterAssignment;
@@ -208,6 +210,12 @@ class PosRegisterService
 
         if ($assignment === null) {
             abort(404);
+        }
+
+        // V2-H09 (M8) : une session ouverte se ferme d'abord, au besoin par une fermeture forcée.
+        if (PosCashSession::where('register_id', $register->id)->where('cashier_id', $target->id)
+            ->where('status', CashSessionStatus::Open->value)->exists()) {
+            throw new ApiException('session_open', __('Ce caissier a une session ouverte sur cette caisse : fermez-la d\'abord.'), 409);
         }
 
         $before = ['user_id' => $target->id, 'operations' => $this->operationsOf($assignment)];
