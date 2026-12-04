@@ -33,6 +33,11 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
   auditée), audit des PDV (`PosAudit`, `pos_audit_entries`).
 - V2-H05 : API du Super Admin (`pos.view`, `pos.manage`) : PDV (création inactive, code `PDV-0001`, statut, Admin PDV) ;
   comptes Admin PDV et caissiers (lien email pour le mot de passe), transfert et statut d'un caissier.
+- V2-H06 : caisses et attributions par l'Admin du PDV (`/pos/outlets/{outlet}/registers`, `/staff`, `/my-registers`) :
+  code `C1` donné par le serveur, caisse créée inactive, profil d'impression, permissions d'opération par caissier et
+  par caisse (`pos_assignment_permissions`, `PosOperation`). L'Admin PDV n'a de caisse que par le Super Admin
+  (`/admin/pos/outlets/{outlet}/registers/{register}/assignments/{user}`, motif). Activation d'un PDV : il faut aussi
+  une caisse active attribuée à un caissier actif.
 
 ## Paramètres
 

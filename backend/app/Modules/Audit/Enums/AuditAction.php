@@ -95,6 +95,13 @@ enum AuditAction: string
     case PosAccountCreated = 'pos.account_created';
     case PosCashierTransferred = 'pos.cashier_transferred';
     case PosStaffStatusChanged = 'pos.staff_status_changed';
+    // Points de vente (V2-H06) : caisses et attributions gérées par l'Admin PDV (valeurs avant / après, sans motif) ;
+    // le Super Admin, seul à attribuer une caisse à l'Admin PDV, donne un motif.
+    case PosRegisterCreated = 'pos.register_created';
+    case PosRegisterUpdated = 'pos.register_updated';
+    case PosRegisterStatusChanged = 'pos.register_status_changed';
+    case PosAssignmentChanged = 'pos.assignment_changed';
+    case PosAssignmentRemoved = 'pos.assignment_removed';
 
     // Borlette (V2-D09) : boules bloquées et débloquées.
     case LotteryNumberBlocked = 'lottery.number_blocked';
@@ -116,7 +123,10 @@ enum AuditAction: string
             // Points de vente (V2-H04) : refus automatique et consultation, comme audit.viewed.
             self::PosAccessDenied, self::PosAuditViewed,
             // Création et changement de nom ou d'adresse d'un PDV : valeurs avant / après, sans motif.
-            self::PosOutletCreated, self::PosOutletUpdated, self::PosAccountCreated => false,
+            self::PosOutletCreated, self::PosOutletUpdated, self::PosAccountCreated,
+            // Gestion courante des caisses par l'Admin PDV (V2-H06).
+            self::PosRegisterCreated, self::PosRegisterUpdated, self::PosRegisterStatusChanged,
+            self::PosAssignmentChanged, self::PosAssignmentRemoved => false,
             default => true,
         };
     }

@@ -5,6 +5,7 @@ namespace App\Modules\PointOfSale\Models;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -40,5 +41,11 @@ class PosRegisterAssignment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Opérations autorisées sur cette caisse (V2-H06, spec § 5). @return HasMany<PosAssignmentPermission, $this> */
+    public function permissions(): HasMany
+    {
+        return $this->hasMany(PosAssignmentPermission::class, 'assignment_id');
     }
 }

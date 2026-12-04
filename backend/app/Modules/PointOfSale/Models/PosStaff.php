@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\PointOfSale\Enums\StaffStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Rattachement d'un caissier à son point de vente (spec § 1.1) : un seul PDV, attribué par le Super Admin.
@@ -43,5 +44,11 @@ class PosStaff extends Model
     public function outlet(): BelongsTo
     {
         return $this->belongsTo(PosOutlet::class, 'outlet_id');
+    }
+
+    /** Caisses attribuées à ce caissier (V2-H06). @return HasMany<PosRegisterAssignment, $this> */
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(PosRegisterAssignment::class, 'user_id', 'user_id');
     }
 }

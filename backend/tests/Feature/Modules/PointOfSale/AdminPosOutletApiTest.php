@@ -10,6 +10,8 @@ use App\Modules\IdentityAccess\Enums\AccountType;
 use App\Modules\IdentityAccess\Enums\RoleSlug;
 use App\Modules\PointOfSale\Models\PosAuditEntry;
 use App\Modules\PointOfSale\Models\PosOutlet;
+use App\Modules\PointOfSale\Models\PosRegister;
+use App\Modules\PointOfSale\Models\PosRegisterAssignment;
 use App\Modules\PointOfSale\Models\PosStaff;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -82,13 +84,23 @@ class AdminPosOutletApiTest extends TestCase
         $this->send('POST', "outlets/{$outlet->id}/status", ['status' => 'active', 'reason' => 'Ouverture du PDV'])
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'outlet_not_ready')
-            ->assertJsonPath('error.details.missing', ['admin', 'cashier']);
+            ->assertJsonPath('error.details.missing', ['admin', 'cashier', 'register']);
 
         $this->send('PUT', "outlets/{$outlet->id}/admin", ['admin_user_id' => $this->account(AccountType::PosAdmin)->id, 'reason' => 'Nomination initiale'])->assertOk();
         $this->send('POST', "outlets/{$outlet->id}/status", ['status' => 'active', 'reason' => 'Ouverture du PDV'])
-            ->assertJsonPath('error.details.missing', ['cashier']);
+            ->assertJsonPath('error.details.missing', ['cashier', 'register']);
 
-        $this->cashierIn($outlet);
+        $cashier = $this->cashierIn($outlet);
+        $this->send('POST', "outlets/{$outlet->id}/status", ['status' => 'active', 'reason' => 'Ouverture du PDV'])
+            ->assertJsonPath('error.details.missing', ['register']);
+
+        // V2-H06 : une caisse inactive, ou active sans caissier, ne suffit pas.
+        $register = PosRegister::create(['outlet_id' => $outlet->id, 'code' => 'C1', 'name' => 'Caisse 1']);
+        PosRegisterAssignment::create(['register_id' => $register->id, 'user_id' => $cashier->id, 'assigned_by' => $this->superAdmin->id]);
+        $this->send('POST', "outlets/{$outlet->id}/status", ['status' => 'active', 'reason' => 'Ouverture du PDV'])
+            ->assertJsonPath('error.details.missing', ['register']);
+
+        $register->update(['status' => 'active']);
         $this->send('POST', "outlets/{$outlet->id}/status", ['status' => 'active', 'reason' => 'Ouverture du PDV'])
             ->assertOk()
             ->assertJsonPath('data.status', 'active')
@@ -225,14 +237,19 @@ class AdminPosOutletApiTest extends TestCase
     {
         $outlet = $this->outlet('PDV-0100', 'PDV prêt');
         $outlet->update(['admin_user_id' => $this->account(AccountType::PosAdmin)->id]);
-        $this->cashierIn($outlet);
+        $cashier = $this->cashierIn($outlet);
+        $register = PosRegister::create(['outlet_id' => $outlet->id, 'code' => 'C1', 'name' => 'Caisse 1', 'status' => 'active']);
+        PosRegisterAssignment::create(['register_id' => $register->id, 'user_id' => $cashier->id, 'assigned_by' => $this->superAdmin->id]);
 
         return $outlet;
     }
 
-    private function cashierIn(PosOutlet $outlet): void
+    private function cashierIn(PosOutlet $outlet): User
     {
-        PosStaff::create(['user_id' => $this->account(AccountType::Cashier)->id, 'outlet_id' => $outlet->id, 'created_by' => $this->superAdmin->id]);
+        $cashier = $this->account(AccountType::Cashier);
+        PosStaff::create(['user_id' => $cashier->id, 'outlet_id' => $outlet->id, 'created_by' => $this->superAdmin->id]);
+
+        return $cashier;
     }
 
     private function account(AccountType $type): User
