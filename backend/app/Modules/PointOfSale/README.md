@@ -22,4 +22,6 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
 
 ## État
 
-V2-H01 : interrupteur et squelette, sans route ni table.
+- V2-H01 : interrupteur et squelette.
+- V2-H02 : tables `pos_outlets` (créé inactif, HTG, un seul Admin PDV), `pos_registers` (code unique dans son PDV,
+  profil d'impression), `pos_staff` (un caissier, un seul PDV) et `pos_register_assignments`. Pas encore de route.

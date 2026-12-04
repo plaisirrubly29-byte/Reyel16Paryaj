@@ -17,15 +17,18 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 - **A3.** Registre des espèces par caisse, en ajout seul ; aucun nouveau type d'écriture dans le ledger.
 - **A4.** Retrait en point de vente : nouveau mode de versement du circuit de retrait existant.
 
-**En attente de décision :** G1 à G8 de la note (pari payé par le portefeuille au guichet, gain d'un ticket avec
-compte, interrupteur des retraits, clé des codes, sessions, `account_type`, paris en direct, ligne du runbook).
+- **G4.** Codes secrets hachés en HMAC-SHA256 avec une clé dédiée `POS_CODE_KEY` (ajoutée en V2-H12, quand elle sert).
+- **G5.** Sessions de caisse obligatoires (V2-H09, V2-H10).
+
+**En attente de décision :** G1, G2, G3, G6, G7 et G8 de la note (pari payé par le portefeuille au guichet, gain d'un
+ticket avec compte, interrupteur des retraits, `account_type`, paris en direct, ligne du runbook).
 
 ## Tâches
 
 | ID | Tâche | Dépend de | Branche | État |
 |---|---|---|---|---|
-| V2-H01 | Interrupteur `PDV_ENABLED`, squelette du module, note de conception | — | `feature/pdv-h01-interrupteur` | ✅ Terminée, à commiter |
-| V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | | ⏳ |
+| V2-H01 | Interrupteur `PDV_ENABLED`, squelette du module, note de conception | — | `feature/pdv-h01-interrupteur` | ✅ Commitée (3cc3465) |
+| V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | `feature/pdv-h02-modele-donnees` | ✅ Terminée |
 | V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02, #383 | | ⏳ |
 | V2-H04 | Isolation par PDV, audit `pos.*` | H03 | | ⏳ |
 | V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | | ⏳ |
@@ -54,3 +57,6 @@ compte, interrupteur des retraits, clé des codes, sessions, `account_type`, par
 - **04/12** — V2-H01 terminée : interrupteur placé avant l'authentification (une ligne dans `bootstrap/app.php`,
   validée par Benginio) ; `PosSwitchTest` 4/4 ; suite backend 901 réussis, 0 échec, 6 ignorés. Ligne du runbook
   reportée après la fusion de #382.
+- **04/12** — G4 et G5 validés. Début de V2-H02 (branche partie de `feature/pdv-h01-interrupteur`).
+- **04/12** — V2-H02 terminée : 4 tables, 4 modèles, 4 énumérations ; tests PDV 12/12 ; suite backend 909 réussis,
+  0 échec, 6 ignorés (tests propres à PostgreSQL). Tables créées dans la base locale au prochain démarrage du backend.
