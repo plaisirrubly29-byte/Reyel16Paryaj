@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\PointOfSale\Http\Controllers\AdminPosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\PosAuditLogController;
 use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
@@ -16,10 +17,18 @@ use Illuminate\Support\Facades\Route;
 
 // Super Admin : PDV, Admin PDV, caissiers, blocages, paramètres (permissions pos.*, lignes de la matrice).
 Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->prefix('admin/pos')->group(function () {
-    // Paramètres des points de vente (V2-H08) : modification réservée au Super Admin (settings.update), avec motif.
-    Route::get('/settings', [PosSettingsController::class, 'show'])->middleware('permission:settings.view');
-    Route::get('/settings/versions', [PosSettingsController::class, 'versions'])->middleware('permission:settings.view');
-    Route::put('/settings', [PosSettingsController::class, 'update'])->middleware(['permission:settings.update', 'idempotent']);
+    // Paramètres des points de vente (V2-H08) : modification réservée au Super Admin (pos.manage, V2-H05), avec motif.
+    Route::get('/settings', [PosSettingsController::class, 'show'])->middleware('permission:pos.view');
+    Route::get('/settings/versions', [PosSettingsController::class, 'versions'])->middleware('permission:pos.view');
+    Route::put('/settings', [PosSettingsController::class, 'update'])->middleware(['permission:pos.manage', 'idempotent']);
+
+    // Points de vente et Admin PDV (V2-H05) : créés inactifs ; statut et Admin PDV avec motif.
+    Route::get('/outlets', [AdminPosOutletController::class, 'index'])->middleware('permission:pos.view');
+    Route::post('/outlets', [AdminPosOutletController::class, 'store'])->middleware(['permission:pos.manage', 'idempotent']);
+    Route::get('/outlets/{outlet}', [AdminPosOutletController::class, 'show'])->whereNumber('outlet')->middleware('permission:pos.view');
+    Route::patch('/outlets/{outlet}', [AdminPosOutletController::class, 'update'])->whereNumber('outlet')->middleware(['permission:pos.manage', 'idempotent']);
+    Route::post('/outlets/{outlet}/status', [AdminPosOutletController::class, 'status'])->whereNumber('outlet')->middleware(['permission:pos.manage', 'idempotent']);
+    Route::put('/outlets/{outlet}/admin', [AdminPosOutletController::class, 'admin'])->whereNumber('outlet')->middleware(['permission:pos.manage', 'idempotent']);
 });
 
 // Espaces Admin PDV et Caissier : comptes des points de vente seulement (404 pour tout autre compte), MFA obligatoire

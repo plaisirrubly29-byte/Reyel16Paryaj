@@ -33,7 +33,8 @@ Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · �
 | Solde joueur — dépôt / retrait reçu hors plateforme (motif) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Paramètres (limites, règles, fournisseur) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Paramètres — plafonds de risque (perte maximale par match et par marché) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | ✅ (versionné) | ❌ |
-| Points de vente — paramètres (seuils et délais ; D-22, V2-H08, provisoire jusqu'aux permissions `pos.*` de V2-H05) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
+| Points de vente — paramètres (seuils et délais ; D-22, V2-H08 ; `pos.view` / `pos.manage`) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
+| Points de vente — consulter / créer, modifier, changer le statut, nommer l'Admin PDV (motif ; D-22, V2-H05) | ✅ | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Limites jeu responsable | 👁 | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Alertes AML — consulter / classer ou signaler (motif) | 👁 | ❌ | 👁 | ❌ | ✅ | ✅ | ❌ |
 | KYC — consulter les pièces, valider un dossier (motif) | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |

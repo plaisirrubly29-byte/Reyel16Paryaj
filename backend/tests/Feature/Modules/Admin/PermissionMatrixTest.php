@@ -65,6 +65,7 @@ class PermissionMatrixTest extends TestCase
             'finance.correct', 'finance.approve', 'wallet.adjust', 'settings.view', 'settings.update', 'responsible_gaming.view',
             'aml.view', 'audit.view', 'audit.export', 'roles.manage', 'kyc.view', 'kyc.approve', 'kyc.reject',
             'risk.manage', 'agents.view', 'agents.manage', 'commissions.view', 'commissions.manage',
+            'pos.view', 'pos.manage',
         ],
         self::OPERATIONS => [
             'dashboard.view', 'events.view', 'markets.suspend', 'events.update', 'odds.override', 'results.enter', 'results.approve',
@@ -81,12 +82,12 @@ class PermissionMatrixTest extends TestCase
         self::COMPLIANCE => [
             'dashboard.view', 'events.view', 'users.view', 'users.view_personal_data', 'users.suspend', 'tickets.view',
             'ledger.view', 'settings.view', 'responsible_gaming.view', 'responsible_gaming.manage', 'aml.view', 'aml.review',
-            'audit.view', 'audit.export', 'kyc.view', 'kyc.approve', 'kyc.reject',
+            'audit.view', 'audit.export', 'kyc.view', 'kyc.approve', 'kyc.reject', 'pos.view',
         ],
         // V2-G03 : plafonds de risque (groupe Risque seulement), exposition, AML, mise maximale, suspension d'un marché.
         self::RISK => [
             'dashboard.view', 'events.view', 'markets.suspend', 'users.view', 'tickets.view', 'settings.view', 'risk.manage',
-            'aml.view', 'aml.review', 'audit.view', 'audit.export',
+            'aml.view', 'aml.review', 'audit.view', 'audit.export', 'pos.view',
         ],
         // V2-G03, D-13 : agents et commissions en consultation ; ni ledger global ni taux de commission.
         self::AGENTS => ['dashboard.view', 'users.view', 'agents.view', 'agents.manage', 'commissions.view'],
@@ -142,8 +143,14 @@ class PermissionMatrixTest extends TestCase
         'Paramètres' => ['GET api/v1/admin/settings', 'GET api/v1/admin/settings/versions', 'GET api/v1/admin/system'],
         // Même route pour tous les paramètres : risk.manage n'y modifie que le groupe Risque (test de la ligne).
         'Paramètres — plafonds de risque' => ['PUT api/v1/admin/settings'],
-        // V2-H08 (D-22) : provisoire, permissions pos.* dédiées éventuelles en V2-H03.
+        // V2-H08 (D-22) : permissions pos.view / pos.manage depuis V2-H05.
         'Points de vente — paramètres' => ['GET api/v1/admin/pos/settings', 'GET api/v1/admin/pos/settings/versions', 'PUT api/v1/admin/pos/settings'],
+        // V2-H05 (D-22) : PDV et Admin PDV.
+        "Points de vente — consulter / créer, modifier, changer le statut, nommer l'Admin PDV (motif)" => [
+            'GET api/v1/admin/pos/outlets', 'POST api/v1/admin/pos/outlets', 'GET api/v1/admin/pos/outlets/{outlet}',
+            'PATCH api/v1/admin/pos/outlets/{outlet}', 'POST api/v1/admin/pos/outlets/{outlet}/status',
+            'PUT api/v1/admin/pos/outlets/{outlet}/admin',
+        ],
         'Limites jeu responsable' => ['GET api/v1/admin/users/{user}/responsible-gaming', 'POST api/v1/admin/users/{user}/responsible-gaming/reopen'],
         'Alertes AML — consulter / traiter' => [
             'GET api/v1/admin/aml/alerts', 'GET api/v1/admin/aml/alerts/{alert}', 'POST api/v1/admin/aml/alerts/{alert}/review',
@@ -441,6 +448,21 @@ class PermissionMatrixTest extends TestCase
         $this->assertAccess('PUT', 'pos/settings', [self::SUPER_ADMIN], [
             'values' => ['cancel_alert_threshold' => 3], 'base_version' => self::MISSING, 'reason' => 'Test de la matrice',
         ]);
+    }
+
+    /** Points de vente (V2-H05, D-22) : consultation par le Super Admin, la Conformité et Risk & Fraud ; gestion par le Super Admin seul. */
+    public function test_row_pos_outlets_are_managed_by_super_admin_and_read_only_for_compliance_and_risk(): void
+    {
+        config(['pos.enabled' => true]);
+        $readers = [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK];
+
+        $this->assertAccess('GET', 'pos/outlets', $readers);
+        $this->assertAccess('GET', 'pos/outlets/'.self::MISSING, $readers);
+        // Corps vide ou identifiant inexistant : un rôle autorisé reçoit 422 ou 404, rien n'est enregistré.
+        $this->assertAccess('POST', 'pos/outlets', [self::SUPER_ADMIN]);
+        $this->assertAccess('PATCH', 'pos/outlets/'.self::MISSING, [self::SUPER_ADMIN]);
+        $this->assertAccess('POST', 'pos/outlets/'.self::MISSING.'/status', [self::SUPER_ADMIN]);
+        $this->assertAccess('PUT', 'pos/outlets/'.self::MISSING.'/admin', [self::SUPER_ADMIN]);
     }
 
     /** risk.manage (Risk & Fraud, V2-G03) : seulement les plafonds du groupe Risque, versionnés et audités comme les autres. */

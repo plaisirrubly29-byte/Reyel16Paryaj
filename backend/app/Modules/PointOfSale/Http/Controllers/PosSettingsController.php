@@ -12,8 +12,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * Paramètres des points de vente (V2-H08) : consultation (settings.view), modification (settings.update, Super Admin
- * seulement), avec motif. La consultation par l'Admin PDV et le caissier arrive avec leurs espaces (V2-H06).
+ * Paramètres des points de vente (V2-H08) : consultation (pos.view), modification (pos.manage, Super Admin seulement,
+ * depuis V2-H05), avec motif. La consultation par l'Admin PDV et le caissier arrive avec leurs espaces (V2-H06).
  */
 class PosSettingsController extends Controller
 {

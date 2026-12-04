@@ -26,8 +26,12 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
 - V2-H02 : tables `pos_outlets` (créé inactif, HTG, un seul Admin PDV), `pos_registers` (code unique dans son PDV,
   profil d'impression), `pos_staff` (un caissier, un seul PDV) et `pos_register_assignments`.
 - V2-H08 : paramètres des points de vente (spec § 2.4 et § 5.2), versionnés dans `pos_setting_versions` (ajout seul,
-  déclencheurs PostgreSQL). `GET /admin/pos/settings` et `/settings/versions` (`settings.view`), `PUT /admin/pos/settings`
-  (`settings.update`, Super Admin seul, motif, version de départ, audit `pos.settings_updated`).
+  déclencheurs PostgreSQL). `GET /admin/pos/settings` et `/settings/versions` (`pos.view`), `PUT /admin/pos/settings`
+  (`pos.manage`, Super Admin seul, motif, version de départ, audit `pos.settings_updated`).
+- V2-H03 : `users.account_type` ; un compte PDV n'accède qu'à `/pos` (`EnsurePosAccountScope`), MFA obligatoire.
+- V2-H04 : périmètre par PDV (`PosAccess`), PDV dans l'adresse (`ResolvePosOutlet`, 404 hors périmètre, tentative
+  auditée), audit des PDV (`PosAudit`, `pos_audit_entries`).
+- V2-H05 : API du Super Admin (`pos.view`, `pos.manage`) : PDV (création inactive, code `PDV-0001`, statut, Admin PDV).
 
 ## Paramètres
 
