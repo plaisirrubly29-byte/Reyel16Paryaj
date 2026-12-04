@@ -151,6 +151,11 @@ class PermissionMatrixTest extends TestCase
             'PATCH api/v1/admin/pos/outlets/{outlet}', 'POST api/v1/admin/pos/outlets/{outlet}/status',
             'PUT api/v1/admin/pos/outlets/{outlet}/admin',
         ],
+        // V2-H05-2 (D-22) : comptes des points de vente, créés par le Super Admin seul (spec § 1.2).
+        'Points de vente — comptes Admin PDV et caissiers : consulter / créer, transférer, désactiver (motif)' => [
+            'GET api/v1/admin/pos/accounts', 'POST api/v1/admin/pos/accounts', 'GET api/v1/admin/pos/accounts/{account}',
+            'POST api/v1/admin/pos/accounts/{account}/transfer', 'POST api/v1/admin/pos/accounts/{account}/status',
+        ],
         'Limites jeu responsable' => ['GET api/v1/admin/users/{user}/responsible-gaming', 'POST api/v1/admin/users/{user}/responsible-gaming/reopen'],
         'Alertes AML — consulter / traiter' => [
             'GET api/v1/admin/aml/alerts', 'GET api/v1/admin/aml/alerts/{alert}', 'POST api/v1/admin/aml/alerts/{alert}/review',
@@ -463,6 +468,20 @@ class PermissionMatrixTest extends TestCase
         $this->assertAccess('PATCH', 'pos/outlets/'.self::MISSING, [self::SUPER_ADMIN]);
         $this->assertAccess('POST', 'pos/outlets/'.self::MISSING.'/status', [self::SUPER_ADMIN]);
         $this->assertAccess('PUT', 'pos/outlets/'.self::MISSING.'/admin', [self::SUPER_ADMIN]);
+    }
+
+    /** Comptes des points de vente (V2-H05-2, spec § 1.2) : créés, transférés et désactivés par le Super Admin seul. */
+    public function test_row_pos_accounts_are_created_by_super_admin_only_and_read_only_for_compliance_and_risk(): void
+    {
+        config(['pos.enabled' => true]);
+        $readers = [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK];
+
+        $this->assertAccess('GET', 'pos/accounts', $readers);
+        $this->assertAccess('GET', 'pos/accounts/'.self::MISSING, $readers);
+        // Corps vide ou compte inexistant : un rôle autorisé reçoit 422 ou 404, rien n'est enregistré.
+        $this->assertAccess('POST', 'pos/accounts', [self::SUPER_ADMIN]);
+        $this->assertAccess('POST', 'pos/accounts/'.self::MISSING.'/transfer', [self::SUPER_ADMIN]);
+        $this->assertAccess('POST', 'pos/accounts/'.self::MISSING.'/status', [self::SUPER_ADMIN]);
     }
 
     /** risk.manage (Risk & Fraud, V2-G03) : seulement les plafonds du groupe Risque, versionnés et audités comme les autres. */

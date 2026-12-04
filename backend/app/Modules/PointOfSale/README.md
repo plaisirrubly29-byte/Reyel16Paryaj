@@ -31,7 +31,8 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
 - V2-H03 : `users.account_type` ; un compte PDV n'accède qu'à `/pos` (`EnsurePosAccountScope`), MFA obligatoire.
 - V2-H04 : périmètre par PDV (`PosAccess`), PDV dans l'adresse (`ResolvePosOutlet`, 404 hors périmètre, tentative
   auditée), audit des PDV (`PosAudit`, `pos_audit_entries`).
-- V2-H05 : API du Super Admin (`pos.view`, `pos.manage`) : PDV (création inactive, code `PDV-0001`, statut, Admin PDV).
+- V2-H05 : API du Super Admin (`pos.view`, `pos.manage`) : PDV (création inactive, code `PDV-0001`, statut, Admin PDV) ;
+  comptes Admin PDV et caissiers (lien email pour le mot de passe), transfert et statut d'un caissier.
 
 ## Paramètres
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\PointOfSale\Http\Controllers\AdminPosAccountController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\PosAuditLogController;
 use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
@@ -29,6 +30,14 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->p
     Route::patch('/outlets/{outlet}', [AdminPosOutletController::class, 'update'])->whereNumber('outlet')->middleware(['permission:pos.manage', 'idempotent']);
     Route::post('/outlets/{outlet}/status', [AdminPosOutletController::class, 'status'])->whereNumber('outlet')->middleware(['permission:pos.manage', 'idempotent']);
     Route::put('/outlets/{outlet}/admin', [AdminPosOutletController::class, 'admin'])->whereNumber('outlet')->middleware(['permission:pos.manage', 'idempotent']);
+
+    // Comptes Admin PDV et caissiers (V2-H05-2) : créés par le Super Admin seul (spec § 1.2), lien email pour le mot
+    // de passe ; transfert et statut d'un caissier avec motif.
+    Route::get('/accounts', [AdminPosAccountController::class, 'index'])->middleware('permission:pos.view');
+    Route::post('/accounts', [AdminPosAccountController::class, 'store'])->middleware(['permission:pos.manage', 'idempotent']);
+    Route::get('/accounts/{account}', [AdminPosAccountController::class, 'show'])->whereNumber('account')->middleware('permission:pos.view');
+    Route::post('/accounts/{account}/transfer', [AdminPosAccountController::class, 'transfer'])->whereNumber('account')->middleware(['permission:pos.manage', 'idempotent']);
+    Route::post('/accounts/{account}/status', [AdminPosAccountController::class, 'status'])->whereNumber('account')->middleware(['permission:pos.manage', 'idempotent']);
 });
 
 // Espaces Admin PDV et Caissier : comptes des points de vente seulement (404 pour tout autre compte), MFA obligatoire

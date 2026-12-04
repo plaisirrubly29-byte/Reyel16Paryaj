@@ -35,6 +35,7 @@ Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · �
 | Paramètres — plafonds de risque (perte maximale par match et par marché) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | ✅ (versionné) | ❌ |
 | Points de vente — paramètres (seuils et délais ; D-22, V2-H08 ; `pos.view` / `pos.manage`) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Points de vente — consulter / créer, modifier, changer le statut, nommer l'Admin PDV (motif ; D-22, V2-H05) | ✅ | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
+| Points de vente — comptes Admin PDV et caissiers : consulter / créer, transférer, désactiver (motif ; V2-H05) | ✅ | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Limites jeu responsable | 👁 | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Alertes AML — consulter / classer ou signaler (motif) | 👁 | ❌ | 👁 | ❌ | ✅ | ✅ | ❌ |
 | KYC — consulter les pièces, valider un dossier (motif) | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
@@ -63,7 +64,8 @@ Comptes des points de vente (V2-H03, D-22 PV-5, choix A2) : Admin PDV et caissie
 matrice. Ce sont des types de compte (`account_type` : `pos_admin`, `cashier`), sans rôle admin, limités à l'espace
 `/pos` (toute autre route : 403 `pos_account_scope`), MFA obligatoire. Leurs droits par opération sont donnés dans
 leur PDV (V2-H06). Le Super Admin réinitialise le MFA d'un caissier (téléphone perdu) par la route existante
-`DELETE /admin/users/{id}/mfa`, avec motif.
+`DELETE /admin/users/{id}/mfa`, avec motif ; toutes les sessions ouvertes du compte sont alors fermées. Un compte PDV
+ne reçoit jamais de rôle de cette matrice (`PUT /admin/users/{id}/roles` : 422 `pos_account_no_role`).
 
 ## Tests API (P6-09)
 
