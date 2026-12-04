@@ -9,8 +9,9 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Un compte administratif doit avoir activé le MFA et l'avoir validé dans la session courante.
- * Alias : "mfa". À placer sur toutes les routes /admin, après auth:sanctum.
+ * Un compte administratif doit avoir activé le MFA et l'avoir validé dans la session courante. Même règle pour les
+ * comptes qui l'exigent sans être admin (User::requiresMfa : comptes des points de vente, agents ; V2-H03).
+ * Alias : "mfa". À placer sur toutes les routes /admin et /pos, après auth:sanctum.
  */
 class EnsureMfaVerified
 {
@@ -20,7 +21,7 @@ class EnsureMfaVerified
     {
         $user = $request->user();
 
-        if ($user === null || ! $user->isAdmin()) {
+        if ($user === null || ! $user->requiresMfa()) {
             return $next($request);
         }
 

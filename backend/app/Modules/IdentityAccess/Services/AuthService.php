@@ -109,6 +109,13 @@ class AuthService
             throw $denied;
         }
 
+        // Compte technique d'un point de vente (V2-H03) : jamais de connexion, même réponse qu'un mauvais identifiant.
+        if (! $user->account_type->canAuthenticate()) {
+            $this->recordFailure($user, $field, $login, 'technical_account');
+
+            throw new ApiException('invalid_credentials', __('Identifiants invalides.'), 422);
+        }
+
         return $user;
     }
 
