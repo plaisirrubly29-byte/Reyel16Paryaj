@@ -33,6 +33,7 @@ use App\Modules\Wallet\Services\LedgerService;
 use App\Support\Http\ApiException;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -169,16 +170,16 @@ class PosDepositApiTest extends TestCase
         $this->deposit($token, 1_000_00, $key)->assertCreated()
             ->assertJsonPath('data.reference', $first->json('data.reference'));
 
-        // Rejeu au niveau métier (réponse du middleware perdue ou expirée) : même opération, marquée « rejouée ».
-        $operation = app(PosDepositService::class)->deposit($this->cashier, $this->register, $token, 1_000_00, 'HTG', $key);
+        // Rejeu au niveau métier (réponse du middleware perdue ou expirée) : même jeton, même opération, marquée « rejouée ».
+        $operation = app(PosDepositService::class)->deposit($this->cashier, $this->register, $token, 1_000_00, 'HTG');
         $this->assertTrue($operation->replayed);
         $this->assertSame($first->json('data.reference'), $operation->reference);
 
-        // Après l'expiration du jeton, le rejeu reste possible ; une autre requête avec la même clé est refusée.
+        // Après l'expiration du jeton, le rejeu reste possible ; un autre montant avec le même jeton est refusé.
         $this->travel(11)->minutes();
-        $this->assertTrue(app(PosDepositService::class)->deposit($this->cashier, $this->register, $token, 1_000_00, 'HTG', $key)->replayed);
+        $this->assertTrue(app(PosDepositService::class)->deposit($this->cashier, $this->register, $token, 1_000_00, 'HTG')->replayed);
         try {
-            app(PosDepositService::class)->deposit($this->cashier, $this->register, $token, 2_000_00, 'HTG', $key);
+            app(PosDepositService::class)->deposit($this->cashier, $this->register, $token, 2_000_00, 'HTG');
             $this->fail('Même clé, autre montant : refus attendu.');
         } catch (ApiException $e) {
             $this->assertSame('idempotency_key_reused', $e->errorCode);
@@ -232,7 +233,7 @@ class PosDepositApiTest extends TestCase
         $token = $this->token();
 
         $this->deposit($token, 6_000_00)->assertCreated();
-        $this->deposit($token, 5_000_00)->assertStatus(422)->assertJsonPath('error.code', 'kyc_required');
+        $this->deposit($this->token(), 5_000_00)->assertStatus(422)->assertJsonPath('error.code', 'kyc_required');
 
         $this->assertSame(1, LedgerEntry::count());
         $this->assertSame(1, PosCashMovement::where('type', CashMovementType::Deposit->value)->count());
@@ -265,6 +266,57 @@ class PosDepositApiTest extends TestCase
         $this->deposit($token, 1_000_00)->assertStatus(409)->assertJsonPath('error.code', 'operation_blocked');
         $this->lookup('34123456')->assertStatus(409)->assertJsonPath('error.code', 'operation_blocked');
 
+        $this->assertSame(0, LedgerEntry::count());
+    }
+
+    // ---------------------------------------------------------------- Une recherche = au plus un dépôt (revue du 05/12)
+
+    public function test_the_same_lookup_never_credits_twice_even_with_a_new_key(): void
+    {
+        $token = $this->token();
+
+        // Coupure réseau : l'écran renvoie le même dépôt avec une autre clé. Même reçu, aucun second crédit.
+        $first = $this->deposit($token, 5_000_00)->assertCreated();
+        $this->deposit($token, 5_000_00)->assertOk()
+            ->assertJsonPath('data.reference', $first->json('data.reference'))
+            ->assertJsonPath('data.replayed', true);
+
+        // Même recherche, autre montant : refusé, rien n'est crédité.
+        $this->deposit($token, 6_000_00)->assertStatus(409)->assertJsonPath('error.code', 'idempotency_key_reused');
+
+        $this->assertSame(1, PosCounterOperation::count());
+        $this->assertSame(1, LedgerEntry::where('type', LedgerEntryType::Deposit)->count());
+        $this->assertSame(1, PosCashMovement::where('type', CashMovementType::Deposit->value)->count());
+        $this->assertSame(5_000_00, app(LedgerService::class)->balance(app(LedgerService::class)->walletFor($this->player))->minor);
+    }
+
+    public function test_two_lookups_make_two_distinct_deposits(): void
+    {
+        $this->deposit($this->token(), 1_000_00)->assertCreated();
+        $this->deposit($this->token(), 1_000_00)->assertCreated();
+
+        $this->assertSame(2, PosCounterOperation::count());
+        $this->assertSame(2_000_00, app(LedgerService::class)->balance(app(LedgerService::class)->walletFor($this->player))->minor);
+    }
+
+    public function test_a_refused_deposit_leaves_the_lookup_usable(): void
+    {
+        $this->player->forceFill(['kyc_status' => KycStatus::Pending])->save();
+        $token = $this->token();
+
+        // Refus certain (seuil d'identité) : rien n'est enregistré, le caissier corrige le montant avec la même recherche.
+        $this->deposit($token, 20_000_00)->assertStatus(422)->assertJsonPath('error.code', 'kyc_required');
+        $this->deposit($token, 2_000_00)->assertCreated();
+
+        $this->assertSame(1, PosCounterOperation::count());
+    }
+
+    public function test_a_token_without_a_unique_number_is_refused(): void
+    {
+        $old = Crypt::encryptString(json_encode(['c' => $this->player->id, 'u' => $this->cashier->id, 'r' => $this->register->id,
+            'e' => now()->addMinutes(5)->getTimestamp()], JSON_THROW_ON_ERROR));
+
+        $this->deposit($old, 1_000_00)->assertStatus(422)->assertJsonPath('error.code', 'customer_token_invalid');
         $this->assertSame(0, LedgerEntry::count());
     }
 

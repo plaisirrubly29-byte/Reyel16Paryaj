@@ -24,7 +24,8 @@ const MESSAGES: Record<string, { title: string; text: string }> = {
   customer_token_expired: { title: 'Recherche expirée', text: 'La recherche a expiré. Recherchez à nouveau le compte du client.' },
   kyc_required: { title: 'Identité non vérifiée', text: 'Au-delà de ce montant, le client doit d’abord faire vérifier son identité depuis son compte.' },
   deposit_limit_exceeded: { title: 'Limite de dépôt atteinte', text: 'Ce dépôt dépasse la limite de dépôt choisie par le client. Proposez un montant plus faible.' },
-  idempotency_key_reused: { title: 'Opération déjà envoyée', text: 'Cette opération a déjà été envoyée avec d’autres valeurs. Recommencez.' },
+  idempotency_key_reused: { title: 'Opération déjà envoyée', text: 'Une opération a déjà été enregistrée avec d’autres valeurs. Vérifiez-la avant de recommencer.' },
+  idempotency_request_in_progress: { title: 'Opération en cours', text: 'Le serveur traite encore cette opération. Attendez quelques secondes, puis réessayez : elle ne sera pas comptée deux fois.' },
   too_many_requests: { title: 'Trop d’opérations', text: 'Trop d’opérations en peu de temps sur ce compte. Attendez une minute.' },
   network_error: { title: 'Connexion impossible', text: 'Le serveur ne répond pas. Vérifiez la connexion, puis réessayez : l’opération ne sera pas comptée deux fois.' },
 };
@@ -36,11 +37,27 @@ export function posErrorMessage(error: unknown): { title: string; text: string; 
 
   if (known) return { ...known, code };
   if (code === 'validation_failed') return { title: 'Vérifiez la saisie', text: Object.values(apiError!.fieldErrors)[0] ?? apiError!.message, code };
+  if (apiError && apiError.status >= 500) {
+    return { title: 'Réponse du serveur incomplète', text: 'Le serveur n’a pas pu confirmer l’opération. Réessayez : elle ne sera pas comptée deux fois.', code };
+  }
 
   return { title: 'Action impossible', text: apiError?.message ?? 'Une erreur inattendue est survenue.', code };
 }
 
-/** Le client doit être recherché à nouveau (jeton refusé ou expiré). */
+/**
+ * Le client doit être recherché à nouveau : jeton refusé ou expiré, ou recherche déjà utilisée pour un dépôt d'un autre
+ * montant (une recherche = au plus un dépôt, contrôlé par le serveur).
+ */
 export function needsNewLookup(error: unknown): boolean {
-  return error instanceof ApiError && ['customer_token_invalid', 'customer_token_expired'].includes(error.code);
+  return error instanceof ApiError && ['customer_token_invalid', 'customer_token_expired', 'idempotency_key_reused'].includes(error.code);
+}
+
+/**
+ * Issue inconnue : l'opération est peut-être passée (réseau coupé, requête encore en cours, délai, erreur du serveur ou
+ * de la passerelle). Le renvoi doit garder la même clé d'idempotence ; seule une réponse de refus certain (4xx) permet
+ * une nouvelle intention (revue de sécurité du 05/12).
+ */
+export function outcomeUnknown(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  return error.status === 0 || error.status === 408 || error.status >= 500 || error.code === 'idempotency_request_in_progress';
 }

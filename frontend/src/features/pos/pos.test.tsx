@@ -236,12 +236,81 @@ describe('dépôt au guichet', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
     expect(await screen.findByText('Connexion impossible')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer le dépôt' }));
     await screen.findByRole('region', { name: 'Reçu du dépôt' });
 
     const keys = posts(fetchMock, '/deposits').map(([, init]) => (init!.headers as Record<string, string>)['Idempotency-Key']);
     expect(keys).toHaveLength(2);
     expect(keys[0]).toBe(keys[1]);
+  });
+
+  // Revue de sécurité du 05/12 : une issue inconnue ne doit jamais produire une nouvelle clé (sinon second dépôt).
+  it.each([
+    ['opération encore en cours (409)', () => new Response(JSON.stringify(refusal(409, 'idempotency_request_in_progress').body), { status: 409 })],
+    ['passerelle (502, sans corps JSON)', () => new Response('<html>Bad Gateway</html>', { status: 502 })],
+    ['délai de la passerelle (504)', () => new Response('', { status: 504 })],
+    ['erreur du serveur (500)', () => new Response(JSON.stringify(refusal(500, 'server_error').body), { status: 500 })],
+  ])('issue inconnue — %s : même clé au renvoi, montant figé', async (_label, firstResponse) => {
+    let calls = 0;
+    const fetchMock = mockApi({ ...base(), [`POST ${R}/customers/lookup`]: { status: 200, body: { data: customer } } });
+    const inner = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/deposits')) {
+        calls++;
+        return calls === 1 ? firstResponse() : new Response(JSON.stringify({ data: { ...receipt, replayed: true } }), { status: 200 });
+      }
+      return inner(input, init);
+    });
+    renderApp(`${R}/deposit`);
+    await upToReview();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+    const retry = await screen.findByRole('button', { name: 'Réessayer le dépôt' });
+    expect(screen.getByText(/Le dépôt est peut-être déjà passé/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Modifier le montant' })).toBeDisabled();
+    await userEvent.click(retry);
+    await screen.findByRole('region', { name: 'Reçu du dépôt' });
+
+    const keys = posts(fetchMock, '/deposits').map(([, init]) => (init!.headers as Record<string, string>)['Idempotency-Key']);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it('refus certain (limite du joueur) : nouvelle clé pour le nouvel essai', async () => {
+    let calls = 0;
+    const fetchMock = mockApi({ ...base(), [`POST ${R}/customers/lookup`]: { status: 200, body: { data: customer } } });
+    const inner = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/deposits')) {
+        calls++;
+        return calls === 1
+          ? new Response(JSON.stringify(refusal(422, 'deposit_limit_exceeded').body), { status: 422 })
+          : new Response(JSON.stringify({ data: receipt }), { status: 201 });
+      }
+      return inner(input, init);
+    });
+    renderApp(`${R}/deposit`);
+    await upToReview();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+    expect(await screen.findByText('Limite de dépôt atteinte')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Modifier le montant' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+    await screen.findByRole('region', { name: 'Reçu du dépôt' });
+
+    const keys = posts(fetchMock, '/deposits').map(([, init]) => (init!.headers as Record<string, string>)['Idempotency-Key']);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+
+  it('recherche déjà utilisée pour un autre montant : retour à la saisie du téléphone', async () => {
+    mockApi({ ...base(), [`POST ${R}/customers/lookup`]: { status: 200, body: { data: customer } }, [`POST ${R}/deposits`]: refusal(409, 'idempotency_key_reused') });
+    renderApp(`${R}/deposit`);
+    await upToReview();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+
+    expect(await screen.findByText('Opération déjà envoyée')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Téléphone du client' })).toBeInTheDocument();
   });
 
   it.each([

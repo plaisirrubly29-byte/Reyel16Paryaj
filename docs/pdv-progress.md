@@ -200,3 +200,9 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 - **05/12** — Audit de l'Admin PDV : le filtre de référence ignore les majuscules et les espaces autour, comme
   l'onglet Opérations (une référence tapée en minuscules ne trouvait rien) ; champ renommé « Référence du reçu », avec
   l'exemple « POS-… » et une aide (retour de l'essai : on ne savait pas quoi y taper).
+- **05/12** — Revue de sécurité anticipée (H23, lecture seule) : 1 point élevé, 3 moyens, plusieurs faibles ; aucun accès
+  entre PDV, aucun contournement du MFA. Lot 1 corrigé : un dépôt ne peut plus être crédité deux fois. Le jeton de la
+  recherche du client porte un numéro unique, qui sert de clé d'idempotence au dépôt (une recherche = au plus un dépôt,
+  même si l'écran change de clé) ; l'écran garde la même clé après une issue inconnue (réseau, « en cours », 408, 5xx)
+  et ne propose plus que « Réessayer le dépôt ». Aucune migration. Lots 2 et 3 (points moyens et faibles, décisions de
+  Rubly) à suivre.

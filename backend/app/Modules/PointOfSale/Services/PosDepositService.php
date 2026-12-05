@@ -42,13 +42,15 @@ class PosDepositService
      * @throws ApiException customer_token_invalid | customer_token_expired | customer_unavailable | kyc_required
      *                      | deposit_limit_exceeded | conditions du § 5.1 | idempotency_key_reused
      */
-    public function deposit(User $cashier, PosRegister $register, string $customerToken, int $amountMinor, string $currency, string $idempotencyKey): PosCounterOperation
+    public function deposit(User $cashier, PosRegister $register, string $customerToken, int $amountMinor, string $currency): PosCounterOperation
     {
         $token = PosCustomerToken::read($customerToken, $cashier, $register);
         $customer = null;
 
         try {
-            return $this->gate->run($cashier, $register, PosOperation::Deposit, $amountMinor, $currency, $idempotencyKey,
+            // Clé d'idempotence = numéro unique de la recherche (jeton) : une recherche, au plus un dépôt. La clé de l'en-tête
+            // reste exigée et contrôlée par le middleware « idempotent » (rejeu exact de la requête HTTP).
+            return $this->gate->run($cashier, $register, PosOperation::Deposit, $amountMinor, $currency, $token->nonce,
                 ['customer' => $token->customerId],
                 function (PosOperationContext $context) use ($token, &$customer) {
                     if ($token->expired()) {

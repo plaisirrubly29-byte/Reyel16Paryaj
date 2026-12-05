@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ApiError, newIdempotencyKey } from '../../../shared/api/client';
+import { newIdempotencyKey } from '../../../shared/api/client';
 import { Alert } from '../../../shared/components/Alert';
 import { Button } from '../../../shared/components/Button';
 import { Spinner } from '../../../shared/components/Spinner';
@@ -14,7 +14,7 @@ import { AmountPad } from '../components/AmountPad';
 import { NumericKeypad } from '../components/NumericKeypad';
 import { PosErrorAlert } from '../components/PosErrorAlert';
 import { RegisterBanner } from '../components/RegisterBanner';
-import { needsNewLookup } from '../errors';
+import { needsNewLookup, outcomeUnknown } from '../errors';
 import { RegisterGate } from './PosRegisterPage';
 
 type Step = 'phone' | 'confirm' | 'amount' | 'review' | 'receipt';
@@ -63,12 +63,14 @@ function DepositFlow({ outlet, register, back }: { outlet: PosOutlet; register: 
   const [digits, setDigits] = useState('');
   const [receipt, setReceipt] = useState<PosDepositReceipt | null>(null);
   const [lookupError, setLookupError] = useState<unknown>(null);
+  // Dernier envoi sans issue connue : seul « Réessayer » (même clé) est proposé, le montant ne se modifie plus.
+  const [uncertain, setUncertain] = useState(false);
   // Clé du dépôt en cours : créée au récapitulatif, gardée jusqu'à une réponse du serveur.
   const key = useRef<string>(newIdempotencyKey());
   const sending = useRef(false);
 
   function restart(error: unknown = null) {
-    setStep('phone'); setPhone(''); setCustomer(null); setDigits(''); setReceipt(null); setLookupError(error);
+    setStep('phone'); setPhone(''); setCustomer(null); setDigits(''); setReceipt(null); setLookupError(error); setUncertain(false);
     lookup.reset(); deposit.reset();
     key.current = newIdempotencyKey();
   }
@@ -83,11 +85,13 @@ function DepositFlow({ outlet, register, back }: { outlet: PosOutlet; register: 
     if (!customer || sending.current) return;
     sending.current = true;
     deposit.mutate({ customerToken: customer.customer_token, amountMinor: amountMinor(digits), idempotencyKey: key.current }, {
-      onSuccess: (r) => { setReceipt(r); setStep('receipt'); },
+      onSuccess: (r) => { setUncertain(false); setReceipt(r); setStep('receipt'); },
       onError: (e) => {
         if (needsNewLookup(e)) return restart(e);
-        // Refus du serveur : une nouvelle tentative sera une nouvelle intention. Réseau : même clé, rejouable sans risque.
-        if (e instanceof ApiError && e.status !== 0) key.current = newIdempotencyKey();
+        // Issue inconnue (réseau, « en cours », 5xx…) : même clé, rejouable sans risque. Refus certain : nouvelle intention.
+        if (outcomeUnknown(e)) { setUncertain(true); return; }
+        setUncertain(false);
+        key.current = newIdempotencyKey();
       },
       onSettled: () => { sending.current = false; },
     });
@@ -140,8 +144,9 @@ function DepositFlow({ outlet, register, back }: { outlet: PosOutlet; register: 
           <dt>Caisse</dt><dd>{register.code} · {outlet.name}</dd>
         </dl>
         <PosErrorAlert error={deposit.error} />
-        <Button className="pos-big" block loading={deposit.isPending} onClick={confirmDeposit}>Confirmer le dépôt</Button>
-        <Button variant="ghost" block disabled={deposit.isPending} onClick={() => { deposit.reset(); setStep('amount'); }}>Modifier le montant</Button>
+        {uncertain && <p className="muted small">Le dépôt est peut-être déjà passé. Réessayez : il ne sera pas compté deux fois, et le reçu s’affichera s’il est enregistré.</p>}
+        <Button className="pos-big" block loading={deposit.isPending} onClick={confirmDeposit}>{uncertain ? 'Réessayer le dépôt' : 'Confirmer le dépôt'}</Button>
+        <Button variant="ghost" block disabled={deposit.isPending || uncertain} onClick={() => { deposit.reset(); setStep('amount'); }}>Modifier le montant</Button>
       </section>
     );
   }
