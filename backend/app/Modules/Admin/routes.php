@@ -16,6 +16,7 @@ use App\Modules\Admin\Http\Controllers\AmlAlertController;
 use App\Modules\Admin\Http\Controllers\FinanceCorrectionController;
 use App\Modules\Admin\Http\Controllers\OddsOverrideController;
 use App\Modules\Admin\Http\Controllers\ResultCorrectionController;
+use App\Modules\Admin\Http\Controllers\TicketVerificationCopyController;
 use App\Modules\Admin\Http\Controllers\TicketVoidController;
 use Illuminate\Support\Facades\Route;
 
@@ -89,6 +90,9 @@ Route::middleware(['auth:sanctum', 'active', 'mfa'])->prefix('admin')->group(fun
     // Annulation d'un ticket à double validation (audit du 2026-11-22, A2) : demander (tickets.void), valider
     // (tickets.void_approve, jamais le demandeur), refuser ou retirer (le service vérifie : demandeur ou validateur).
     Route::post('/tickets/{ticket}/void', [TicketVoidController::class, 'store'])->whereNumber('ticket')->middleware(['permission:tickets.void', 'idempotent']);
+    // Copie de vérification non encaissable (Super Admin) : motif et format, enregistrée et auditée.
+    Route::post('/tickets/{ticket}/verification-copies', [TicketVerificationCopyController::class, 'store'])
+        ->whereNumber('ticket')->middleware(['permission:tickets.print_copy', 'idempotent']);
     Route::get('/ticket-voids', [TicketVoidController::class, 'index'])->middleware('permission:tickets.view');
     Route::get('/ticket-voids/{ticketVoid}', [TicketVoidController::class, 'show'])->whereNumber('ticketVoid')->middleware('permission:tickets.view');
     Route::post('/ticket-voids/{ticketVoid}/approve', [TicketVoidController::class, 'approve'])

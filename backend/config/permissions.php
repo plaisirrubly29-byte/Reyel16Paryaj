@@ -36,6 +36,7 @@ return [
         'tickets.view' => 'Consulter les tickets',
         'tickets.void' => 'Demander l\'annulation d\'un ticket (motif)',
         'tickets.void_approve' => 'Valider l\'annulation d\'un ticket demandée par un autre',
+        'tickets.print_copy' => 'Imprimer une copie de vérification d\'un ticket, non encaissable (motif)',
         'ledger.view' => 'Consulter le ledger et le rapprochement',
         'finance.correct' => 'Initier une correction financière',
         'finance.approve' => 'Valider une correction financière initiée par un autre',
@@ -64,7 +65,7 @@ return [
         'super_admin' => [
             'dashboard.view', 'events.view', 'markets.suspend', 'events.update', 'odds.override', 'results.enter', 'results.approve',
             'settlement.run', 'settlement.approve', 'users.view', 'users.view_personal_data', 'users.suspend',
-            'tickets.view', 'tickets.void', 'tickets.void_approve', 'ledger.view', 'finance.correct', 'finance.approve', 'wallet.adjust', 'settings.view',
+            'tickets.view', 'tickets.void', 'tickets.void_approve', 'tickets.print_copy', 'ledger.view', 'finance.correct', 'finance.approve', 'wallet.adjust', 'settings.view',
             'settings.update', 'responsible_gaming.view', 'aml.view', 'audit.view', 'audit.export', 'roles.manage',
             'kyc.view', 'kyc.approve', 'kyc.reject',
             'risk.manage', 'agents.view', 'agents.manage', 'commissions.view', 'commissions.manage',
