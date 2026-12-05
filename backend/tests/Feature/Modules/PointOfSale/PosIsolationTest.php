@@ -214,6 +214,19 @@ class PosIsolationTest extends TestCase
             ->assertJsonPath('data.0.reference', 'SOIR');
     }
 
+    public function test_the_outlet_audit_reference_filter_ignores_case_and_spaces(): void
+    {
+        $audit = app(PosAudit::class);
+        $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'POS-20261205-ABC123');
+        $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'POS-20261205-XYZ789');
+
+        // Référence tapée à la main depuis un reçu : même résultat que l'onglet Opérations.
+        $this->actingAsVerifiedAdmin($this->adminA)->getJson("/api/v1/pos/outlets/{$this->a1->id}/audit-logs?reference=".urlencode(' pos-20261205-abc123 '))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.reference', 'POS-20261205-ABC123');
+    }
+
     public function test_a_cashier_cannot_read_the_outlet_audit(): void
     {
         $this->actingAsVerifiedAdmin($this->cashierA)->getJson("/api/v1/pos/outlets/{$this->a1->id}/audit-logs")

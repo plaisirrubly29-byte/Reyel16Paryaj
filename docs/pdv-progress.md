@@ -197,3 +197,6 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 - **05/12** — Audit de l'Admin PDV, retour de l'essai (un changement de date = une lecture journalisée de plus) :
   les filtres se règlent en brouillon et partent ensemble avec « Appliquer les filtres » ; mention « Filtres modifiés,
   non appliqués. » tant que ce n'est pas fait ; « Effacer » et « Actualiser » inchangés. Frontend seul.
+- **05/12** — Audit de l'Admin PDV : le filtre de référence ignore les majuscules et les espaces autour, comme
+  l'onglet Opérations (une référence tapée en minuscules ne trouvait rien) ; champ renommé « Référence du reçu », avec
+  l'exemple « POS-… » et une aide (retour de l'essai : on ne savait pas quoi y taper).

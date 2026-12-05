@@ -44,7 +44,7 @@ class PosAuditLogController extends Controller
             ->when($filters['action'] ?? null, fn ($q, $v) => $q->where('action', $v))
             ->when($filters['actor_id'] ?? null, fn ($q, $v) => $q->where('actor_id', $v))
             ->when($filters['register_id'] ?? null, fn ($q, $v) => $q->where('register_id', $v))
-            ->when($filters['reference'] ?? null, fn ($q, $v) => $q->where('reference', $v))
+            ->when($filters['reference'] ?? null, fn ($q, $v) => $q->where('reference', mb_strtoupper(trim($v)))) // comme les opérations (H20)
             ->tap(fn ($q) => DayRange::apply($q, 'created_at', $filters['from'] ?? null, $filters['to'] ?? null)) // jour de fin inclus
             ->with(['auditLog', 'actor:id,name', 'register:id,code'])
             ->orderByDesc('id')

@@ -141,8 +141,12 @@ export function PosManageAuditPage() {
           </div>
           <PeriodFields id="pos-audit" from={draft.from} to={draft.to} onFrom={set('from')} onTo={set('to')} />
           <div className="field">
-            <label htmlFor="pos-audit-reference">Référence</label>
-            <input id="pos-audit-reference" value={draft.reference} maxLength={64} onChange={(e) => set('reference')(e.target.value)} />
+            <label htmlFor="pos-audit-reference">Référence du reçu</label>
+            <input id="pos-audit-reference" value={draft.reference} maxLength={64} onChange={(e) => set('reference')(e.target.value)}
+              placeholder="POS-…" aria-describedby="pos-audit-reference-hint" />
+            <small id="pos-audit-reference-hint" className="field-hint">
+              Numéro imprimé sur le reçu (aussi dans l’onglet Opérations). Seules les opérations au guichet en ont un.
+            </small>
           </div>
         </div>
         <p className="muted small">Chaque consultation de l’audit est elle-même enregistrée : réglez vos filtres, puis appliquez-les en une fois.</p>

@@ -319,7 +319,7 @@ describe('audit du PDV', { timeout: 15_000 }, () => {
     await userEvent.selectOptions(screen.getByLabelText('Caisse'), '10');
     fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-12-05' } });
     fireEvent.change(screen.getByLabelText('Au (inclus)'), { target: { value: '2026-12-05' } });
-    await userEvent.type(screen.getByLabelText('Référence'), ' R16-A1 ');
+    await userEvent.type(screen.getByLabelText('Référence du reçu'), ' R16-A1 ');
     expect(screen.getByText('Filtres modifiés, non appliqués.')).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 50));
     expect(reads()).toHaveLength(1);
