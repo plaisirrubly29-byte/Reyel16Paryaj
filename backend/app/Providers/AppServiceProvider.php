@@ -198,6 +198,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('bets', fn (Request $request) => Limit::perMinute(config('betting.max_bets_per_minute'))
             ->by('bets:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
+        // Opérations au guichet des points de vente (V2-H10, D-22, spec § 14.5) : par compte PDV.
+        RateLimiter::for('pos-operations', fn (Request $request) => Limit::perMinute(config('pos.operations.max_per_minute'))
+            ->by('pos-operations:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         // Envoi d'un dossier KYC (V2-C03), par joueur : jusqu’à 3 fichiers de 5 Mo à chiffrer, pas de rafale.
         RateLimiter::for('kyc', fn (Request $request) => Limit::perHour(10)
             ->by('kyc:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));

@@ -47,6 +47,11 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
   (ouvrir, consulter, fermer à l'aveugle). Admin PDV : `/pos/outlets/{outlet}/sessions` (liste, fiche, fermeture
   forcée). Super Admin : `/admin/pos/sessions`. Pour les opérations : `PosCash::assertSessionOpen()` et
   `PosCash::record()` (refus `insufficient_cash`), dans leur transaction ; verrous dans l'ordre PDV, caisse, session.
+- V2-H10 : `PosOperationGate::run()`, passage obligatoire de toute opération au guichet (spec § 5.4) : les sept
+  conditions du § 5.1 sous verrou, dans une transaction, référence `POS-…`, journal `pos_counter_operations` (ajout
+  seul, clé d'idempotence unique par caissier), audit de l'opération ou du refus (`pos.operation_refused`).
+  `authorizeConsultation()` pour la consultation. Requêtes : étendre `PosOperationRequest` ; routes : middlewares
+  `throttle:pos-operations` et `idempotent`.
 
 ## Paramètres
 
