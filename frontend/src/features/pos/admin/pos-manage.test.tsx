@@ -305,6 +305,42 @@ describe('audit du PDV', { timeout: 15_000 }, () => {
     await userEvent.click(screen.getByRole('button', { name: 'Actualiser' }));
     await waitFor(() => expect(calls(fetchMock, 'GET', `${O}/audit-logs`)).toHaveLength(2));
   });
+  it('les filtres partent ensemble avec « Appliquer » : une recherche = une seule lecture journalisée', async () => {
+    const fetchMock = mockApi({ ...base(), [`GET ${O}/audit-logs`]: { status: 200, body: page([auditEntry]) } });
+    renderApp('/pos/outlets/1/manage/audit');
+    await screen.findByRole('table', { name: 'Journal d’audit du point de vente' }, { timeout: 8000 });
+    const reads = () => calls(fetchMock, 'GET', `${O}/audit-logs`);
+    expect(reads()).toHaveLength(1);
+    const applyButton = screen.getByRole('button', { name: 'Appliquer les filtres' });
+    expect(applyButton).toBeDisabled();
+
+    // Action, caisse, période et référence réglées : aucune lecture tant qu'on n'applique pas.
+    await userEvent.selectOptions(screen.getByLabelText('Action'), 'pos.register_created');
+    await userEvent.selectOptions(screen.getByLabelText('Caisse'), '10');
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-12-05' } });
+    fireEvent.change(screen.getByLabelText('Au (inclus)'), { target: { value: '2026-12-05' } });
+    await userEvent.type(screen.getByLabelText('Référence'), ' R16-A1 ');
+    expect(screen.getByText('Filtres modifiés, non appliqués.')).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(reads()).toHaveLength(1);
+
+    await userEvent.click(applyButton);
+    await waitFor(() => expect(reads()).toHaveLength(2));
+    const q = query(reads()[1]);
+    expect(q.get('action')).toBe('pos.register_created');
+    expect(q.get('register_id')).toBe('10');
+    expect(q.get('from')).toBe('2026-12-05');
+    expect(q.get('to')).toBe('2026-12-05');
+    expect(q.get('reference')).toBe('R16-A1');
+    expect(screen.queryByText('Filtres modifiés, non appliqués.')).not.toBeInTheDocument();
+    expect(applyButton).toBeDisabled();
+
+    // Effacer : retour à la liste complète (déjà en cache : aucune nouvelle lecture nécessaire).
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer les filtres' }));
+    expect(screen.getByLabelText('Action')).toHaveValue('');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(reads().length).toBeLessThanOrEqual(3);
+  });
 });
 
 describe('confirmation visible', { timeout: 15_000 }, () => {

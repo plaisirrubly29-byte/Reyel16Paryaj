@@ -61,7 +61,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H18 | Annulation au guichet (3 niveaux) | H16 | | ⏳ |
 | V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
 | V2-H20 | Écrans Super Admin | H05, H07, H19 | `feature/pdv-h20-super-admin` | 🔄 1re partie sans statistiques commitée : a (b43f256), b (a04e8fa) ; statistiques après H19 |
-| V2-H21 | Écrans Admin PDV | H06, H19 | `feature/pdv-h21-admin-pdv` | 🔄 1re partie sans statistiques : a (6ec5b7e), b (sessions, opérations, audit) ; statistiques après H19 |
+| V2-H21 | Écrans Admin PDV | H06, H19 | `feature/pdv-h21-admin-pdv` | 🔄 1re partie sans statistiques : a (6ec5b7e), b (7378c52), bouton « Appliquer les filtres » de l'audit ; statistiques après H19 |
 | V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; reste retrait, pari, paiement, annulation |
 | V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
 
@@ -194,3 +194,6 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   filtres de dates des sessions et de l'audit est maintenant inclus (il s'arrêtait à minuit), comme pour les
   opérations. Bouton « Confirmer » amené à l'écran avec le focus (retour de l'essai). Fichier partagé :
   `app/router.tsx` (ajouts).
+- **05/12** — Audit de l'Admin PDV, retour de l'essai (un changement de date = une lecture journalisée de plus) :
+  les filtres se règlent en brouillon et partent ensemble avec « Appliquer les filtres » ; mention « Filtres modifiés,
+  non appliqués. » tant que ce n'est pas fait ; « Effacer » et « Actualiser » inchangés. Frontend seul.
