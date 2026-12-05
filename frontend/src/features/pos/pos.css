@@ -1,0 +1,77 @@
+/* Espace Caissier (module PDV) : ordinateur et terminal tactile H10 (spec § 8).
+   Grandes cibles tactiles (56 px et plus), aucune action au survol, une colonne lisible sur petit écran.
+   Couleurs et boutons : variables et classes .btn du thème du site (index.css), non modifiées. */
+
+.pos-shell { min-height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
+.pos-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 0.6rem 1rem; background: var(--brand-dark); color: #fff;
+}
+.pos-brand { display: flex; align-items: center; gap: 0.5rem; color: #fff; font-weight: 700; text-decoration: none; min-height: 48px; }
+.pos-brand img { border-radius: 6px; }
+.pos-user { display: flex; align-items: center; gap: 0.75rem; font-size: 0.95rem; }
+.pos-logout {
+  min-height: 48px; padding: 0 1rem; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.5);
+  background: transparent; color: #fff; font: inherit; cursor: pointer;
+}
+.pos-main { width: 100%; max-width: 640px; margin: 0 auto; padding: 1rem; display: flex; flex-direction: column; gap: 1rem; }
+.pos-state { display: flex; justify-content: center; padding: 3rem 0; }
+.pos-title { font-size: 1.4rem; margin: 0; }
+.pos-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; }
+.pos-panel h2 { font-size: 1.2rem; margin: 0; }
+
+.pos-big { min-height: 64px; font-size: 1.15rem; }
+
+/* Pavé numérique : 3 colonnes, touches carrées et larges. */
+.pos-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.pos-key {
+  min-height: 64px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface-2);
+  color: var(--text); font-size: 1.6rem; font-weight: 600; font-family: inherit; cursor: pointer;
+  touch-action: manipulation; user-select: none;
+}
+.pos-key:active:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+.pos-key:focus-visible { outline: 3px solid var(--accent-ring); outline-offset: 2px; }
+.pos-key:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.pos-amount { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; margin: 0; }
+.pos-amount-label { color: var(--muted); font-size: 0.95rem; }
+.pos-amount output { font-size: 2rem; font-weight: 700; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.pos-amount-pad { display: flex; flex-direction: column; gap: 0.75rem; }
+
+/* Accueil : PDV et caisses. */
+.pos-outlet { display: flex; flex-direction: column; gap: 0.75rem; }
+.pos-outlet h2 { font-size: 1.1rem; margin: 0; }
+.pos-register-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
+.pos-register-card {
+  display: flex; flex-direction: column; gap: 0.25rem; min-height: 96px; padding: 0.9rem;
+  border-radius: 14px; border: 2px solid var(--border-strong); background: var(--surface);
+  color: var(--text); text-decoration: none;
+}
+.pos-register-card strong { font-size: 1.4rem; }
+.pos-register-card:active { border-color: var(--accent); }
+.pos-tag { align-self: flex-start; font-size: 0.85rem; padding: 0.15rem 0.55rem; border-radius: 999px; }
+.pos-tag.is-ok { background: #e7f6ec; color: #13643a; }
+.pos-tag.is-off { background: #fde8ea; color: var(--brand); }
+
+/* Caisse : opérations. */
+.pos-session-line { margin: 0; color: var(--muted); }
+.pos-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.75rem; }
+.pos-action {
+  display: flex; align-items: center; justify-content: center; min-height: 88px; border-radius: 14px;
+  background: var(--accent); color: var(--accent-text); font-size: 1.4rem; font-weight: 700; text-decoration: none;
+}
+.pos-action:active { background: var(--accent-hover); }
+.pos-back { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; }
+
+.pos-customer { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; margin: 0.5rem 0; font-size: 1.2rem; }
+.pos-customer strong { font-size: 1.8rem; }
+.pos-summary { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1rem; margin: 0; }
+.pos-summary dt { color: var(--muted); }
+.pos-summary dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.pos-strong { font-size: 1.3rem; font-weight: 700; }
+
+@media (max-width: 420px) {
+  .pos-main { padding: 0.75rem; }
+  .pos-user span { display: none; }
+  .pos-amount output { font-size: 1.7rem; }
+}

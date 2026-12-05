@@ -139,6 +139,26 @@ const playerRoutes = [
   },
 ];
 
+// Espace Caissier des points de vente (module PDV, V2-H22) : sur le site des joueurs, jamais sur celui de l'administration.
+const PosLayout = lazyPage(() => import('../features/pos/components/PosLayout'), 'PosLayout');
+const PosLoginPage = lazyPage(() => import('../features/pos/pages/PosLoginPage'), 'PosLoginPage');
+const PosHomePage = lazyPage(() => import('../features/pos/pages/PosHomePage'), 'PosHomePage');
+const PosRegisterPage = lazyPage(() => import('../features/pos/pages/PosRegisterPage'), 'PosRegisterPage');
+const PosDepositPage = lazyPage(() => import('../features/pos/pages/PosDepositPage'), 'PosDepositPage');
+const posRoutes = [
+  { path: 'pos/login', element: page(<PosLoginPage />), errorElement: <RouteError /> },
+  {
+    path: 'pos',
+    element: page(<PosLayout />),
+    errorElement: <RouteError />,
+    children: [
+      { index: true, element: page(<PosHomePage />) },
+      { path: 'outlets/:outletId/registers/:registerId', element: page(<PosRegisterPage />) },
+      { path: 'outlets/:outletId/registers/:registerId/deposit', element: page(<PosDepositPage />) },
+    ],
+  },
+];
+
 /** Administration (connexion de l'équipe et écrans /admin). */
 const adminRoutes = [
   // Connexion de l'équipe : hors AdminLayout (qui exige déjà une session admin).
@@ -184,8 +204,10 @@ const adminRoutes = [
  */
 export function routesFor(mode: SiteMode) {
   if (mode === 'admin') return [...adminRoutes, { path: '*', element: <Navigate to="/admin" replace /> }];
-  if (mode === 'players') return playerRoutes;
-  return [...playerRoutes, ...adminRoutes];
+  // Espace Caissier groupé avec le site des joueurs (même nom de domaine), sous une route sans chemin.
+  const playerSite = [{ children: [...posRoutes, ...playerRoutes] }];
+  if (mode === 'players') return playerSite;
+  return [...playerSite, ...adminRoutes];
 }
 
 // Racine commune : position de défilement gérée par le site (ScrollManager), en haut à chaque nouvelle page.
