@@ -60,8 +60,8 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H17 | Paiement des gains au guichet | H16 | | ⏳ |
 | V2-H18 | Annulation au guichet (3 niveaux) | H16 | | ⏳ |
 | V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
-| V2-H20 | Écrans Super Admin | H05, H07, H19 | `feature/pdv-h20-super-admin` | 🔄 1re partie sans statistiques : a commitée (b43f256), b en cours ; statistiques après H19 |
-| V2-H21 | Écrans Admin PDV | H06, H19 | | ⏳ |
+| V2-H20 | Écrans Super Admin | H05, H07, H19 | `feature/pdv-h20-super-admin` | 🔄 1re partie sans statistiques commitée : a (b43f256), b (a04e8fa) ; statistiques après H19 |
+| V2-H21 | Écrans Admin PDV | H06, H19 | `feature/pdv-h21-admin-pdv` | 🔄 1re partie a : caisses et caissiers ; b à venir (sessions, opérations, audit) ; statistiques après H19 |
 | V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; reste retrait, pari, paiement, annulation |
 | V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
 
@@ -178,3 +178,11 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   de la matrice des permissions), écrans des comptes PDV, des paramètres et du journal. Section dans le groupe
   « Contrôle » (spec § 3). Fichiers partagés : `admin/navigation.ts`, `app/router.tsx`, `PermissionMatrixTest`,
   `docs/permissions-matrix.md` (ajouts). Statistiques : après H19.
+- **05/12** — V2-H21, 1re partie a (branche partie de `a04e8fa`, frontend seul, endpoints V2-H06 et V2-H07) : espace
+  de gestion de l'Admin PDV dans le site PDV (`/pos/outlets/:id/manage`, lien « Gérer ce point de vente » sur
+  l'accueil, pour l'Admin de ce PDV seulement). Onglet Caisses : création (nom, appareil d'impression), renommage,
+  activation et désactivation confirmées, caissiers attribués et leurs opérations (liste complète, avant et après
+  confirmés), retrait d'une attribution, blocages en cours sans motif. Sa propre caisse (donnée par le Super Admin)
+  reste en lecture seule ; il n'est jamais proposé à l'attribution. Onglet Caissiers : statut et caisses, lecture
+  seule (comptes gérés par le Super Admin). b à venir : endpoint du journal des opérations du PDV, sessions,
+  opérations, audit. Fichier partagé : `app/router.tsx` (ajouts).
