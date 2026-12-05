@@ -66,6 +66,16 @@ class LedgerService
     }
 
     /**
+     * Dépôt en espèces au guichet d'un point de vente (V2-H11, D-22) : référence unique pos:<référence>:deposit, liée
+     * à l'opération du guichet ; auteur = le caissier.
+     */
+    public function counterDeposit(Wallet $wallet, Money $amount, string $reference, string $operationReference, string $outletLabel, User $actor): LedgerEntry
+    {
+        return $this->post($wallet, LedgerEntryType::Deposit, $amount, $reference, 'pos_operation', $operationReference,
+            description: __('Dépôt au point de vente :outlet', ['outlet' => $outletLabel]), actor: $actor);
+    }
+
+    /**
      * Retrait demandé par le joueur et versé par un prestataire (V2-B03) : le montant est débité (réservé) dès la
      * demande. Référence unique payout:<référence>.
      *

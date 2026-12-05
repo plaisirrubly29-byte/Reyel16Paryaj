@@ -7,6 +7,7 @@ use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterBlockController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosAuditLogController;
 use App\Modules\PointOfSale\Http\Controllers\PosCashSessionController;
+use App\Modules\PointOfSale\Http\Controllers\PosDepositController;
 use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\PosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
@@ -91,6 +92,9 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
             Route::get('/registers/{register}/session', [PosCashSessionController::class, 'current']);
             Route::post('/registers/{register}/session', [PosCashSessionController::class, 'open'])->middleware('idempotent');
             Route::post('/registers/{register}/session/close', [PosCashSessionController::class, 'close'])->middleware('idempotent');
+            // Dépôt au guichet (V2-H11) : recherche du compte par téléphone (jeton), puis dépôt. Limite de débit par compte.
+            Route::post('/registers/{register}/customers/lookup', [PosDepositController::class, 'lookup'])->middleware('throttle:pos-operations');
+            Route::post('/registers/{register}/deposits', [PosDepositController::class, 'store'])->middleware(['throttle:pos-operations', 'idempotent']);
         });
 
         // Sessions du PDV, pour son Admin (V2-H09) : liste, fiche avec mouvements, fermeture forcée avec motif.
