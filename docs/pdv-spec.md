@@ -275,6 +275,7 @@ Règles :
 - **Mentions toujours imprimées**, même sur le papier le plus étroit : numéro de ticket, mise, gain potentiel, QR code, code de vérification, mode (au porteur ou compte). On raccourcit seulement les textes secondaires.
 - **Taille minimale du QR code** fixée et testée : il doit se scanner sans erreur sur le papier du H10.
 - Les reçus (dépôt, retrait, paiement, annulation) suivent le même profil.
+- **Logo (ajout du 05/12) :** le logo Reyel16 Paryaj en **noir et blanc** est imprimé en tête de chaque ticket et reçu, un fichier par papier (1 bit, à la largeur de la tête thermique, pour les rouleaux). Mêmes fichiers que la copie de vérification des tickets (#385) ; version noir et blanc à valider par Rubly. Si l'image ne se charge pas, le nom s'imprime en texte.
 
 **Méthode d'impression (décidé) :** les trois profils impriment **depuis le navigateur**, y compris le H10, qui imprime directement depuis son navigateur sur son imprimante intégrée. **Aucune application Android ni SDK** n'est nécessaire.
 - Une page d'impression dédiée par profil, avec la largeur de papier fixée en CSS (`@page`) : 80 mm, 58 mm ou A4.

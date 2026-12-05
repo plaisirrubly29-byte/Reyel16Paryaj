@@ -11,6 +11,9 @@ import {
   useOutletStaff, useRegisterStatus, useUpdateRegister, type OutletBlock, type OutletRegister, type OutletStaffMember, type PrintProfile,
 } from './api';
 import { useManagedOutlet } from './useManagedOutlet';
+import { TestTicketDoc } from '../print/PosPrintDocs';
+import { PrintButton } from '../print/PrintSheet';
+import { paperForProfile } from '../print/printing';
 import { useGuardedAction } from './useGuardedAction';
 
 const opsText = (ops: PosOperation[]) => (ops.length ? ALL_OPERATIONS.filter((o) => ops.includes(o)).map((o) => OPERATION_LABELS[o]).join(', ') : 'aucune');
@@ -85,6 +88,8 @@ function RegisterPanel({ outletId, register, staff, blocks, editable }: {
   outletId: string; register: OutletRegister; staff: OutletStaffMember[]; blocks: OutletBlock[]; editable: boolean;
 }) {
   const { data: me } = useMe();
+  const outlet = useManagedOutlet();
+  const paper = paperForProfile(register.print_profile);
   const assigned = new Set(register.assignments.map((a) => a.user.id));
   const candidates = staff.filter((s) => s.status === 'active' && !assigned.has(s.id) && s.id !== me?.id);
 
@@ -94,7 +99,13 @@ function RegisterPanel({ outletId, register, staff, blocks, editable }: {
         {register.code} · {register.name}{' '}
         <span className={`pos-tag ${register.status === 'active' ? 'is-ok' : 'is-off'}`}>{register.status === 'active' ? 'Active' : 'Inactive'}</span>
       </h2>
-      <p className="muted small">Impression : {PRINT_PROFILE_LABELS[register.print_profile]}</p>
+      <div className="pos-inline-actions">
+        <p className="muted small">Impression : {PRINT_PROFILE_LABELS[register.print_profile]}</p>
+        {outlet.status !== 'closed' && (
+          <PrintButton label="Imprimer un ticket de test" format={paper}
+            render={() => <TestTicketDoc format={paper} outlet={outlet} register={register} printedAt={new Date().toISOString()} />} />
+        )}
+      </div>
 
       {blocks.map((b) => (
         <Alert key={b.id} tone={b.scope === 'register' ? 'error' : 'warning'} title={b.scope === 'register' ? 'Caisse bloquée par le Super Admin' : `« ${OPERATION_LABELS[b.operation!]} » bloqué par le Super Admin`}>

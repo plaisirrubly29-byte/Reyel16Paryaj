@@ -77,6 +77,38 @@ describe('caisses du PDV', { timeout: 15_000 }, () => {
     expect(within(c1).getAllByRole('button', { name: 'Modifier les opérations' })).toHaveLength(1);
   });
 
+  // V2-H16 : ticket de test au format de la caisse (spec § 5.3), rien n'est envoyé au serveur.
+  it.each([
+    ['h10_58', 'pr-58mm', 32],
+    ['desktop_80', 'pr-80mm', 48],
+    ['a4', 'pr-a4', 64],
+  ])('ticket de test : profil %s → feuille %s, règle de %i caractères', async (profile, paperClass, width) => {
+    let printed: { text: string; classes: string; ruler: string } | null = null;
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      const root = document.querySelector('.pos-print-root');
+      printed = {
+        text: root?.textContent ?? '',
+        classes: root?.querySelector('.pr-doc')?.className ?? '',
+        ruler: root?.querySelector('.pr-ruler')?.textContent ?? '',
+      };
+    });
+    const fetchMock = mockApi(base({ registers: [register({ print_profile: profile })] }));
+    renderApp('/pos/outlets/1/manage');
+    const c1 = await card();
+    const before = fetchMock.mock.calls.length;
+
+    await userEvent.click(within(c1).getByRole('button', { name: 'Imprimer un ticket de test' }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+
+    expect(printed!.classes).toContain(paperClass);
+    expect(printed!.text).toContain('TICKET DE TEST — SANS VALEUR');
+    expect(printed!.text).toContain('Delmas (PDV-0001)');
+    expect(printed!.text).toContain('C1 · Guichet');
+    expect(printed!.ruler).toHaveLength(width);
+    expect(fetchMock.mock.calls.slice(before).filter(([, init]) => init?.method && init.method !== 'GET')).toHaveLength(0);
+    print.mockRestore();
+  });
+
   it('crée une caisse : nom, appareil, clé d’idempotence ; double clic = un seul envoi', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });

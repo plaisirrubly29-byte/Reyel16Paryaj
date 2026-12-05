@@ -1,0 +1,48 @@
+/*
+ * Feuilles imprimées du guichet (V2-H16) : reçus et ticket de test, en A4, 80 mm ou 58 mm. Noir sur blanc uniquement
+ * (papier thermique) ; le format de page (@page) est posé au moment de l'impression par printWithPage().
+ */
+
+.pr-doc {
+  margin: 0 auto;
+  background: #fff;
+  color: #000;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  line-height: 1.35;
+}
+
+.pr-head { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 4px 0 6px; text-align: center; }
+/* Logo noir et blanc centré, environ 60 % de la largeur imprimable, comme la copie de vérification. */
+.pr-logo { display: block; height: auto; margin: 0 auto; }
+.pr-a4 .pr-logo { width: 45mm; }
+.pr-80mm .pr-logo { width: 43mm; }
+.pr-58mm .pr-logo { width: 29mm; }
+.pr-brand { margin: 0; font-weight: 800; font-size: 1.2em; }
+.pr-title { margin: 0; font-size: 1em; text-transform: uppercase; letter-spacing: 0.04em; }
+
+.pr-rows { margin: 6px 0; }
+.pr-row { display: flex; justify-content: space-between; gap: 8px; }
+.pr-row dt { font-weight: 600; }
+.pr-row dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.pr-mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+.pr-amount { font-size: 1.25em; font-weight: 800; }
+.pr-mention { margin: 6px 0; padding: 4px; border: 2px solid #000; font-weight: 800; text-align: center; }
+.pr-ruler { margin: 4px 0; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; white-space: pre; overflow: hidden; }
+.pr-foot { margin-top: 8px; padding-top: 6px; border-top: 1px dashed #000; text-align: center; font-size: 0.85em; }
+
+/* Papiers : largeur imprimable (80 mm → 72 mm, 58 mm → 48 mm) et taille de police. */
+.pr-a4 { width: 186mm; max-width: 100%; padding: 8mm; font-size: 11pt; }
+.pr-80mm { width: 72mm; padding: 2mm; font-size: 9pt; }
+.pr-58mm { width: 48mm; padding: 1mm; font-size: 7.5pt; }
+.pr-58mm .pr-row { flex-direction: column; gap: 0; }
+.pr-58mm .pr-row dd { text-align: left; }
+.pr-58mm .pr-ruler { font-size: 6.9pt; }
+
+/* Conteneur d'impression : invisible à l'écran, seul visible sur le papier. */
+.pos-print-root { display: none; }
+
+@media print {
+  body.pos-printing > *:not(.pos-print-root) { display: none !important; }
+  body.pos-printing .pos-print-root { display: block; }
+  body.pos-printing { background: #fff; }
+}
