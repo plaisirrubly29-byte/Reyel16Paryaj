@@ -27,7 +27,7 @@ export function PosManageLayout() {
   }
 
   return (
-    <div className="stack">
+    <div className="stack pos-manage">
       <Link to="/pos" className="pos-back-link">← Accueil</Link>
       <h1 className="pos-title">
         Gérer {outlet.name} <span className="muted">({outlet.code})</span>{' '}
@@ -47,6 +47,9 @@ export function PosManageLayout() {
       <nav className="pos-tabs" aria-label="Gestion du point de vente">
         <NavLink to={`/pos/outlets/${outlet.id}/manage`} end>Caisses</NavLink>
         <NavLink to={`/pos/outlets/${outlet.id}/manage/staff`}>Caissiers</NavLink>
+        <NavLink to={`/pos/outlets/${outlet.id}/manage/sessions`}>Sessions</NavLink>
+        <NavLink to={`/pos/outlets/${outlet.id}/manage/operations`}>Opérations</NavLink>
+        <NavLink to={`/pos/outlets/${outlet.id}/manage/audit`}>Audit</NavLink>
       </nav>
       <Outlet context={outlet} />
     </div>

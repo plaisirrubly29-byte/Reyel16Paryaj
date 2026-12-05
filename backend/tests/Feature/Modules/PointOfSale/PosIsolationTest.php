@@ -199,6 +199,21 @@ class PosIsolationTest extends TestCase
         $this->getJson("/api/v1/pos/outlets/{$this->b->id}/audit-logs")->assertNotFound();
     }
 
+    public function test_the_outlet_audit_date_filter_includes_the_whole_last_day(): void
+    {
+        $audit = app(PosAudit::class);
+        $this->travelTo('2026-12-05 23:59:00');
+        $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'SOIR');
+        $this->travelTo('2026-12-06 00:00:01');
+        $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'LENDEMAIN');
+
+        // « Du 05/12 au 05/12 » : toute la journée (V2-H21), pas seulement minuit.
+        $this->actingAsVerifiedAdmin($this->adminA)->getJson("/api/v1/pos/outlets/{$this->a1->id}/audit-logs?from=2026-12-05&to=2026-12-05")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.reference', 'SOIR');
+    }
+
     public function test_a_cashier_cannot_read_the_outlet_audit(): void
     {
         $this->actingAsVerifiedAdmin($this->cashierA)->getJson("/api/v1/pos/outlets/{$this->a1->id}/audit-logs")

@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type Envelope } from '../../../shared/api/client';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, type Envelope, type Paginated } from '../../../shared/api/client';
+import type { AdminPosOperation, AdminPosSession, FinancialOperation } from '../../../admin/pos/api';
 import type { PosOperation } from '../api/pos';
 
 /**
@@ -140,5 +141,101 @@ export function useAssignCashier(outletId: string, registerId: string) {
         : { method: 'PUT', body: { operations: input.operations }, idempotencyKey: input.idempotencyKey })).data;
     },
     onSuccess: refresh,
+  });
+}
+
+// ---------------------------------------------------------------- Sessions, opérations, audit (V2-H21, 1re partie b)
+
+/** Même forme que côté Super Admin (PosCashSessionResource) : fiche avec mouvements et solde si ouverte. */
+export type OutletSession = AdminPosSession;
+export type OutletOperation = AdminPosOperation;
+
+/** Entrée de l'audit du PDV : jamais les événements réservés au Super Admin (filtrés par le serveur). */
+export type OutletAuditEntry = {
+  id: string;
+  action: string;
+  actor: { id: string; name: string | null } | null;
+  acting_as: string | null;
+  register: { id: string; code: string | null } | null;
+  result: string | null;
+  reference: string | null;
+  reason: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  created_at: string;
+};
+
+/** Dates au format AAAA-MM-JJ : le jour de fin est inclus par le serveur. */
+type Period = { from?: string; to?: string };
+
+export type OutletSessionFilters = Period & { registerId?: string; cashierId?: string; status?: 'open' | 'closed'; alert?: boolean; page: number };
+
+export function useOutletSessions(outletId: string, f: OutletSessionFilters) {
+  return useQuery({
+    queryKey: ['pos', 'outlets', outletId, 'sessions', f],
+    queryFn: ({ signal }) => api<Paginated<OutletSession>>(`${outletPath(outletId)}/sessions`, {
+      signal,
+      query: { register_id: f.registerId, cashier_id: f.cashierId, status: f.status, alert: f.alert ? 1 : undefined, from: f.from, to: f.to, page: f.page, per_page: 25 },
+    }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useOutletSession(outletId: string, sessionId: string) {
+  return useQuery({
+    queryKey: ['pos', 'outlets', outletId, 'session', sessionId],
+    queryFn: async ({ signal }) => (await api<Envelope<OutletSession>>(`${outletPath(outletId)}/sessions/${encodeURIComponent(sessionId)}`, { signal })).data,
+  });
+}
+
+/** Fermeture forcée d'une session laissée ouverte : montant compté par l'Admin et motif (refusée sur sa propre session). */
+export function useOutletForceClose(outletId: string, sessionId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (input: { countedMinor: number; reason: string; idempotencyKey: string }) =>
+      (await api<Envelope<OutletSession>>(`${outletPath(outletId)}/sessions/${encodeURIComponent(sessionId)}/force-close`, {
+        method: 'POST', body: { counted_minor: input.countedMinor, reason: input.reason }, idempotencyKey: input.idempotencyKey,
+      })).data,
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['pos', 'outlets', outletId, 'session', sessionId] }),
+      queryClient.invalidateQueries({ queryKey: ['pos', 'outlets', outletId, 'sessions'] }),
+    ]),
+  });
+}
+
+export type OutletOperationFilters = Period & { registerId?: string; cashierId?: string; type?: FinancialOperation; reference?: string; page: number };
+
+export function useOutletOperations(outletId: string, f: OutletOperationFilters) {
+  return useQuery({
+    queryKey: ['pos', 'outlets', outletId, 'operations', f],
+    queryFn: ({ signal }) => api<Paginated<OutletOperation>>(`${outletPath(outletId)}/operations`, {
+      signal,
+      query: { register_id: f.registerId, cashier_id: f.cashierId, type: f.type, reference: f.reference, from: f.from, to: f.to, page: f.page, per_page: 25 },
+    }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export type OutletAuditFilters = Period & { action?: string; registerId?: string; actorId?: string; reference?: string; page: number };
+
+/**
+ * Audit du PDV. Chaque lecture est elle-même journalisée par le serveur (pos.audit_viewed) : jamais de rechargement
+ * automatique (retour sur l'onglet, reconnexion, intervalle). Seuls l'ouverture, un filtre, une page ou « Actualiser »
+ * déclenchent une lecture.
+ */
+export function useOutletAudit(outletId: string, f: OutletAuditFilters) {
+  return useQuery({
+    queryKey: ['pos', 'outlets', outletId, 'audit', f],
+    queryFn: ({ signal }) => api<Paginated<OutletAuditEntry>>(`${outletPath(outletId)}/audit-logs`, {
+      signal,
+      query: { action: f.action, register_id: f.registerId, actor_id: f.actorId, reference: f.reference, from: f.from, to: f.to, page: f.page, per_page: 25 },
+    }),
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: false,
+    retry: false,
   });
 }

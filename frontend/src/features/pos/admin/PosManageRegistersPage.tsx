@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from 'react';
 import { useMe } from '../../auth/api/auth';
 import { Alert } from '../../../shared/components/Alert';
 import { Button } from '../../../shared/components/Button';
@@ -137,6 +137,22 @@ function OperationChecks({ id, value, onChange }: { id: string; value: PosOperat
   );
 }
 
+/**
+ * Bouton de l'encadré de confirmation : il apparaît sous le formulaire, parfois hors de l'écran. Il est amené à
+ * l'écran et reçoit le focus, pour que l'action ne reste pas en attente sans que l'Admin le voie.
+ */
+function ConfirmButton(props: ComponentProps<typeof Button>) {
+  const box = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const button = box.current?.querySelector('button');
+    button?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    button?.focus({ preventScroll: true });
+  }, []);
+
+  return <span ref={box} className="pos-confirm"><Button {...props} /></span>;
+}
+
 type AssignmentRow = OutletRegister['assignments'][number];
 
 /** Une attribution : changer ses opérations (liste complète, avant/après confirmé) ou la retirer. */
@@ -188,7 +204,7 @@ function Assignment({ outletId, registerId, assignment, self, editable }: {
           <p>Avant : {opsText(assignment.operations)}</p>
           <p>Après : <strong>{opsText(ops)}</strong></p>
           <div className="pos-inline-actions">
-            <Button loading={action.pending} onClick={() => send(ops)}>Confirmer</Button>
+            <ConfirmButton loading={action.pending} onClick={() => send(ops)}>Confirmer</ConfirmButton>
             <Button variant="ghost" onClick={cancel}>Annuler</Button>
           </div>
         </Alert>
@@ -197,7 +213,7 @@ function Assignment({ outletId, registerId, assignment, self, editable }: {
         <Alert tone="warning" title={`Retirer ${name} de cette caisse ?`}>
           <p>Impossible tant qu’il a une session ouverte sur cette caisse : elle doit d’abord être fermée.</p>
           <div className="pos-inline-actions">
-            <Button variant="danger" loading={action.pending} onClick={() => send(null)}>Retirer</Button>
+            <ConfirmButton variant="danger" loading={action.pending} onClick={() => send(null)}>Retirer</ConfirmButton>
             <Button variant="ghost" onClick={cancel}>Annuler</Button>
           </div>
         </Alert>
@@ -246,7 +262,7 @@ function AddAssignment({ outletId, registerId, candidates }: { outletId: string;
           <Alert tone="warning" title={`Attribuer cette caisse à ${chosen.name ?? `n° ${chosen.id}`} ?`}>
             <p>Opérations : <strong>{opsText(ops)}</strong></p>
             <div className="pos-inline-actions">
-              <Button loading={action.pending} onClick={send}>Confirmer</Button>
+              <ConfirmButton loading={action.pending} onClick={send}>Confirmer</ConfirmButton>
               <Button variant="ghost" onClick={() => setConfirming(false)}>Annuler</Button>
             </div>
           </Alert>
@@ -317,7 +333,7 @@ function RegisterStatus({ outletId, register }: { outletId: string; register: Ou
         <Alert tone="warning" title={active ? `Désactiver la caisse ${register.code} ?` : `Activer la caisse ${register.code} ?`}>
           <p>{active ? 'Plus aucune opération ne sera possible sur cette caisse.' : 'Les caissiers attribués pourront ouvrir une session et faire leurs opérations permises.'}</p>
           <div className="pos-inline-actions">
-            <Button variant={active ? 'danger' : 'primary'} loading={action.pending} onClick={send}>Confirmer</Button>
+            <ConfirmButton variant={active ? 'danger' : 'primary'} loading={action.pending} onClick={send}>Confirmer</ConfirmButton>
             <Button variant="ghost" onClick={() => { setConfirming(false); action.clearError(); }}>Annuler</Button>
           </div>
         </Alert>

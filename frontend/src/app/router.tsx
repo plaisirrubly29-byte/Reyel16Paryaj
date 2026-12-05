@@ -157,6 +157,10 @@ const PosDepositPage = lazyPage(() => import('../features/pos/pages/PosDepositPa
 const PosManageLayout = lazyPage(() => import('../features/pos/admin/PosManageLayout'), 'PosManageLayout');
 const PosManageRegistersPage = lazyPage(() => import('../features/pos/admin/PosManageRegistersPage'), 'PosManageRegistersPage');
 const PosManageStaffPage = lazyPage(() => import('../features/pos/admin/PosManageStaffPage'), 'PosManageStaffPage');
+const PosManageSessionsPage = lazyPage(() => import('../features/pos/admin/PosManageSessionsPage'), 'PosManageSessionsPage');
+const PosManageSessionPage = lazyPage(() => import('../features/pos/admin/PosManageSessionsPage'), 'PosManageSessionPage');
+const PosManageOperationsPage = lazyPage(() => import('../features/pos/admin/PosManageOperationsPage'), 'PosManageOperationsPage');
+const PosManageAuditPage = lazyPage(() => import('../features/pos/admin/PosManageAuditPage'), 'PosManageAuditPage');
 const posRoutes = [
   { path: 'pos/login', element: page(<PosLoginPage />), errorElement: <RouteError /> },
   {
@@ -173,6 +177,10 @@ const posRoutes = [
         children: [
           { index: true, element: page(<PosManageRegistersPage />) },
           { path: 'staff', element: page(<PosManageStaffPage />) },
+          { path: 'sessions', element: page(<PosManageSessionsPage />) },
+          { path: 'sessions/:sessionId', element: page(<PosManageSessionPage />) },
+          { path: 'operations', element: page(<PosManageOperationsPage />) },
+          { path: 'audit', element: page(<PosManageAuditPage />) },
         ],
       },
     ],

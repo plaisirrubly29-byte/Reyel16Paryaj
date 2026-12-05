@@ -239,6 +239,20 @@ class PosCashSessionApiTest extends TestCase
         $this->pos($this->cashier, 'GET', "sessions/{$open->id}")->assertForbidden();
     }
 
+    public function test_session_date_filters_include_the_whole_last_day(): void
+    {
+        $this->travelTo('2026-12-05 23:59:00');
+        $this->open($this->cashier, $this->register, 10_000);
+        $this->travelTo('2026-12-06 00:00:01');
+        $this->open($this->colleague, $this->register2, 10_000);
+
+        // « Du 05/12 au 05/12 » : toute la journée (V2-H21), pas seulement minuit.
+        $this->pos($this->admin, 'GET', 'sessions?from=2026-12-05&to=2026-12-05')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.cashier.id', (string) $this->cashier->id);
+        $this->superAdmin('GET', 'sessions?to=2026-12-05')->assertOk()->assertJsonCount(1, 'data');
+        $this->pos($this->admin, 'GET', 'sessions?from=2026-12-06')->assertOk()->assertJsonCount(1, 'data');
+    }
+
     public function test_a_session_of_another_outlet_is_not_found(): void
     {
         $other = PosOutlet::create(['code' => 'PDV-0002', 'name' => 'Autre', 'status' => 'active', 'admin_user_id' => $this->admin->id, 'created_by' => $this->superAdmin->id]);

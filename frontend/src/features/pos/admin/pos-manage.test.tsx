@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockApi, player, renderApp } from '../../../test/renderApp';
 
@@ -203,5 +203,116 @@ describe('caissiers du PDV', { timeout: 15_000 }, () => {
     expect(screen.getByText('Désactivé')).toBeInTheDocument();
     expect(screen.getAllByText('Aucune caisse attribuée')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /créer/i })).not.toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------- 1re partie b : sessions, opérations, audit
+
+const page = (data: unknown[]) => ({
+  data, links: { first: null, last: null, prev: null, next: null },
+  meta: { current_page: 1, per_page: 25, total: data.length, last_page: 1, from: data.length ? 1 : null, to: data.length },
+});
+const session = (extra: Record<string, unknown> = {}) => ({
+  id: '5', outlet_id: '1', register: { id: '10', code: 'C1' }, cashier: { id: '15', name: 'Jean Caissier' }, status: 'closed', currency: 'HTG',
+  opened_at: '2026-12-05T02:40:00+00:00', opening_float_minor: 1_000_000, previous_counted_minor: null, opening_difference_minor: null,
+  opening_alert: false, closed_at: '2026-12-05T03:10:00+00:00', closed_by: { id: '15', name: 'Jean Caissier' }, counted_minor: 1_000_000,
+  expected_minor: 3_000_000, difference_minor: -2_000_000, tolerance_minor: null, close_alert: true, forced: false, close_reason: null,
+  movements: [{ id: '1', type: 'opening_float', amount_minor: 1_000_000, currency: 'HTG', reference: null, created_by: '15', created_at: '2026-12-05T02:40:00+00:00' }],
+  ...extra,
+});
+const operation = { id: '1', reference: 'POS-20261204-RQWQ55D37F', type: 'deposit', amount_minor: 1_000_000, currency: 'HTG', outlet: { id: '1', code: 'PDV-0001', name: 'Delmas' }, register: { id: '10', code: 'C1' }, session_id: '5', cashier: { id: '15', name: 'Jean Caissier' }, acting_as: 'cashier', created_at: '2026-12-05T02:50:00+00:00' };
+const auditEntry = { id: '108', action: 'pos.register_created', actor: { id: '14', name: 'Paul Admin' }, acting_as: 'pos_admin', register: { id: '11', code: 'C2' }, result: 'success', reference: null, reason: null, before: null, after: { code: 'C2', name: 'caisse C2' }, created_at: '2026-12-05T08:48:36+00:00' };
+const NBSP = new RegExp(`[${String.fromCharCode(0xa0, 0x202f)}]`, 'g');
+const query = (call: unknown[]) => new URL(String(call[0])).searchParams;
+
+describe('sessions du PDV', { timeout: 15_000 }, () => {
+  it('liste les sessions avec l’écart ; « Écarts seulement » filtre côté serveur', async () => {
+    const fetchMock = mockApi({ ...base(), [`GET ${O}/sessions`]: { status: 200, body: page([session()]) } });
+    renderApp('/pos/outlets/1/manage/sessions');
+    const table = await screen.findByRole('table', { name: 'Sessions de caisse du point de vente' }, { timeout: 8000 });
+    expect(within(table).getByText('Jean Caissier')).toBeInTheDocument();
+    expect((within(table).getByText(/au-delà de la tolérance/).textContent ?? '').replace(NBSP, ' ')).toMatch(/-20 000/);
+
+    await userEvent.click(screen.getByLabelText('Écarts seulement'));
+    await waitFor(() => expect(calls(fetchMock, 'GET', `${O}/sessions`).some((c) => query(c).get('alert') === '1')).toBe(true));
+  });
+
+  it('fiche : comptages et mouvements ; fermeture forcée avec montant et motif', async () => {
+    const fetchMock = mockApi({
+      ...base(),
+      [`GET ${O}/sessions/6`]: { status: 200, body: { data: session({ id: '6', status: 'open', closed_at: null, closed_by: null, counted_minor: null, expected_minor: null, difference_minor: null, close_alert: false, balance_minor: 1_000_000 }) } },
+      [`POST ${O}/sessions/6/force-close`]: { status: 200, body: { data: session({ id: '6', forced: true }) } },
+    });
+    renderApp('/pos/outlets/1/manage/sessions/6');
+    await screen.findByRole('region', { name: 'Session 6' }, { timeout: 8000 });
+    expect(screen.getByText('Solde théorique')).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Mouvements de la session' })).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText('Montant compté (HTG)'), '9500');
+    await userEvent.type(screen.getByLabelText(/Motif/), 'Caissier parti sans fermer');
+    await userEvent.click(screen.getByRole('button', { name: 'Fermer la session' }));
+
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/sessions/6/force-close')).toHaveLength(1));
+    const call = calls(fetchMock, 'POST', '/sessions/6/force-close')[0];
+    expect(body(call)).toEqual({ counted_minor: 950_000, reason: 'Caissier parti sans fermer' });
+    expect(header(call, 'Idempotency-Key')).toBeTruthy();
+  });
+
+  it('sa propre session ouverte : pas de fermeture forcée', async () => {
+    mockApi({ ...base(), [`GET ${O}/sessions/7`]: { status: 200, body: { data: session({ id: '7', status: 'open', cashier: { id: '14', name: 'Paul Admin' }, balance_minor: 0 }) } } });
+    renderApp('/pos/outlets/1/manage/sessions/7');
+    expect(await screen.findByText(/C’est votre propre session/, {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fermer la session' })).not.toBeInTheDocument();
+  });
+});
+
+describe('opérations du PDV', { timeout: 15_000 }, () => {
+  it('liste le dépôt ; filtres type et dates envoyés au serveur, fin avant début ignorée', async () => {
+    const fetchMock = mockApi({ ...base(), [`GET ${O}/operations`]: { status: 200, body: page([operation]) } });
+    renderApp('/pos/outlets/1/manage/operations');
+    const table = await screen.findByRole('table', { name: 'Opérations au guichet du point de vente' }, { timeout: 8000 });
+    expect(within(table).getByText('POS-20261204-RQWQ55D37F')).toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: 'Voir' })).toHaveAttribute('href', '/pos/outlets/1/manage/sessions/5');
+
+    await userEvent.selectOptions(screen.getByLabelText('Opération'), 'deposit');
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-12-05' } });
+    fireEvent.change(screen.getByLabelText('Au (inclus)'), { target: { value: '2026-12-05' } });
+    await waitFor(() => expect(calls(fetchMock, 'GET', `${O}/operations`).some((c) => query(c).get('to') === '2026-12-05' && query(c).get('type') === 'deposit')).toBe(true));
+
+    fireEvent.change(screen.getByLabelText('Au (inclus)'), { target: { value: '2026-12-01' } });
+    expect(await screen.findByText(/La date de fin est avant la date de début/)).toBeInTheDocument();
+    const all = calls(fetchMock, 'GET', `${O}/operations`);
+    const last = all[all.length - 1];
+    expect(query(last).get('to')).toBeNull();
+  });
+});
+
+describe('audit du PDV', { timeout: 15_000 }, () => {
+  it('libellés en clair ; aucune relecture automatique (chaque lecture est journalisée) ; « Actualiser » relit', async () => {
+    const fetchMock = mockApi({ ...base(), [`GET ${O}/audit-logs`]: { status: 200, body: page([auditEntry]) } });
+    renderApp('/pos/outlets/1/manage/audit');
+    const table = await screen.findByRole('table', { name: 'Journal d’audit du point de vente' }, { timeout: 8000 });
+    expect(within(table).getByText('Caisse créée')).toBeInTheDocument();
+    expect(within(table).getByText(/name : — → caisse C2/)).toBeInTheDocument();
+    expect(calls(fetchMock, 'GET', `${O}/audit-logs`)).toHaveLength(1);
+
+    fireEvent.focus(window);
+    window.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('online'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(calls(fetchMock, 'GET', `${O}/audit-logs`)).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Actualiser' }));
+    await waitFor(() => expect(calls(fetchMock, 'GET', `${O}/audit-logs`)).toHaveLength(2));
+  });
+});
+
+describe('confirmation visible', { timeout: 15_000 }, () => {
+  it('le bouton « Confirmer » reçoit le focus dès que l’encadré s’affiche', async () => {
+    mockApi(base({ registers: [register({ status: 'inactive' })] }));
+    renderApp('/pos/outlets/1/manage');
+    const c1 = await card();
+    await userEvent.click(within(c1).getByRole('button', { name: 'Activer la caisse' }));
+    await waitFor(() => expect(within(c1).getByRole('button', { name: 'Confirmer' })).toHaveFocus());
   });
 });

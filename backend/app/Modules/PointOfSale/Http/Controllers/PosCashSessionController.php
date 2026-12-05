@@ -12,6 +12,7 @@ use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Services\PosAccess;
 use App\Modules\PointOfSale\Services\PosCash;
 use App\Modules\PointOfSale\Services\PosCashSessionService;
+use App\Modules\PointOfSale\Support\DayRange;
 use App\Support\Http\ApiException;
 use App\Support\Http\Pagination;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -111,8 +112,7 @@ class PosCashSessionController extends Controller
             ->when($filters['cashier_id'] ?? null, fn ($q, $v) => $q->where('cashier_id', $v))
             ->when($filters['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
             ->when($request->boolean('alert'), fn ($q) => $q->where(fn ($w) => $w->where('opening_alert', true)->orWhere('close_alert', true)))
-            ->when($filters['from'] ?? null, fn ($q, $v) => $q->where('opened_at', '>=', $v))
-            ->when($filters['to'] ?? null, fn ($q, $v) => $q->where('opened_at', '<=', $v))
+            ->tap(fn ($q) => DayRange::apply($q, 'opened_at', $filters['from'] ?? null, $filters['to'] ?? null)) // jour de fin inclus
             ->with(['register:id,code', 'cashier:id,name', 'closer:id,name'])
             ->orderByDesc('id')
             ->paginate(Pagination::perPage($request))
