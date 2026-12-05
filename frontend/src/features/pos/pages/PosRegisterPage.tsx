@@ -176,7 +176,7 @@ function CloseResult({ session, onDone }: { session: PosSession; onDone: () => v
         <dt>Écart</dt><dd>{money(session.difference_minor)}</dd>
       </dl>
       {session.close_alert
-        ? <Alert tone="warning" title="Écart signalé">L’écart dépasse la tolérance : il est enregistré et signalé à l’Admin du point de vente.</Alert>
+        ? <Alert tone="warning" title="Écart enregistré">L’écart dépasse la tolérance : il est enregistré et sera vérifié par l’Admin du point de vente.</Alert>
         : <Alert tone="success" title="Caisse équilibrée">L’écart est dans la tolérance.</Alert>}
       <Button className="pos-big" block onClick={onDone}>Terminer</Button>
     </section>

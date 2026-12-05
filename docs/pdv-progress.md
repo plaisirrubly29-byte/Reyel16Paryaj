@@ -62,7 +62,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
 | V2-H20 | Écrans Super Admin | H05, H07, H19 | | ⏳ |
 | V2-H21 | Écrans Admin PDV | H06, H19 | | ⏳ |
-| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt codés, tests verts, à commiter |
+| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; reste retrait, pari, paiement, annulation |
 | V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
 
 ## Journal

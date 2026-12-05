@@ -158,7 +158,10 @@ describe('session de caisse', () => {
     const result = await screen.findByRole('region', { name: 'Session fermée' });
     expect(text(result)).toContain('Montant attendu');
     expect(text(result)).toContain('-100,00');
-    expect(within(result).getByText('Écart signalé')).toBeInTheDocument();
+    expect(within(result).getByText('Écart enregistré')).toBeInTheDocument();
+    // Aucune notification n'existe : l'écran ne doit pas promettre qu'elle a été envoyée.
+    expect(text(result)).toContain('sera vérifié par l’Admin du point de vente');
+    expect(text(result)).not.toContain('signalé');
     expect(JSON.parse(String(posts(fetchMock, '/session/close')[0][1]!.body))).toEqual({ counted_minor: 240_000 });
   });
 
