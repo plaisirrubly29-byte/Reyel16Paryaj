@@ -7,9 +7,12 @@ import { OUTLET_STATUS_LABELS, OUTLET_STATUS_TONES, type OutletStatus } from './
 const LINKS = [
   { to: '/admin/pos', label: 'Points de vente', match: (p: string) => p === '/admin/pos' || p.startsWith('/admin/pos/outlets') },
   { to: '/admin/pos/sessions', label: 'Sessions de caisse', match: (p: string) => p.startsWith('/admin/pos/sessions') },
+  { to: '/admin/pos/operations', label: 'Opérations', match: (p: string) => p.startsWith('/admin/pos/operations') },
+  { to: '/admin/pos/accounts', label: 'Comptes PDV', match: (p: string) => p.startsWith('/admin/pos/accounts') },
+  { to: '/admin/pos/settings', label: 'Paramètres', match: (p: string) => p.startsWith('/admin/pos/settings') },
 ];
 
-/** Sous-navigation de la section Points de vente (comptes, paramètres et opérations : V2-H20-1b). */
+/** Sous-navigation de la section Points de vente. */
 export function PosAdminNav() {
   const { pathname } = useLocation();
   return (

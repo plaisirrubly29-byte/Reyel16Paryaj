@@ -90,6 +90,10 @@ const PosOutletsPage = lazyPage(() => import('../admin/pos/PosOutletsPage'), 'Po
 const PosOutletPage = lazyPage(() => import('../admin/pos/PosOutletPage'), 'PosOutletPage');
 const PosSessionsPage = lazyPage(() => import('../admin/pos/PosSessionsPage'), 'PosSessionsPage');
 const PosSessionPage = lazyPage(() => import('../admin/pos/PosSessionsPage'), 'PosSessionPage');
+const PosOperationsPage = lazyPage(() => import('../admin/pos/PosOperationsPage'), 'PosOperationsPage');
+const PosAccountsPage = lazyPage(() => import('../admin/pos/PosAccountsPage'), 'PosAccountsPage');
+const PosAccountPage = lazyPage(() => import('../admin/pos/PosAccountsPage'), 'PosAccountPage');
+const PosSettingsPage = lazyPage(() => import('../admin/pos/PosSettingsPage'), 'PosSettingsPage');
 
 /** Écran d'une section admin, protégé par la permission déclarée dans admin/navigation.ts. */
 function section(path: string, element: ReactNode, sectionPath = path.split('/')[0]) {
@@ -201,6 +205,10 @@ const adminRoutes = [
       section('pos/outlets/:id', <PosOutletPage />),
       section('pos/sessions', <PosSessionsPage />),
       section('pos/sessions/:id', <PosSessionPage />),
+      section('pos/operations', <PosOperationsPage />),
+      section('pos/accounts', <PosAccountsPage />),
+      section('pos/accounts/:id', <PosAccountPage />),
+      section('pos/settings', <PosSettingsPage />),
       section('audit', <AuditPage />),
     ],
   },

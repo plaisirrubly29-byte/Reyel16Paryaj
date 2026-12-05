@@ -63,7 +63,7 @@ const calls = (fetchMock: ReturnType<typeof mockApi>, method: string, suffix: st
 const body = (call: unknown[]) => JSON.parse(String((call[1] as RequestInit).body));
 const header = (call: unknown[], name: string) => ((call[1] as RequestInit).headers as Record<string, string>)[name];
 
-describe('section Points de vente du Super Admin (V2-H20)', () => {
+describe('section Points de vente du Super Admin (V2-H20)', { timeout: 15_000 }, () => {
   it('apparaît dans le menu avec pos.view seulement', () => {
     expect(visibleSections(['pos.view']).map((s) => s.label)).toContain('Points de vente');
     expect(visibleSections(['dashboard.view', 'users.view', 'ledger.view']).map((s) => s.label)).not.toContain('Points de vente');
@@ -82,7 +82,8 @@ describe('section Points de vente du Super Admin (V2-H20)', () => {
     mockApi({ 'GET /me': me(VIEW), 'GET /admin/pos/outlets': { status: 200, body: page([outlet()]) } });
     renderApp('/admin/pos');
 
-    const table = await screen.findByRole('table', { name: 'Points de vente' });
+    // Premier rendu du fichier : chargement à la demande des écrans admin, lent sous la charge de la suite complète.
+    const table = await screen.findByRole('table', { name: 'Points de vente' }, { timeout: 8000 });
     expect(text(table)).toContain('PDV-0001');
     expect(text(table)).toContain('Admin PDV Essai');
     expect(text(table)).toContain('Ouvert');
@@ -213,7 +214,7 @@ describe('section Points de vente du Super Admin (V2-H20)', () => {
   });
 });
 
-describe('sessions de caisse du Super Admin (V2-H20)', () => {
+describe('sessions de caisse du Super Admin (V2-H20)', { timeout: 15_000 }, () => {
   it('liste les sessions avec l’écart signalé et filtre sur les écarts', async () => {
     const fetchMock = mockApi({
       'GET /me': me(VIEW),
@@ -270,5 +271,203 @@ describe('sessions de caisse du Super Admin (V2-H20)', () => {
 
     await waitFor(() => expect(calls(fetchMock, 'POST', '/sessions/3/force-close')).toHaveLength(1));
     expect(body(calls(fetchMock, 'POST', '/sessions/3/force-close')[0])).toEqual({ counted_minor: 1_500_050, reason: 'Caissier absent ce soir' });
+  });
+});
+
+const operation = (extra: Record<string, unknown> = {}) => ({
+  id: '1', reference: 'POS-20261204-RQWQ55D37F', type: 'deposit', amount_minor: 1_000_000, currency: 'HTG',
+  outlet: { id: '1', code: 'PDV-0001', name: 'PDV Essai Delmas' }, register: { id: '1', code: 'C1' }, session_id: '1',
+  cashier: { id: '15', name: 'Caissier Essai' }, acting_as: 'cashier', created_at: '2026-12-05T03:48:46+00:00', ...extra,
+});
+
+const query = (fetchMock: ReturnType<typeof mockApi>, path: string) =>
+  fetchMock.mock.calls.map(([u]) => new URL(String(u))).filter((u) => u.pathname.endsWith(path)).map((u) => u.searchParams);
+
+describe('journal des opérations au guichet (V2-H20-1b)', { timeout: 15_000 }, () => {
+  it('montre le dépôt de l’essai et filtre par type et par référence', async () => {
+    const fetchMock = mockApi({
+      'GET /me': me(VIEW),
+      'GET /admin/pos/operations': { status: 200, body: page([operation()]) },
+      'GET /admin/pos/outlets': { status: 200, body: page([outlet()]) },
+    });
+    renderApp('/admin/pos/operations');
+
+    const table = await screen.findByRole('table', { name: 'Opérations au guichet' });
+    expect(text(table)).toContain('POS-20261204-RQWQ55D37F');
+    expect(text(table)).toContain('Dépôt');
+    expect(text(table)).toContain('PDV-0001');
+    expect(text(table)).toContain('Caissier Essai');
+    expect(text(table)).toContain('10 000,00');
+
+    await userEvent.selectOptions(screen.getByLabelText('Opération'), 'deposit');
+    await waitFor(() => expect(query(fetchMock, '/admin/pos/operations').some((q) => q.get('type') === 'deposit')).toBe(true));
+    await userEvent.type(screen.getByLabelText('Référence du reçu'), 'POS-20261204-RQWQ55D37F{Enter}');
+    await waitFor(() => expect(query(fetchMock, '/admin/pos/operations').some((q) => q.get('reference') === 'POS-20261204-RQWQ55D37F')).toBe(true));
+  });
+});
+
+describe('comptes PDV (V2-H20-1b)', { timeout: 15_000 }, () => {
+  const accountsApi = (permissions: string[], extra: Parameters<typeof mockApi>[0] = {}) => mockApi({
+    'GET /me': me(permissions),
+    'GET /admin/pos/accounts': { status: 200, body: page([cashier]) },
+    'GET /admin/pos/outlets': { status: 200, body: page([outlet(), outlet({ id: '2', code: 'PDV-0002', name: 'Pétion-Ville' }), outlet({ id: '3', code: 'PDV-0003', name: 'Fermé', status: 'closed' })]) },
+    ...extra,
+  });
+
+  it('liste les comptes en lecture seule avec pos.view', async () => {
+    accountsApi(VIEW);
+    renderApp('/admin/pos/accounts');
+
+    const table = await screen.findByRole('table', { name: 'Comptes PDV' });
+    expect(text(table)).toContain('Caissier Essai');
+    expect(text(table)).toContain('PDV-0001 · PDV Essai Delmas');
+    expect(screen.queryByRole('form', { name: 'Nouveau compte PDV' })).toBeNull();
+  });
+
+  it('crée un caissier une seule fois malgré un double clic, puis annonce le lien envoyé', async () => {
+    const fetchMock = accountsApi(MANAGE, {
+      'POST /admin/pos/accounts': { status: 201, body: { data: { ...cashier, id: '30' }, meta: { setup_link_sent: true } } },
+      'GET /admin/pos/accounts/30': { status: 200, body: { data: { ...cashier, id: '30' } } },
+    });
+    const router = renderApp('/admin/pos/accounts');
+
+    const form = await screen.findByRole('form', { name: 'Nouveau compte PDV' });
+    await userEvent.type(within(form).getByLabelText('Nom complet'), 'Marc Caissier');
+    await userEvent.type(within(form).getByLabelText('Téléphone (8 chiffres)'), '34009010');
+    await userEvent.type(within(form).getByLabelText('Email'), 'marc@example.com');
+    const submit = within(form).getByRole('button', { name: 'Créer le compte' });
+    expect(submit).toBeDisabled(); // PDV pas encore choisi
+    const select = within(form).getByLabelText('Point de vente du caissier');
+    await waitFor(() => expect(within(select).getByText('PDV-0002 · Pétion-Ville')).toBeInTheDocument());
+    expect(within(select).queryByText('PDV-0003 · Fermé')).toBeNull();
+    await userEvent.selectOptions(select, '2');
+    await userEvent.dblClick(submit);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/pos/accounts/30'));
+    expect(await screen.findByText('Compte créé')).toBeInTheDocument();
+    const posts = calls(fetchMock, 'POST', '/admin/pos/accounts');
+    expect(posts).toHaveLength(1);
+    expect(body(posts[0])).toEqual({ type: 'cashier', name: 'Marc Caissier', phone: '34009010', email: 'marc@example.com', outlet_id: 2 });
+  });
+
+  it('un Admin PDV se crée sans PDV, et l’erreur du serveur s’affiche sous le champ', async () => {
+    const fetchMock = accountsApi(MANAGE, {
+      'POST /admin/pos/accounts': { status: 422, body: { error: { code: 'validation_failed', message: 'Données invalides.', details: { phone: ['Ce numéro est déjà utilisé.'] } } } },
+    });
+    renderApp('/admin/pos/accounts');
+
+    const form = await screen.findByRole('form', { name: 'Nouveau compte PDV' });
+    await userEvent.selectOptions(within(form).getByLabelText('Type de compte'), 'pos_admin');
+    expect(within(form).queryByLabelText('Point de vente du caissier')).toBeNull();
+    await userEvent.type(within(form).getByLabelText('Nom complet'), 'Anne Admin');
+    await userEvent.type(within(form).getByLabelText('Téléphone (8 chiffres)'), '34009001');
+    await userEvent.type(within(form).getByLabelText('Email'), 'anne@example.com');
+    await userEvent.click(within(form).getByRole('button', { name: 'Créer le compte' }));
+
+    expect(await within(form).findByText('Ce numéro est déjà utilisé.')).toBeInTheDocument();
+    expect(body(calls(fetchMock, 'POST', '/admin/pos/accounts')[0])).toEqual({ type: 'pos_admin', name: 'Anne Admin', phone: '34009001', email: 'anne@example.com' });
+  });
+
+  it('désactive et transfère un caissier, avec motif', async () => {
+    const fetchMock = accountsApi(MANAGE, {
+      'GET /admin/pos/accounts/15': { status: 200, body: { data: cashier } },
+      'POST /admin/pos/accounts/15/status': { status: 200, body: { data: { ...cashier, staff_status: 'disabled' } } },
+      'POST /admin/pos/accounts/15/transfer': { status: 200, body: { data: cashier } },
+    });
+    renderApp('/admin/pos/accounts/15');
+
+    const status = await screen.findByRole('form', { name: 'Désactiver le caissier' });
+    await userEvent.type(within(status).getByLabelText('Motif (obligatoire)'), 'Absences répétées');
+    await userEvent.click(within(status).getByRole('button', { name: 'Désactiver' }));
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/accounts/15/status')).toHaveLength(1));
+    expect(body(calls(fetchMock, 'POST', '/accounts/15/status')[0])).toEqual({ status: 'disabled', reason: 'Absences répétées' });
+
+    const transfer = screen.getByRole('form', { name: 'Transférer dans un autre PDV' });
+    const select = within(transfer).getByLabelText('Nouveau point de vente');
+    await waitFor(() => expect(within(select).getByText('PDV-0002 · Pétion-Ville')).toBeInTheDocument());
+    expect(within(select).queryByText('PDV-0001 · PDV Essai Delmas')).toBeNull(); // son PDV actuel
+    await userEvent.selectOptions(select, '2');
+    await userEvent.type(within(transfer).getByLabelText('Motif (obligatoire)'), 'Renfort à Pétion-Ville');
+    await userEvent.click(within(transfer).getByRole('button', { name: 'Transférer' }));
+    await waitFor(() => expect(calls(fetchMock, 'POST', '/accounts/15/transfer')).toHaveLength(1));
+    expect(body(calls(fetchMock, 'POST', '/accounts/15/transfer')[0])).toEqual({ outlet_id: 2, reason: 'Renfort à Pétion-Ville' });
+  });
+
+  it('un Admin PDV n’a ni transfert ni statut de caissier', async () => {
+    accountsApi(MANAGE, { 'GET /admin/pos/accounts/14': { status: 200, body: { data: { ...cashier, id: '14', type: 'pos_admin', name: 'Admin PDV Essai', outlet: null, staff_status: null, outlets: [{ id: '1', code: 'PDV-0001', name: 'PDV Essai Delmas' }] } } } });
+    renderApp('/admin/pos/accounts/14');
+
+    expect(await screen.findByText('PDV-0001 · PDV Essai Delmas')).toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Transférer dans un autre PDV' })).toBeNull();
+    expect(screen.queryByRole('form', { name: /le caissier/ })).toBeNull();
+  });
+});
+
+describe('paramètres des points de vente (V2-H20-1b)', { timeout: 15_000 }, () => {
+  const item = (key: string, extra: Record<string, unknown>) => ({ key, label: key, type: 'money', nullable: false, unset_behaviour: null, currency: 'HTG', min: 0, max: 10_000_000_000, value: 0, default: 0, ...extra });
+  const settings = {
+    version: 3, updated_at: '2026-12-04T12:00:00+00:00', updated_by: { id: '2', name: 'Super Admin' },
+    items: [
+      item('close_tolerance_minor', { label: 'Tolérance d’écart à la fermeture de session', value: 0 }),
+      item('bearer_max_stake_minor', { label: 'Mise maximale d’un ticket sans compte', nullable: true, value: null, default: null, unset_behaviour: 'Aucun ticket sans compte ne peut être vendu.' }),
+      item('cancel_level1_minutes', { label: 'Délai d’annulation par le caissier (minutes)', type: 'integer', currency: null, min: 1, max: 60, value: 10, default: 10 }),
+    ],
+  };
+  const settingsApi = (permissions: string[], extra: Parameters<typeof mockApi>[0] = {}) => mockApi({
+    'GET /me': me(permissions),
+    'GET /admin/pos/settings': { status: 200, body: { data: settings } },
+    'GET /admin/pos/settings/versions': { status: 200, body: page([{ id: '3', version: 3, changes: [{ key: 'close_tolerance_minor', label: 'Tolérance d’écart à la fermeture de session', type: 'money', from: 10_000, to: 0 }], reason: 'Tolérance zéro au lancement', created_by: { id: '2', name: 'Super Admin' }, created_at: '2026-12-04T12:00:00+00:00' }]) },
+    ...extra,
+  });
+
+  it('montre les valeurs en vigueur et l’historique, sans formulaire avec pos.view', async () => {
+    settingsApi(VIEW);
+    renderApp('/admin/pos/settings');
+
+    expect(await screen.findByText('Aucun ticket sans compte ne peut être vendu.')).toBeInTheDocument();
+    const history = await screen.findByRole('table', { name: 'Versions des paramètres' });
+    expect(text(history)).toContain('Tolérance zéro au lancement');
+    expect(text(history)).toContain('100,00');
+    expect(screen.queryByRole('form', { name: 'Modifier' })).toBeNull();
+  });
+
+  it('n’envoie que les valeurs changées, sur la version lue, avec un motif', async () => {
+    const fetchMock = settingsApi(MANAGE, { 'PUT /admin/pos/settings': { status: 200, body: { data: { ...settings, version: 4 } } } });
+    renderApp('/admin/pos/settings');
+
+    const form = await screen.findByRole('form', { name: 'Modifier' });
+    const tolerance = within(form).getByLabelText('Tolérance d’écart à la fermeture de session (HTG)');
+    await userEvent.clear(tolerance);
+    await userEvent.type(tolerance, '500');
+    await userEvent.click(within(form).getByLabelText(/^Non fixé/));
+    await userEvent.type(within(form).getByLabelText('Mise maximale d’un ticket sans compte (HTG)'), '2500');
+    const minutes = within(form).getByLabelText('Délai d’annulation par le caissier (minutes)');
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '90');
+    expect(within(form).getByText(/Valeur entre 1 et 60/)).toBeInTheDocument();
+    await userEvent.type(within(form).getByLabelText('Motif (obligatoire)'), 'Seuils fixés selon l’avis juridique');
+    expect(within(form).getByRole('button', { name: /Enregistrer/ })).toBeDisabled();
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, '10');
+    await userEvent.click(within(form).getByRole('button', { name: 'Enregistrer 2 changements' }));
+
+    await waitFor(() => expect(calls(fetchMock, 'PUT', '/admin/pos/settings')).toHaveLength(1));
+    expect(body(calls(fetchMock, 'PUT', '/admin/pos/settings')[0])).toEqual({
+      values: { close_tolerance_minor: 50_000, bearer_max_stake_minor: 250_000 }, base_version: 3, reason: 'Seuils fixés selon l’avis juridique',
+    });
+  });
+
+  it('prévient quand les paramètres ont changé entre-temps', async () => {
+    settingsApi(MANAGE, { 'PUT /admin/pos/settings': { status: 409, body: { error: { code: 'settings_changed', message: 'Les paramètres ont été modifiés entre-temps : rechargez la page.' } } } });
+    renderApp('/admin/pos/settings');
+
+    const form = await screen.findByRole('form', { name: 'Modifier' });
+    const tolerance = within(form).getByLabelText('Tolérance d’écart à la fermeture de session (HTG)');
+    await userEvent.clear(tolerance);
+    await userEvent.type(tolerance, '100');
+    await userEvent.type(within(form).getByLabelText('Motif (obligatoire)'), 'Ajustement de la tolérance');
+    await userEvent.click(within(form).getByRole('button', { name: 'Enregistrer' }));
+
+    expect(await within(form).findByText(/modifiés entre-temps/)).toBeInTheDocument();
   });
 });

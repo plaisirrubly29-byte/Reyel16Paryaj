@@ -135,7 +135,7 @@ function AdminPanel({ outlet }: { outlet: AdminPosOutlet }) {
         title={outlet.admin ? 'Remplacer l’Admin PDV' : 'Nommer l’Admin PDV'}
         description={outlet.admin
           ? <>Admin actuel : <strong>{outlet.admin.name}</strong>. Il perd l’accès à ce PDV dès sa prochaine action.</>
-          : 'Un seul Admin par PDV. Le compte se crée dans « Comptes PDV » (prochaine partie).'}
+          : <>Un seul Admin par PDV. Le compte se crée dans <Link to="/admin/pos/accounts">Comptes PDV</Link>.</>}
         submitLabel={outlet.admin ? 'Remplacer' : 'Nommer'}
         incomplete={adminId === ''}
         successMessage="Admin PDV enregistré."

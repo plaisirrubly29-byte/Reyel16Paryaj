@@ -73,7 +73,7 @@ export type AdminPosSession = {
   movements?: { id: string; type: string; amount_minor: number; currency: string; reference: string | null; created_by: string; created_at: string }[];
 };
 
-/** Compte PDV (lecture seule ici ; écrans des comptes en V2-H20-1b). */
+/** Compte Admin PDV ou caissier (V2-H05-2). */
 export type AdminPosAccount = {
   id: string;
   type: 'pos_admin' | 'cashier';
@@ -206,6 +206,81 @@ export function usePosSession(id: string) {
   });
 }
 
+export function usePosAccount(id: string) {
+  return useQuery({
+    queryKey: [...KEY, 'account', id],
+    queryFn: async ({ signal }) => (await api<Envelope<AdminPosAccount>>(`/admin/pos/accounts/${encodeURIComponent(id)}`, { signal })).data,
+  });
+}
+
+/** Opération au guichet (journal, V2-H20) : opérations réussies seulement ; les refus sont dans l'Audit Log. */
+export type AdminPosOperation = {
+  id: string;
+  reference: string;
+  type: FinancialOperation;
+  amount_minor: number;
+  currency: string;
+  outlet: { id: string; code: string | null; name: string | null };
+  register: { id: string; code: string | null };
+  session_id: string;
+  cashier: { id: string; name: string | null };
+  acting_as: string;
+  created_at: string;
+};
+
+export type OperationFilters = { outletId?: string; type?: FinancialOperation; reference?: string; from?: string; to?: string; page: number };
+
+export function usePosOperations(filters: OperationFilters) {
+  return useQuery({
+    queryKey: [...KEY, 'operations', filters],
+    queryFn: ({ signal }) => api<Paginated<AdminPosOperation>>('/admin/pos/operations', {
+      signal,
+      query: { outlet_id: filters.outletId, type: filters.type, reference: filters.reference, from: filters.from, to: filters.to, page: filters.page, per_page: 25 },
+    }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Paramètre des points de vente (V2-H08) : montant en unité mineure ou entier ; null = non fixé. */
+export type PosSettingItem = {
+  key: string;
+  label: string;
+  type: 'money' | 'integer';
+  nullable: boolean;
+  unset_behaviour: string | null;
+  currency: string | null;
+  min: number;
+  max: number;
+  value: number | null;
+  default: number | null;
+};
+
+export type PosSettingsData = { version: number; updated_at: string | null; updated_by: { id: string; name: string | null } | null; items: PosSettingItem[] };
+
+export type PosSettingVersion = {
+  id: string;
+  version: number;
+  changes: { key: string; label: string; type: 'money' | 'integer' | null; from: number | null; to: number | null }[];
+  reason: string;
+  created_by: { id: string; name: string | null };
+  created_at: string;
+};
+
+export function usePosSettings() {
+  return useQuery({
+    queryKey: [...KEY, 'settings'],
+    queryFn: async ({ signal }) => (await api<Envelope<PosSettingsData>>('/admin/pos/settings', { signal })).data,
+  });
+}
+
+export function usePosSettingVersions(page: number) {
+  return useQuery({
+    queryKey: [...KEY, 'settings', 'versions', page],
+    queryFn: ({ signal }) => api<Paginated<PosSettingVersion>>('/admin/pos/settings/versions', { signal, query: { page, per_page: 10 } }),
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** Toute action relit les données PDV affichées (fiche, listes, caisses, blocages, sessions). */
 function useInvalidatePos() {
   const queryClient = useQueryClient();
@@ -290,6 +365,56 @@ export function useLiftBlock(outletId: string, registerId: string) {
         `/admin/pos/outlets/${encodeURIComponent(outletId)}/registers/${encodeURIComponent(registerId)}/blocks/${encodeURIComponent(blockId)}/lift`,
         { method: 'POST', body: { reason }, idempotencyKey },
       )).data,
+    onSuccess: invalidate,
+  });
+}
+
+export type NewPosAccount = { type: 'pos_admin' | 'cashier'; name: string; phone: string; email: string; outletId: string };
+
+/** Compte Admin PDV ou caissier, créé par le Super Admin seul ; un lien par email sert à choisir le mot de passe (J1). */
+export function useCreatePosAccount() {
+  const invalidate = useInvalidatePos();
+  return useMutation({
+    mutationFn: async ({ type, name, phone, email, outletId, idempotencyKey }: NewPosAccount & Keyed) =>
+      (await api<Envelope<AdminPosAccount>>('/admin/pos/accounts', {
+        method: 'POST',
+        body: { type, name, phone, email, ...(type === 'cashier' ? { outlet_id: outletId === '' ? null : Number(outletId) } : {}) },
+        idempotencyKey,
+      })).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useTransferCashier(id: string) {
+  const invalidate = useInvalidatePos();
+  return useMutation({
+    mutationFn: async ({ outletId, reason, idempotencyKey }: { outletId: string; reason: string } & Keyed) =>
+      (await api<Envelope<AdminPosAccount>>(`/admin/pos/accounts/${encodeURIComponent(id)}/transfer`, {
+        method: 'POST', body: { outlet_id: Number(outletId), reason }, idempotencyKey,
+      })).data,
+    onSuccess: invalidate,
+  });
+}
+
+export function useCashierStatus(id: string) {
+  const invalidate = useInvalidatePos();
+  return useMutation({
+    mutationFn: async ({ status, reason, idempotencyKey }: { status: 'active' | 'disabled'; reason: string } & Keyed) =>
+      (await api<Envelope<AdminPosAccount>>(`/admin/pos/accounts/${encodeURIComponent(id)}/status`, {
+        method: 'POST', body: { status, reason }, idempotencyKey,
+      })).data,
+    onSuccess: invalidate,
+  });
+}
+
+/** Nouvelle version des paramètres : seulement les valeurs changées, sur la version lue (409 si elle a bougé). */
+export function useUpdatePosSettings() {
+  const invalidate = useInvalidatePos();
+  return useMutation({
+    mutationFn: async ({ values, baseVersion, reason, idempotencyKey }: { values: Record<string, number | null>; baseVersion: number; reason: string } & Keyed) =>
+      (await api<Envelope<PosSettingsData>>('/admin/pos/settings', {
+        method: 'PUT', body: { values, base_version: baseVersion, reason }, idempotencyKey,
+      })).data,
     onSuccess: invalidate,
   });
 }
