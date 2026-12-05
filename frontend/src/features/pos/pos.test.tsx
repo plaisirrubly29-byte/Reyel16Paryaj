@@ -221,7 +221,10 @@ describe('dépôt au guichet', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
     await screen.findByRole('region', { name: 'Reçu du dépôt' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Imprimer le reçu' }));
+    // Reçu papier au choix du client : rien ne s'imprime sans le bouton.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(print).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Imprimer un reçu (si le client le demande)' }));
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
 
     expect(printed!.printingClass).toBe(true);

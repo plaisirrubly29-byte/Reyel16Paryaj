@@ -310,6 +310,7 @@ Règles :
 - Le caissier d'un autre PDV peut seulement voir le statut du ticket (gagnant, perdant…) avec son numéro, sans le payer.
 
 **Autres reçus imprimés :** dépôt, retrait, annulation de ticket. Chaque reçu porte un numéro de référence de l'opération.
+**Reçu de dépôt au choix du client (décidé le 05/12) :** il ne s'imprime jamais automatiquement ; le caissier l'imprime seulement si le client le demande. Le dépôt reste toujours visible dans l'historique du compte du client, avec la même référence. La règle du retrait, du paiement et de l'annulation sera fixée avec ces opérations.
 
 **Délai pour réclamer un gain :** fixé par le Super Admin dans son tableau de bord (§ 2.4). Tant qu'il n'est pas fixé, les tickets gagnants n'expirent pas.
 

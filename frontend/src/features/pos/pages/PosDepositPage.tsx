@@ -167,7 +167,7 @@ function DepositFlow({ outlet, register, back }: { outlet: PosOutlet; register: 
           <dt>Client</dt><dd>{receipt.customer.display_name} · {receipt.customer.phone_masked}</dd>
           <dt>Montant</dt><dd className="pos-strong">{formatMoney({ minor: receipt.amount_minor, currency: receipt.currency })}</dd>
         </dl>
-        <PrintButton label="Imprimer le reçu" block format={paperForProfile(register.print_profile)}
+        <PrintButton label="Imprimer un reçu (si le client le demande)" block format={paperForProfile(register.print_profile)}
           render={() => <DepositReceiptDoc format={paperForProfile(register.print_profile)} receipt={receipt} />} />
         <PrintHint />
         <Button className="pos-big" block onClick={() => restart()}>Nouveau dépôt</Button>

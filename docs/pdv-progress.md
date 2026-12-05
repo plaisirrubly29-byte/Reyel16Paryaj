@@ -210,3 +210,5 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   imprimable et ticket de test de l'Admin PDV, au format du profil de la caisse (58 mm, 80 mm, A4), depuis le navigateur ;
   date à l'heure d'Haïti, jamais le solde ; logo noir et blanc repris à l'identique de #385 (mêmes fichiers, aucun conflit à
   la fusion). Ticket de test masqué sur un PDV fermé définitivement. Tickets de pari (QR code) après H14 et H15.
+- **05/12** — Reçu de dépôt au choix du client (décision de Benginio) : jamais d'impression automatique, bouton
+  « Imprimer un reçu (si le client le demande) » ; règle ajoutée à la spécification.
