@@ -1712,7 +1712,6 @@ paths:
                               net_deposits_minor: { type: integer, description: Dépôts - retraits }
                               pending_withdrawals_count: { type: integer, description: "Retraits demandés, pas encore versés (maintenant)" }
                               pending_withdrawals_minor: { type: integer }
-                      withdrawals_total_minor: { type: integer, description: "Retraits effectués : saisis par le Super Admin (hors plateforme) et versés par le prestataire" }
                               deposits_daily_minor: { $ref: "#/components/schemas/DailySeries" }
                       catalogue:
                         type: object
@@ -3149,6 +3148,7 @@ paths:
                       checked_at: { type: [string, "null"], format: date-time }
                       pending_withdrawals_count: { type: integer }
                       pending_withdrawals_minor: { type: integer }
+                      withdrawals_total_minor: { type: integer, description: "Retraits effectués : saisis par le Super Admin (hors plateforme) et versés par le prestataire" }
                       players_balance_minor: { type: integer, description: Somme des soldes de tous les joueurs (ledger) }
                       covers_pending_withdrawals: { type: [boolean, "null"] }
                       covers_players_balance: { type: [boolean, "null"] }
