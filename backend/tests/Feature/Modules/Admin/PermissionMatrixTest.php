@@ -65,6 +65,7 @@ class PermissionMatrixTest extends TestCase
             'finance.correct', 'finance.approve', 'wallet.adjust', 'settings.view', 'settings.update', 'responsible_gaming.view',
             'aml.view', 'audit.view', 'audit.export', 'roles.manage', 'kyc.view', 'kyc.approve', 'kyc.reject',
             'risk.manage', 'agents.view', 'agents.manage', 'commissions.view', 'commissions.manage',
+            'complaints.view', 'complaints.manage',
         ],
         self::OPERATIONS => [
             'dashboard.view', 'events.view', 'markets.suspend', 'events.update', 'odds.override', 'results.enter', 'results.approve',
@@ -74,19 +75,23 @@ class PermissionMatrixTest extends TestCase
             'dashboard.view', 'events.view', 'settlement.run', 'settlement.approve', 'users.view', 'users.view_personal_data',
             'tickets.view', 'ledger.view', 'finance.correct', 'finance.approve', 'aml.view', 'audit.view', 'audit.export',
             'commissions.view', 'commissions.manage',
+            'complaints.view', // V2-G04 : lecture seule
         ],
         // Support : utilisateurs en données minimales (pas users.view_personal_data) ; examine et valide les dossiers KYC
-        // (V2-C03), sans pouvoir les refuser.
-        self::SUPPORT => ['dashboard.view', 'events.view', 'users.view', 'users.suspend', 'tickets.view', 'kyc.view', 'kyc.approve'],
+        // (V2-C03), sans pouvoir les refuser ; traite les réclamations (V2-G04).
+        self::SUPPORT => [
+            'dashboard.view', 'events.view', 'users.view', 'users.suspend', 'tickets.view', 'kyc.view', 'kyc.approve',
+            'complaints.view', 'complaints.manage',
+        ],
         self::COMPLIANCE => [
             'dashboard.view', 'events.view', 'users.view', 'users.view_personal_data', 'users.suspend', 'tickets.view',
             'ledger.view', 'settings.view', 'responsible_gaming.view', 'responsible_gaming.manage', 'aml.view', 'aml.review',
-            'audit.view', 'audit.export', 'kyc.view', 'kyc.approve', 'kyc.reject',
+            'audit.view', 'audit.export', 'kyc.view', 'kyc.approve', 'kyc.reject', 'complaints.view', 'complaints.manage',
         ],
         // V2-G03 : plafonds de risque (groupe Risque seulement), exposition, AML, mise maximale, suspension d'un marché.
         self::RISK => [
             'dashboard.view', 'events.view', 'markets.suspend', 'users.view', 'tickets.view', 'settings.view', 'risk.manage',
-            'aml.view', 'aml.review', 'audit.view', 'audit.export',
+            'aml.view', 'aml.review', 'audit.view', 'audit.export', 'complaints.view', 'complaints.manage',
         ],
         // V2-G03, D-13 : agents et commissions en consultation ; ni ledger global ni taux de commission.
         self::AGENTS => ['dashboard.view', 'users.view', 'agents.view', 'agents.manage', 'commissions.view'],
@@ -151,6 +156,14 @@ class PermissionMatrixTest extends TestCase
             'POST api/v1/admin/kyc/{submission}/approve',
         ],
         'KYC — refuser' => ['POST api/v1/admin/kyc/{submission}/reject'],
+        'Réclamations — consulter' => [
+            'GET api/v1/admin/complaints', 'GET api/v1/admin/complaints/{complaint}',
+            'GET api/v1/admin/complaints/{complaint}/attachments/{attachment}',
+        ],
+        'Réclamations — traiter' => [
+            'POST api/v1/admin/complaints/{complaint}/messages', 'POST api/v1/admin/complaints/{complaint}/status',
+            'PUT api/v1/admin/complaints/{complaint}/assignee',
+        ],
         'Audit & exports' => ['GET api/v1/admin/audit-logs', 'POST api/v1/admin/audit-logs/export'],
         'Gérer les rôles des autres' => ['PUT api/v1/admin/users/{user}/roles', 'DELETE api/v1/admin/users/{user}/mfa'],
         'Agents — consulter / gérer' => [], // aucune route avant V2-G01 (#226)
@@ -471,6 +484,20 @@ class PermissionMatrixTest extends TestCase
         $this->assertAccess('GET', 'kyc/'.self::MISSING.'/files/'.self::MISSING, $reviewers);
         $this->assertAccess('POST', 'kyc/'.self::MISSING.'/approve', $reviewers);
         $this->assertAccess('POST', 'kyc/'.self::MISSING.'/reject', [self::SUPER_ADMIN, self::COMPLIANCE]);
+    }
+
+    /** Finance en lecture seule (décision du 2026-11-22) ; règles de traitement : AdminComplaintTest. */
+    public function test_row_complaints_are_read_by_finance_too_and_handled_by_super_admin_support_compliance_and_risk(): void
+    {
+        $handlers = [self::SUPER_ADMIN, self::SUPPORT, self::COMPLIANCE, self::RISK];
+        $readers = [...$handlers, self::FINANCE];
+
+        $this->assertAccess('GET', 'complaints', $readers);
+        $this->assertAccess('GET', 'complaints/'.self::MISSING, $readers);
+        $this->assertAccess('GET', 'complaints/'.self::MISSING.'/attachments/'.self::MISSING, $readers);
+        $this->assertAccess('POST', 'complaints/'.self::MISSING.'/messages', $handlers);
+        $this->assertAccess('POST', 'complaints/'.self::MISSING.'/status', $handlers);
+        $this->assertAccess('PUT', 'complaints/'.self::MISSING.'/assignee', $handlers);
     }
 
     public function test_row_audit_and_exports_are_reserved_to_super_admin_finance_compliance_and_risk(): void
