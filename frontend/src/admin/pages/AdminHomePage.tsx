@@ -217,7 +217,16 @@ function MerchantBalancePanel() {
       {b && b.status !== 'not_configured' && (
         <>
           {b.status === 'unavailable' && (
-            <Alert tone="warning">Solde illisible : Plop Plop ne répond pas ou refuse l’authentification marchande. Vérifiez les identifiants du compte marchand.</Alert>
+            <Alert tone="warning">
+              Solde illisible : Plop Plop ne répond pas ou refuse l’authentification marchande. Vérifiez les identifiants du compte marchand.
+              {b.error && <><br /><strong>Réponse de Plop Plop :</strong> <span className="mono">{b.error}</span></>}
+            </Alert>
+          )}
+          {b.last_payout_issue && b.pending_withdrawals_count > 0 && (
+            <Alert tone="warning">
+              Retraits en attente non versés. Dernier essai{b.last_payout_issue.at ? ` (${relativeTime(b.last_payout_issue.at)})` : ''} :{' '}
+              <span className="mono">{b.last_payout_issue.reason}</span>
+            </Alert>
           )}
           {b.covers_pending_withdrawals === false && (
             <Alert tone="error">Solde insuffisant pour les retraits en attente : ils restent en file tant que le compte n’est pas approvisionné.</Alert>

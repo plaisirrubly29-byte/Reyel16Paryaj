@@ -36,7 +36,8 @@ class MerchantBalanceService
      *     provider: string|null, provider_label: string|null, status: 'ok'|'unavailable'|'not_configured',
      *     withdrawals_enabled: bool, currency: string, available_minor: int|null, checked_at: string|null,
      *     pending_withdrawals_count: int, pending_withdrawals_minor: int, players_balance_minor: int,
-     *     covers_pending_withdrawals: bool|null, covers_players_balance: bool|null
+     *     covers_pending_withdrawals: bool|null, covers_players_balance: bool|null, error: string|null,
+     *     last_payout_issue: array{reason: string, at: string|null}|null
      * }
      */
     public function snapshot(bool $refresh = false): array
@@ -46,7 +47,7 @@ class MerchantBalanceService
         $provider = $provider instanceof PayoutProvider ? $provider : null;
 
         $remote = $provider === null
-            ? ['status' => 'not_configured', 'available_minor' => null, 'checked_at' => null]
+            ? ['status' => 'not_configured', 'available_minor' => null, 'checked_at' => null, 'error' => null]
             : $this->remote($provider, $refresh);
 
         $pending = PaymentTransaction::query()
@@ -62,6 +63,11 @@ class MerchantBalanceService
 
         $available = $remote['available_minor'];
 
+        // Motif du dernier essai de versement non abouti (ex. authentification marchande refusée) : les retraits
+        // restent en file pour la même raison que le solde illisible.
+        $stuck = (clone $pending)->orderByDesc('updated_at')->get()
+            ->first(fn (PaymentTransaction $t) => is_string($t->metadata['last_retry_reason'] ?? null));
+
         return [
             'provider' => $provider?->name(),
             'provider_label' => $provider ? (string) config("payments.providers.{$name}.label", $name) : null,
@@ -75,10 +81,12 @@ class MerchantBalanceService
             'players_balance_minor' => $playersMinor,
             'covers_pending_withdrawals' => $available === null ? null : $available >= $pendingMinor,
             'covers_players_balance' => $available === null ? null : $available >= $playersMinor,
+            'error' => $remote['error'],
+            'last_payout_issue' => $stuck ? ['reason' => (string) $stuck->metadata['last_retry_reason'], 'at' => $stuck->updated_at?->toIso8601String()] : null,
         ];
     }
 
-    /** @return array{status: 'ok'|'unavailable', available_minor: int|null, checked_at: string} */
+    /** @return array{status: 'ok'|'unavailable', available_minor: int|null, checked_at: string, error: string|null} */
     private function remote(PayoutProvider $provider, bool $refresh): array
     {
         $key = self::CACHE_KEY.':'.$provider->name();
@@ -87,11 +95,14 @@ class MerchantBalanceService
         }
 
         return Cache::remember($key, self::CACHE_SECONDS, function () use ($provider) {
+            $error = null;
             try {
                 $available = $provider->availableBalance();
             } catch (Throwable $e) {
-                // Message seulement : jamais la requête, qui porte les identifiants marchands.
-                Log::warning('Solde du portefeuille marchand illisible.', ['provider' => $provider->name(), 'error' => $e->getMessage()]);
+                // Message seulement (statut, code et message du prestataire) : jamais la requête, qui porte les
+                // identifiants marchands.
+                $error = mb_substr($e->getMessage(), 0, 300);
+                Log::warning('Solde du portefeuille marchand illisible.', ['provider' => $provider->name(), 'error' => $error]);
                 $available = null;
             }
 
@@ -99,6 +110,7 @@ class MerchantBalanceService
                 'status' => $available === null ? 'unavailable' : 'ok',
                 'available_minor' => $available,
                 'checked_at' => now()->toIso8601String(),
+                'error' => $available === null ? ($error ?? 'Le prestataire ne communique pas de solde.') : null,
             ];
         });
     }

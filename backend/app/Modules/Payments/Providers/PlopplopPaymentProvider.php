@@ -12,6 +12,7 @@ use App\Modules\Payments\Support\PaymentNotification;
 use App\Modules\Payments\Support\PaymentStatusCheck;
 use App\Modules\Payments\Support\PayoutResult;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -44,12 +45,36 @@ class PlopplopPaymentProvider implements ChecksPaymentStatus, PayoutProvider
     /** Codes d'erreur de l'étape 3 qui laissent le retrait non exécuté : réessayé plus tard. */
     private const RETRYABLE_ERRORS = ['INSUFFICIENT_BALANCE', 'METHOD_NOT_CONFIGURED', 'WITHDRAWAL_COOLDOWN', 'TOKEN_ALREADY_USED', 'INVALID_TOKEN_TYPE', 'PARAMETER_MISMATCH'];
 
+    /**
+     * Lève une RuntimeException au motif précis (statut HTTP, code et message de Plop Plop, jamais les identifiants)
+     * quand le solde ne peut pas être lu : affiché au Super Admin pour corriger la configuration du compte marchand.
+     */
     public function availableBalance(): ?int
     {
         $response = $this->http()->withToken($this->merchantToken())->get('api/marchand/balance');
         $balance = $response->json('data.available_balance');
 
-        return $response->successful() && is_numeric($balance) ? self::minor($balance) : null;
+        if (! $response->successful()) {
+            throw new RuntimeException('Solde marchand refusé par Plop Plop'.self::describe($response).'.');
+        }
+        if (! is_numeric($balance)) {
+            $keys = is_array($response->json()) ? implode(', ', array_keys((array) $response->json())) : 'réponse non JSON';
+            throw new RuntimeException("Réponse de solde Plop Plop sans data.available_balance (champs reçus : {$keys}).");
+        }
+
+        return self::minor($balance);
+    }
+
+    /** « (HTTP 401, INVALID_CREDENTIALS : message) » : statut, code et message d'erreur du prestataire. */
+    private static function describe(Response $response): string
+    {
+        $code = $response->json('error_code');
+        $message = $response->json('message');
+
+        return ' (HTTP '.$response->status()
+            .(is_string($code) && $code !== '' ? ", {$code}" : '')
+            .(is_string($message) && $message !== '' ? ' : '.mb_substr($message, 0, 200) : '')
+            .')';
     }
 
     public function payout(PaymentTransaction $transaction): PayoutResult
@@ -136,7 +161,7 @@ class PlopplopPaymentProvider implements ChecksPaymentStatus, PayoutProvider
         $token = $response->json('token');
 
         if (! $response->successful() || ! is_string($token)) {
-            throw new RuntimeException("Authentification marchand Plop Plop refusée (HTTP {$response->status()}).");
+            throw new RuntimeException('Authentification marchand Plop Plop refusée'.self::describe($response).'.');
         }
 
         return $token;

@@ -31,6 +31,8 @@ class AdminMerchantBalanceTest extends TestCase
 
     private int $balanceStatus = 200;
 
+    private int $authStatus = 200;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -48,7 +50,9 @@ class AdminMerchantBalanceTest extends TestCase
 
         Http::fake(function (HttpRequest $request) {
             return match (parse_url($request->url(), PHP_URL_PATH)) {
-                '/api/auth/marchand' => Http::response(['success' => true, 'token' => 'jeton-marchand']),
+                '/api/auth/marchand' => $this->authStatus === 200
+                    ? Http::response(['success' => true, 'token' => 'jeton-marchand'])
+                    : Http::response(['success' => false, 'error_code' => 'INVALID_CREDENTIALS', 'message' => 'Identifiants invalides'], $this->authStatus),
                 '/api/marchand/balance' => ++$this->balanceCalls && $this->balanceStatus === 200
                     ? Http::response(['success' => true, 'data' => ['available_balance' => $this->merchantBalance, 'currency' => 'HTG']])
                     : Http::response(['success' => false], $this->balanceStatus),
@@ -63,7 +67,7 @@ class AdminMerchantBalanceTest extends TestCase
         return $this->actingAsVerifiedAdmin($this->admin)->getJson('/api/v1/admin/merchant-balance'.$query)->assertOk()->json('data');
     }
 
-    private function pendingWithdrawal(User $player, int $amount, PaymentStatus $status = PaymentStatus::Pending): void
+    private function pendingWithdrawal(User $player, int $amount, PaymentStatus $status = PaymentStatus::Pending, array $metadata = []): void
     {
         PaymentTransaction::create([
             'user_id' => $player->id,
@@ -73,7 +77,7 @@ class AdminMerchantBalanceTest extends TestCase
             'reference' => 'wd_'.uniqid(),
             'amount_minor' => $amount,
             'currency' => 'HTG',
-            'metadata' => ['method' => 'moncash', 'recipient' => '37000000'],
+            'metadata' => ['method' => 'moncash', 'recipient' => '37000000'] + $metadata,
         ]);
     }
 
@@ -122,6 +126,28 @@ class AdminMerchantBalanceTest extends TestCase
         $this->assertSame('unavailable', $data['status']);
         $this->assertNull($data['available_minor']);
         $this->assertNull($data['covers_pending_withdrawals']);
+    }
+
+    public function test_the_exact_refusal_reason_is_shown_without_the_credentials(): void
+    {
+        $this->authStatus = 401;
+        $this->pendingWithdrawal(User::factory()->create(), 100_00, metadata: ['last_retry_reason' => 'Authentification marchand Plop Plop refusée (HTTP 401).']);
+
+        $data = $this->balance();
+
+        $this->assertSame('unavailable', $data['status']);
+        $this->assertStringContainsString('HTTP 401', $data['error']);
+        $this->assertStringContainsString('INVALID_CREDENTIALS', $data['error']);
+        $this->assertStringNotContainsString('secret', $data['error']);
+        $this->assertSame('Authentification marchand Plop Plop refusée (HTTP 401).', $data['last_payout_issue']['reason']);
+        $this->assertSame(0, $this->balanceCalls);
+    }
+
+    public function test_an_unexpected_balance_response_lists_the_fields_received(): void
+    {
+        $this->merchantBalance = null;
+
+        $this->assertStringContainsString('champs reçus : success, data', $this->balance()['error']);
     }
 
     public function test_without_a_payout_provider_nothing_is_called(): void
