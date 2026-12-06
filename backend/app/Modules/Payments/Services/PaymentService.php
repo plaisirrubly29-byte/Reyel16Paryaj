@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Compliance\Exceptions\ResponsibleGamingException;
 use App\Modules\Compliance\Services\ResponsibleGamingService;
 use App\Modules\IdentityAccess\Services\KycService;
+use App\Modules\Notifications\Services\PlayerNotifier;
 use App\Modules\Payments\Contracts\ChecksPaymentStatus;
 use App\Modules\Payments\Contracts\PaymentProvider;
 use App\Modules\Payments\Enums\PaymentDirection;
@@ -42,6 +43,7 @@ class PaymentService
         private readonly LedgerService $ledger,
         private readonly ResponsibleGamingService $responsibleGaming,
         private readonly KycService $kyc,
+        private readonly PlayerNotifier $notifier,
     ) {}
 
     /**
@@ -278,6 +280,10 @@ class PaymentService
 
         if ($late) {
             Log::warning('Paiement confirmé après son expiration : appliqué.', ['reference' => $transaction->reference]);
+        }
+
+        if ($entry !== null) {
+            $this->notifier->depositCredited($transaction->user, $transaction->reference, $transaction->amount_minor, $transaction->currency);
         }
 
         return $late ? WebhookOutcome::AppliedLate : WebhookOutcome::Applied;
