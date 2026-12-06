@@ -249,51 +249,36 @@ describe('portefeuille marchand (Super Admin)', () => {
     last_payout_issue: null,
   };
 
-  it('affiche le solde Plop Plop, le compare aux retraits en attente et le relit à la demande', async () => {
+  it('affiche trois chiffres simples : compte prépayé, retraits en attente, solde retrait Reyel16', async () => {
     const fetchMock = mockApi({
       'GET /me': { status: 200, body: { data: admin({ roles: ['super_admin'], permissions: ['dashboard.view', 'payments.merchant_balance'] }) } },
       'GET /admin/dashboard': { status: 200, body: { data: summary } },
       'GET /admin/alerts': { status: 200, body: { data: [] } },
       'GET /admin/merchant-balance': (_init, url) => ({
         status: 200,
-        body: { data: url.searchParams.get('refresh') === '1' ? { ...balance, available_minor: 5_000_00, covers_pending_withdrawals: true } : balance },
+        body: { data: url.searchParams.get('refresh') === '1' ? { ...balance, available_minor: 5_000_00 } : { ...balance, available_minor: 0 } },
       }),
     });
 
     renderApp('/admin');
 
-    const panel = (await screen.findByRole('heading', { name: 'Portefeuille marchand' })).closest('section')!;
-    expect(await within(panel).findByText(/1\s000,00/, { selector: 'strong' })).toBeInTheDocument();
-    expect(within(panel).getByText(/Solde insuffisant pour les retraits en attente/)).toBeInTheDocument();
-    expect(within(panel).getByText(/8\s000,00/)).toBeInTheDocument();
-    expect(within(panel).getByText(/71\s877,00/, { selector: 'strong' })).toBeInTheDocument();
-    expect(within(panel).getByText(/Solde prépayé Plop Plop/)).toBeInTheDocument();
-    expect(within(panel).getByText(/utilisables par l’API pour les retraits automatiques/)).toBeInTheDocument();
+    const panel = (await screen.findByRole('heading', { name: 'Portefeuille Plop Plop' })).closest('section')!;
+    await within(panel).findByText('Compte prépayé', { selector: '.kpi-label' });
+    const tile = (label: string) => within(panel).getByText(label, { selector: '.kpi-label' }).closest('.kpi') as HTMLElement;
+    expect(within(tile('Compte prépayé')).getByText(/71\s877,00/)).toBeInTheDocument();
+    expect(within(tile('Retraits en attente')).getByText(/1\s500,00/)).toBeInTheDocument();
+    expect(within(tile('Retraits en attente')).getByText('2 demandes')).toBeInTheDocument();
+    expect(within(tile('Solde Retrait Reyel16')).getByText(/^0,00/)).toBeInTheDocument();
+    expect(within(tile('Solde Retrait Reyel16')).getByText('En attente de validation Plop Plop')).toBeInTheDocument();
+    // Aucun détail technique pour les employés.
+    expect(within(panel).queryByText(/available|disponible|illisible|insuffisant/i)).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
 
-    await userEvent.click(within(panel).getByRole('button', { name: /Relire le solde/ }));
+    await userEvent.click(within(panel).getByRole('button', { name: /Actualiser/ }));
 
-    expect(await within(panel).findByText(/5\s000,00/, { selector: 'strong' })).toBeInTheDocument();
-    expect(within(panel).queryByText(/Solde insuffisant/)).not.toBeInTheDocument();
+    expect(await within(tile('Solde Retrait Reyel16')).findByText(/5\s000,00/)).toBeInTheDocument();
+    expect(within(panel).queryByText('En attente de validation Plop Plop')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => new URL(String(u)).searchParams.get('refresh') === '1')).toBe(true);
-  });
-
-  it('affiche le motif exact du refus de Plop Plop et celui des retraits bloqués', async () => {
-    mockApi({
-      'GET /me': { status: 200, body: { data: admin({ roles: ['super_admin'], permissions: ['dashboard.view', 'payments.merchant_balance'] }) } },
-      'GET /admin/dashboard': { status: 200, body: { data: summary } },
-      'GET /admin/alerts': { status: 200, body: { data: [] } },
-      'GET /admin/merchant-balance': {
-        status: 200,
-        body: { data: { ...balance, status: 'unavailable', available_minor: null, covers_pending_withdrawals: null, covers_players_balance: null,
-          error: 'Authentification marchand Plop Plop refusée (HTTP 401, INVALID_CREDENTIALS).',
-          last_payout_issue: { reason: 'Authentification marchand Plop Plop refusée (HTTP 401).', at: null } } },
-      },
-    });
-
-    renderApp('/admin');
-
-    expect(await screen.findByText(/HTTP 401, INVALID_CREDENTIALS/)).toBeInTheDocument();
-    expect(screen.getByText(/Retraits en attente non versés/)).toBeInTheDocument();
   });
 
   it('n\'est ni affiché ni demandé sans la permission', async () => {
@@ -306,7 +291,7 @@ describe('portefeuille marchand (Super Admin)', () => {
     renderApp('/admin');
 
     expect(await screen.findByText('Aucune alerte : tout est en ordre.')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Portefeuille marchand' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Portefeuille Plop Plop' })).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/admin/merchant-balance'))).toBe(false);
   });
 });
