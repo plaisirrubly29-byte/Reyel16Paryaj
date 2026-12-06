@@ -40,6 +40,7 @@ return [
         'finance.correct' => 'Initier une correction financière',
         'finance.approve' => 'Valider une correction financière initiée par un autre',
         'wallet.adjust' => "Créditer / débiter le solde d'un joueur (dépôt ou retrait reçu hors plateforme, motif)",
+        'payments.merchant_balance' => 'Consulter le solde du portefeuille marchand (Plop Plop) qui verse les retraits',
         'settings.view' => 'Consulter les paramètres',
         'settings.update' => 'Modifier les paramètres (versionnés)',
         'responsible_gaming.view' => 'Consulter les limites de jeu responsable',
@@ -64,7 +65,7 @@ return [
         'super_admin' => [
             'dashboard.view', 'events.view', 'markets.suspend', 'events.update', 'odds.override', 'results.enter', 'results.approve',
             'settlement.run', 'settlement.approve', 'users.view', 'users.view_personal_data', 'users.suspend',
-            'tickets.view', 'tickets.void', 'tickets.void_approve', 'ledger.view', 'finance.correct', 'finance.approve', 'wallet.adjust', 'settings.view',
+            'tickets.view', 'tickets.void', 'tickets.void_approve', 'ledger.view', 'finance.correct', 'finance.approve', 'wallet.adjust', 'payments.merchant_balance', 'settings.view',
             'settings.update', 'responsible_gaming.view', 'aml.view', 'audit.view', 'audit.export', 'roles.manage',
             'kyc.view', 'kyc.approve', 'kyc.reject',
             'risk.manage', 'agents.view', 'agents.manage', 'commissions.view', 'commissions.manage',

@@ -17,6 +17,7 @@ use App\Modules\SportsData\Enums\MarketStatus;
 use App\Modules\SportsData\Models\Event;
 use App\Modules\SportsData\Models\Market;
 use App\Modules\SportsData\Services\CreditBudget;
+use App\Support\Money;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,7 @@ class AlertService
     public function __construct(
         private readonly CreditBudget $credits,
         private readonly ReconciliationService $reconciliation,
+        private readonly MerchantBalanceService $merchantBalance,
     ) {}
 
     /**
@@ -78,6 +80,9 @@ class AlertService
         }
         if ($can('ledger.view')) {
             array_push($alerts, ...$this->financeAlerts());
+        }
+        if ($can('payments.merchant_balance')) {
+            array_push($alerts, ...$this->merchantBalanceAlerts());
         }
         if ($can('aml.view')) {
             array_push($alerts, ...$this->amlAlerts());
@@ -306,6 +311,33 @@ class AlertService
     }
 
     /** @return array{key: string, severity: string, category: string, title: string, detail: string, link: string|null} */
+    /**
+     * Portefeuille marchand (Plop Plop) : solde insuffisant pour les retraits en attente (ils restent en file, le joueur
+     * attend), ou illisible alors que les retraits sont ouverts. Solde lu au plus une fois par minute (cache).
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function merchantBalanceAlerts(): array
+    {
+        $balance = $this->merchantBalance->snapshot();
+        $money = fn (int $minor) => Money::ofMinor($minor, $balance['currency'])->format();
+
+        if ($balance['covers_pending_withdrawals'] === false) {
+            return [$this->alert('merchant_balance_low', 'critical', 'Paiements',
+                'Portefeuille marchand insuffisant',
+                "Solde {$money((int) $balance['available_minor'])} pour {$balance['pending_withdrawals_count']} retrait(s) en attente ({$money($balance['pending_withdrawals_minor'])}) : approvisionner le compte Plop Plop.",
+                '/admin/payments')];
+        }
+        if ($balance['status'] === 'unavailable' && $balance['withdrawals_enabled']) {
+            return [$this->alert('merchant_balance_unavailable', 'warning', 'Paiements',
+                'Solde du portefeuille marchand illisible',
+                'Le prestataire ne répond pas ou refuse l\'authentification marchande : vérifier les identifiants Plop Plop.',
+                '/admin/payments')];
+        }
+
+        return [];
+    }
+
     private function alert(string $key, string $severity, string $category, string $title, string $detail, ?string $link): array
     {
         return compact('key', 'severity', 'category', 'title', 'detail', 'link');

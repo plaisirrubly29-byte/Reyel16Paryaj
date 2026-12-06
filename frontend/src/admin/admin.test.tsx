@@ -225,6 +225,67 @@ describe('tableau de bord', () => {
   });
 });
 
+describe('portefeuille marchand (Super Admin)', () => {
+  const summary = {
+    generated_at: '2026-10-29T14:00:00+00:00',
+    currency: 'HTG',
+    period: { preset: '7d', from: '2026-10-23', to: '2026-10-29', days: 7, timezone: 'America/Port-au-Prince' },
+  };
+  const balance = {
+    provider: 'plopplop',
+    provider_label: 'Plop Plop',
+    status: 'ok',
+    withdrawals_enabled: true,
+    currency: 'HTG',
+    available_minor: 1_000_00,
+    checked_at: '2026-10-29T14:00:00+00:00',
+    pending_withdrawals_count: 2,
+    pending_withdrawals_minor: 1_500_00,
+    players_balance_minor: 8_000_00,
+    covers_pending_withdrawals: false,
+    covers_players_balance: false,
+  };
+
+  it('affiche le solde Plop Plop, le compare aux retraits en attente et le relit à la demande', async () => {
+    const fetchMock = mockApi({
+      'GET /me': { status: 200, body: { data: admin({ roles: ['super_admin'], permissions: ['dashboard.view', 'payments.merchant_balance'] }) } },
+      'GET /admin/dashboard': { status: 200, body: { data: summary } },
+      'GET /admin/alerts': { status: 200, body: { data: [] } },
+      'GET /admin/merchant-balance': (_init, url) => ({
+        status: 200,
+        body: { data: url.searchParams.get('refresh') === '1' ? { ...balance, available_minor: 5_000_00, covers_pending_withdrawals: true } : balance },
+      }),
+    });
+
+    renderApp('/admin');
+
+    const panel = (await screen.findByRole('heading', { name: 'Portefeuille marchand' })).closest('section')!;
+    expect(await within(panel).findByText(/1\s000,00/)).toBeInTheDocument();
+    expect(within(panel).getByText(/Solde insuffisant pour les retraits en attente/)).toBeInTheDocument();
+    expect(within(panel).getByText(/8\s000,00/)).toBeInTheDocument();
+
+    await userEvent.click(within(panel).getByRole('button', { name: /Relire le solde/ }));
+
+    expect(await within(panel).findByText(/5\s000,00/)).toBeInTheDocument();
+    expect(within(panel).queryByText(/Solde insuffisant/)).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => new URL(String(u)).searchParams.get('refresh') === '1')).toBe(true);
+  });
+
+  it('n\'est ni affiché ni demandé sans la permission', async () => {
+    const fetchMock = mockApi({
+      'GET /me': { status: 200, body: { data: admin({ roles: ['finance'], permissions: ['dashboard.view', 'ledger.view'] }) } },
+      'GET /admin/dashboard': { status: 200, body: { data: summary } },
+      'GET /admin/alerts': { status: 200, body: { data: [] } },
+    });
+
+    renderApp('/admin');
+
+    expect(await screen.findByText('Aucune alerte : tout est en ordre.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Portefeuille marchand' })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/admin/merchant-balance'))).toBe(false);
+  });
+});
+
 describe('supervision et risques', () => {
   it('affiche l\'état des services sans présenter les sauvegardes comme réussies', async () => {
     mockApi({

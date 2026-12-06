@@ -1,0 +1,160 @@
+<?php
+
+namespace Tests\Feature\Modules\Admin;
+
+use App\Models\User;
+use App\Modules\IdentityAccess\Enums\RoleSlug;
+use App\Modules\Payments\Enums\PaymentDirection;
+use App\Modules\Payments\Enums\PaymentStatus;
+use App\Modules\Payments\Models\PaymentTransaction;
+use App\Modules\Wallet\Services\LedgerService;
+use App\Support\Money;
+use Database\Seeders\PermissionSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * Solde du portefeuille marchand Plop Plop sur la vue d'ensemble du Super Admin : lu chez le prestataire (gardé une
+ * minute), comparé aux retraits en attente et aux soldes des joueurs, signalé dans le centre d'alertes.
+ */
+class AdminMerchantBalanceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    private int $balanceCalls = 0;
+
+    private mixed $merchantBalance = '1500.50';
+
+    private int $balanceStatus = 200;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(PermissionSeeder::class);
+        $this->admin = User::factory()->withRole(RoleSlug::SuperAdmin)->create();
+
+        config([
+            'payments.providers.plopplop.enabled' => true,
+            'payments.providers.plopplop.client_id' => 'client',
+            'payments.providers.plopplop.client_secret' => 'secret',
+            'payments.withdrawals.enabled' => true,
+            'payments.withdrawals.provider' => 'plopplop',
+        ]);
+
+        Http::fake(function (HttpRequest $request) {
+            return match (parse_url($request->url(), PHP_URL_PATH)) {
+                '/api/auth/marchand' => Http::response(['success' => true, 'token' => 'jeton-marchand']),
+                '/api/marchand/balance' => ++$this->balanceCalls && $this->balanceStatus === 200
+                    ? Http::response(['success' => true, 'data' => ['available_balance' => $this->merchantBalance, 'currency' => 'HTG']])
+                    : Http::response(['success' => false], $this->balanceStatus),
+                default => Http::response([], 404),
+            };
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function balance(string $query = ''): array
+    {
+        return $this->actingAsVerifiedAdmin($this->admin)->getJson('/api/v1/admin/merchant-balance'.$query)->assertOk()->json('data');
+    }
+
+    private function pendingWithdrawal(User $player, int $amount, PaymentStatus $status = PaymentStatus::Pending): void
+    {
+        PaymentTransaction::create([
+            'user_id' => $player->id,
+            'provider' => 'plopplop',
+            'direction' => PaymentDirection::Payout,
+            'status' => $status,
+            'reference' => 'wd_'.uniqid(),
+            'amount_minor' => $amount,
+            'currency' => 'HTG',
+            'metadata' => ['method' => 'moncash', 'recipient' => '37000000'],
+        ]);
+    }
+
+    public function test_super_admin_sees_the_merchant_balance_against_what_the_platform_owes(): void
+    {
+        $player = User::factory()->create();
+        app(LedgerService::class)->deposit(app(LedgerService::class)->walletFor($player), Money::ofMinor(800_00, 'HTG'), 'd:1', 'Dépôt', $this->admin);
+        $this->pendingWithdrawal($player, 300_00);
+        $this->pendingWithdrawal($player, 200_00, PaymentStatus::Processing);
+        $this->pendingWithdrawal($player, 999_00, PaymentStatus::Succeeded);
+
+        $data = $this->balance();
+
+        $this->assertSame('plopplop', $data['provider']);
+        $this->assertSame('ok', $data['status']);
+        $this->assertSame(1500_50, $data['available_minor']);
+        $this->assertSame(2, $data['pending_withdrawals_count']);
+        $this->assertSame(500_00, $data['pending_withdrawals_minor']);
+        $this->assertSame(800_00, $data['players_balance_minor']);
+        $this->assertTrue($data['covers_pending_withdrawals']);
+        $this->assertTrue($data['covers_players_balance']);
+        $this->assertNotNull($data['checked_at']);
+    }
+
+    public function test_the_balance_is_cached_for_a_minute_and_refresh_reads_it_again(): void
+    {
+        $this->balance();
+        $this->balance();
+        $this->assertSame(1, $this->balanceCalls);
+
+        $this->merchantBalance = 10;
+        $this->assertSame(10_00, $this->balance('?refresh=1')['available_minor']);
+        $this->assertSame(2, $this->balanceCalls);
+
+        $this->travel(61)->seconds();
+        $this->balance();
+        $this->assertSame(3, $this->balanceCalls);
+    }
+
+    public function test_an_unreachable_provider_is_reported_without_failing(): void
+    {
+        $this->balanceStatus = 500;
+
+        $data = $this->balance();
+
+        $this->assertSame('unavailable', $data['status']);
+        $this->assertNull($data['available_minor']);
+        $this->assertNull($data['covers_pending_withdrawals']);
+    }
+
+    public function test_without_a_payout_provider_nothing_is_called(): void
+    {
+        config(['payments.providers.plopplop.enabled' => false]);
+
+        $data = $this->balance();
+
+        $this->assertSame('not_configured', $data['status']);
+        $this->assertNull($data['provider']);
+        $this->assertSame(0, $this->balanceCalls);
+    }
+
+    public function test_an_insufficient_balance_raises_a_critical_alert_for_the_super_admin_only(): void
+    {
+        $this->merchantBalance = 100;
+        $this->pendingWithdrawal(User::factory()->create(), 250_00);
+
+        $alerts = collect($this->actingAsVerifiedAdmin($this->admin)->getJson('/api/v1/admin/alerts')->assertOk()->json('data'));
+        $alert = $alerts->firstWhere('key', 'merchant_balance_low');
+        $this->assertSame('critical', $alert['severity']);
+
+        $finance = User::factory()->withRole(RoleSlug::Finance)->create();
+        $financeAlerts = collect($this->actingAsVerifiedAdmin($finance)->getJson('/api/v1/admin/alerts')->assertOk()->json('data'));
+        $this->assertNull($financeAlerts->firstWhere('key', 'merchant_balance_low'));
+    }
+
+    public function test_an_unreadable_balance_is_flagged_when_withdrawals_are_open(): void
+    {
+        $this->balanceStatus = 401;
+
+        $keys = collect($this->actingAsVerifiedAdmin($this->admin)->getJson('/api/v1/admin/alerts')->json('data'))->pluck('key');
+
+        $this->assertContains('merchant_balance_unavailable', $keys);
+    }
+}

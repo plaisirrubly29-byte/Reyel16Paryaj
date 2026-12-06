@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../shared/api/client';
 
 export type DailyPoint = { date: string; value: number };
@@ -43,6 +43,23 @@ export type DashboardSummary = {
   catalogue?: { events_live: number; events_scheduled: number; events_next_24h: number; markets_open: number; markets_suspended: number };
 };
 
+/** GET /admin/merchant-balance : portefeuille marchand (Plop Plop) d'où partent les retraits, Super Admin seulement. */
+export type MerchantBalance = {
+  provider: string | null;
+  provider_label: string | null;
+  /** ok : solde lu ; unavailable : prestataire injoignable ou identifiants refusés ; not_configured : aucun prestataire de retrait. */
+  status: 'ok' | 'unavailable' | 'not_configured';
+  withdrawals_enabled: boolean;
+  currency: string;
+  available_minor: number | null;
+  checked_at: string | null;
+  pending_withdrawals_count: number;
+  pending_withdrawals_minor: number;
+  players_balance_minor: number;
+  covers_pending_withdrawals: boolean | null;
+  covers_players_balance: boolean | null;
+};
+
 export type AdminAlert = {
   key: string;
   severity: 'critical' | 'warning' | 'info';
@@ -78,4 +95,21 @@ export function useAlerts() {
     queryFn: ({ signal }) => api<{ data: AdminAlert[] }>('/admin/alerts', { signal }).then((r) => r.data),
     refetchInterval: 60_000,
   });
+}
+
+/** Solde marchand : lu chez le prestataire (gardé une minute côté serveur) ; refresh() force une nouvelle lecture. */
+export function useMerchantBalance(enabled: boolean) {
+  const queryClient = useQueryClient();
+  const query = useQuery<MerchantBalance>({
+    queryKey: ['admin', 'merchant-balance'],
+    queryFn: ({ signal }) => api<{ data: MerchantBalance }>('/admin/merchant-balance', { signal }).then((r) => r.data),
+    enabled,
+    refetchInterval: 60_000,
+  });
+  const refresh = useMutation({
+    mutationFn: () => api<{ data: MerchantBalance }>('/admin/merchant-balance', { query: { refresh: 1 } }).then((r) => r.data),
+    onSuccess: (data) => queryClient.setQueryData(['admin', 'merchant-balance'], data),
+  });
+
+  return { ...query, refresh };
 }

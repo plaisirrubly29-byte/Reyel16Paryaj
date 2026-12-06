@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Modules\Admin\Services;
+
+use App\Modules\Payments\Contracts\PayoutProvider;
+use App\Modules\Payments\Enums\PaymentDirection;
+use App\Modules\Payments\Enums\PaymentStatus;
+use App\Modules\Payments\Models\PaymentTransaction;
+use App\Modules\Payments\Services\PaymentProviderRegistry;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Solde du portefeuille marchand (compte prépayé chez le prestataire, ex. Plop Plop) d'où partent les retraits des
+ * joueurs, réservé au Super Admin (permission payments.merchant_balance) : il le suit sans se connecter à l'espace
+ * marchand du prestataire.
+ *
+ * Le solde est lu chez le prestataire (Plop Plop : api/auth/marchand puis api/marchand/balance) et gardé en cache une
+ * minute : la vue d'ensemble et le centre d'alertes, rafraîchis chaque minute pour chaque admin connecté, ne
+ * multiplient pas les appels. Il est mis en regard de ce que la plateforme doit pouvoir verser :
+ * - retraits en attente ou en cours d'envoi ;
+ * - soldes de tous les joueurs (ledger), c'est-à-dire tout ce qu'ils pourraient demander à retirer.
+ */
+class MerchantBalanceService
+{
+    private const CACHE_KEY = 'admin:merchant-balance';
+
+    private const CACHE_SECONDS = 60;
+
+    public function __construct(private readonly PaymentProviderRegistry $providers) {}
+
+    /**
+     * @return array{
+     *     provider: string|null, provider_label: string|null, status: 'ok'|'unavailable'|'not_configured',
+     *     withdrawals_enabled: bool, currency: string, available_minor: int|null, checked_at: string|null,
+     *     pending_withdrawals_count: int, pending_withdrawals_minor: int, players_balance_minor: int,
+     *     covers_pending_withdrawals: bool|null, covers_players_balance: bool|null
+     * }
+     */
+    public function snapshot(bool $refresh = false): array
+    {
+        $name = (string) config('payments.withdrawals.provider');
+        $provider = $this->providers->find($name);
+        $provider = $provider instanceof PayoutProvider ? $provider : null;
+
+        $remote = $provider === null
+            ? ['status' => 'not_configured', 'available_minor' => null, 'checked_at' => null]
+            : $this->remote($provider, $refresh);
+
+        $pending = PaymentTransaction::query()
+            ->where('direction', PaymentDirection::Payout)
+            ->whereIn('status', [PaymentStatus::Pending, PaymentStatus::Processing]);
+        $pendingMinor = (int) (clone $pending)->sum('amount_minor');
+
+        $currency = (string) config('wallet.currency');
+        $playersMinor = (int) DB::table('ledger_entries')
+            ->join('wallets', 'wallets.id', '=', 'ledger_entries.wallet_id')
+            ->where('wallets.currency', $currency)
+            ->sum('ledger_entries.amount_minor');
+
+        $available = $remote['available_minor'];
+
+        return [
+            'provider' => $provider?->name(),
+            'provider_label' => $provider ? (string) config("payments.providers.{$name}.label", $name) : null,
+            'status' => $remote['status'],
+            'withdrawals_enabled' => (bool) config('payments.withdrawals.enabled'),
+            'currency' => $currency,
+            'available_minor' => $available,
+            'checked_at' => $remote['checked_at'],
+            'pending_withdrawals_count' => (clone $pending)->count(),
+            'pending_withdrawals_minor' => $pendingMinor,
+            'players_balance_minor' => $playersMinor,
+            'covers_pending_withdrawals' => $available === null ? null : $available >= $pendingMinor,
+            'covers_players_balance' => $available === null ? null : $available >= $playersMinor,
+        ];
+    }
+
+    /** @return array{status: 'ok'|'unavailable', available_minor: int|null, checked_at: string} */
+    private function remote(PayoutProvider $provider, bool $refresh): array
+    {
+        $key = self::CACHE_KEY.':'.$provider->name();
+        if ($refresh) {
+            Cache::forget($key);
+        }
+
+        return Cache::remember($key, self::CACHE_SECONDS, function () use ($provider) {
+            try {
+                $available = $provider->availableBalance();
+            } catch (Throwable $e) {
+                // Message seulement : jamais la requête, qui porte les identifiants marchands.
+                Log::warning('Solde du portefeuille marchand illisible.', ['provider' => $provider->name(), 'error' => $e->getMessage()]);
+                $available = null;
+            }
+
+            return [
+                'status' => $available === null ? 'unavailable' : 'ok',
+                'available_minor' => $available,
+                'checked_at' => now()->toIso8601String(),
+            ];
+        });
+    }
+}

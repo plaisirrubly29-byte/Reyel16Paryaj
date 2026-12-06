@@ -3115,6 +3115,44 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /admin/merchant-balance:
+    get:
+      tags: [Admin]
+      summary: Solde du portefeuille marchand Plop Plop qui verse les retraits (permission payments.merchant_balance, Super Admin)
+      description: |
+        Solde lu chez le prestataire de retrait (Plop Plop : `api/marchand/balance`), gardé une minute côté serveur, mis en
+        regard des retraits en attente ou en cours d'envoi et de la somme des soldes des joueurs. `refresh=1` relit le
+        solde immédiatement. Un prestataire injoignable donne `status: unavailable` (jamais une erreur 5xx).
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: refresh, in: query, description: "1 : relire le solde chez le prestataire", schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    required: [status, withdrawals_enabled, currency, pending_withdrawals_count, pending_withdrawals_minor, players_balance_minor]
+                    properties:
+                      provider: { type: [string, "null"], example: plopplop }
+                      provider_label: { type: [string, "null"], example: Plop Plop }
+                      status: { type: string, enum: [ok, unavailable, not_configured] }
+                      withdrawals_enabled: { type: boolean }
+                      currency: { type: string, example: HTG }
+                      available_minor: { type: [integer, "null"], description: Solde disponible en unité mineure }
+                      checked_at: { type: [string, "null"], format: date-time }
+                      pending_withdrawals_count: { type: integer }
+                      pending_withdrawals_minor: { type: integer }
+                      players_balance_minor: { type: integer, description: Somme des soldes de tous les joueurs (ledger) }
+                      covers_pending_withdrawals: { type: [boolean, "null"] }
+                      covers_players_balance: { type: [boolean, "null"] }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /admin/withdrawals:
     get:
       tags: [Admin]
