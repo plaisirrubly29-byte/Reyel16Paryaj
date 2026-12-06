@@ -1,0 +1,56 @@
+# Suivi du module Points de vente (phase V2-H)
+
+Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.md](pdv-spec.md) · Responsable : Benginio
+
+## État général
+
+| Point | État |
+|---|---|
+| Signature de D-22 par Rubly | ❌ En attente : aucun push, aucune PR, aucune issue avant la signature |
+| Branche de documentation | `feature/pdv` : D-22 et spécification (2 commits locaux) |
+| Interrupteur | `PDV_ENABLED`, éteint par défaut (V2-H01) |
+
+## Choix de conception validés (note V2-H01, 04/12)
+
+- **A1.** Ticket au porteur rattaché au compte technique (`pos_house`) du PDV.
+- **A2.** Comptes PDV : type de compte distinct (`pos_admin`, `cashier`), jamais un rôle admin.
+- **A3.** Registre des espèces par caisse, en ajout seul ; aucun nouveau type d'écriture dans le ledger.
+- **A4.** Retrait en point de vente : nouveau mode de versement du circuit de retrait existant.
+
+**En attente de décision :** G1 à G8 de la note (pari payé par le portefeuille au guichet, gain d'un ticket avec
+compte, interrupteur des retraits, clé des codes, sessions, `account_type`, paris en direct, ligne du runbook).
+
+## Tâches
+
+| ID | Tâche | Dépend de | Branche | État |
+|---|---|---|---|---|
+| V2-H01 | Interrupteur `PDV_ENABLED`, squelette du module, note de conception | — | `feature/pdv-h01-interrupteur` | ✅ Terminée, à commiter |
+| V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | | ⏳ |
+| V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02, #383 | | ⏳ |
+| V2-H04 | Isolation par PDV, audit `pos.*` | H03 | | ⏳ |
+| V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | | ⏳ |
+| V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | | ⏳ |
+| V2-H07 | Blocages : caisse entière et par opération | H06 | | ⏳ |
+| V2-H08 | Paramètres PDV (Super Admin) | H04 | | ⏳ |
+| V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | | ⏳ |
+| V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | | ⏳ |
+| V2-H11 | Dépôt au guichet | H10 | | ⏳ |
+| V2-H12 | Retrait en point de vente par code (§ 2.5) | H10 | | ⏳ |
+| V2-H13 | Écran joueur « Retrait en point de vente » | H12, décision avec Rubly | | ⏳ |
+| V2-H14 | Adaptation du module des paris (vente au nom d'un PDV) | H10, accord de Rubly | | ⏳ |
+| V2-H15 | Pari au guichet, QR code | H14 | | ⏳ |
+| V2-H16 | Impression navigateur : 80 mm, POS H10 58 mm, A4 | H15 | | ⏳ |
+| V2-H17 | Paiement des gains au guichet | H16 | | ⏳ |
+| V2-H18 | Annulation au guichet (3 niveaux) | H16 | | ⏳ |
+| V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
+| V2-H20 | Écrans Super Admin | H05, H07, H19 | | ⏳ |
+| V2-H21 | Écrans Admin PDV | H06, H19 | | ⏳ |
+| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | | ⏳ |
+| V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
+
+## Journal
+
+- **04/12** — Analyse et note de conception V2-H01 ; A1 à A4 validés. Début de V2-H01.
+- **04/12** — V2-H01 terminée : interrupteur placé avant l'authentification (une ligne dans `bootstrap/app.php`,
+  validée par Benginio) ; `PosSwitchTest` 4/4 ; suite backend 901 réussis, 0 échec, 6 ignorés. Ligne du runbook
+  reportée après la fusion de #382.
