@@ -238,12 +238,15 @@ describe('portefeuille marchand (Super Admin)', () => {
     withdrawals_enabled: true,
     currency: 'HTG',
     available_minor: 1_000_00,
+    total_minor: 71_877_00,
     checked_at: '2026-10-29T14:00:00+00:00',
     pending_withdrawals_count: 2,
     pending_withdrawals_minor: 1_500_00,
     players_balance_minor: 8_000_00,
     covers_pending_withdrawals: false,
     covers_players_balance: false,
+    error: null,
+    last_payout_issue: null,
   };
 
   it('affiche le solde Plop Plop, le compare aux retraits en attente et le relit à la demande', async () => {
@@ -263,12 +266,33 @@ describe('portefeuille marchand (Super Admin)', () => {
     expect(await within(panel).findByText(/1\s000,00/)).toBeInTheDocument();
     expect(within(panel).getByText(/Solde insuffisant pour les retraits en attente/)).toBeInTheDocument();
     expect(within(panel).getByText(/8\s000,00/)).toBeInTheDocument();
+    expect(within(panel).getByText(/71\s877,00/)).toBeInTheDocument();
+    expect(within(panel).getByText(/pas encore disponibles pour les retraits/)).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole('button', { name: /Relire le solde/ }));
 
     expect(await within(panel).findByText(/5\s000,00/)).toBeInTheDocument();
     expect(within(panel).queryByText(/Solde insuffisant/)).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => new URL(String(u)).searchParams.get('refresh') === '1')).toBe(true);
+  });
+
+  it('affiche le motif exact du refus de Plop Plop et celui des retraits bloqués', async () => {
+    mockApi({
+      'GET /me': { status: 200, body: { data: admin({ roles: ['super_admin'], permissions: ['dashboard.view', 'payments.merchant_balance'] }) } },
+      'GET /admin/dashboard': { status: 200, body: { data: summary } },
+      'GET /admin/alerts': { status: 200, body: { data: [] } },
+      'GET /admin/merchant-balance': {
+        status: 200,
+        body: { data: { ...balance, status: 'unavailable', available_minor: null, covers_pending_withdrawals: null, covers_players_balance: null,
+          error: 'Authentification marchand Plop Plop refusée (HTTP 401, INVALID_CREDENTIALS).',
+          last_payout_issue: { reason: 'Authentification marchand Plop Plop refusée (HTTP 401).', at: null } } },
+      },
+    });
+
+    renderApp('/admin');
+
+    expect(await screen.findByText(/HTTP 401, INVALID_CREDENTIALS/)).toBeInTheDocument();
+    expect(screen.getByText(/Retraits en attente non versés/)).toBeInTheDocument();
   });
 
   it('n\'est ni affiché ni demandé sans la permission', async () => {

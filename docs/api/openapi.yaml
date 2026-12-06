@@ -3144,12 +3144,20 @@ paths:
                       withdrawals_enabled: { type: boolean }
                       currency: { type: string, example: HTG }
                       available_minor: { type: [integer, "null"], description: Solde disponible en unité mineure }
+                      total_minor: { type: [integer, "null"], description: "Solde total du compte marchand (peut dépasser le disponible pour les retraits)" }
                       checked_at: { type: [string, "null"], format: date-time }
                       pending_withdrawals_count: { type: integer }
                       pending_withdrawals_minor: { type: integer }
                       players_balance_minor: { type: integer, description: Somme des soldes de tous les joueurs (ledger) }
                       covers_pending_withdrawals: { type: [boolean, "null"] }
                       covers_players_balance: { type: [boolean, "null"] }
+                      error: { type: [string, "null"], description: "Motif précis de l'échec de lecture (statut HTTP, code et message du prestataire, jamais les identifiants)" }
+                      last_payout_issue:
+                        type: [object, "null"]
+                        description: Dernier essai de versement d'un retrait resté en file, avec son motif
+                        properties:
+                          reason: { type: string }
+                          at: { type: [string, "null"], format: date-time }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/TooManyRequests" }

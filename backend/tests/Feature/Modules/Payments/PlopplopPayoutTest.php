@@ -117,6 +117,8 @@ class PlopplopPayoutTest extends TestCase
         // Étape 3 : mêmes valeurs qu'à l'étape 2, avec le jeton de retrait.
         Http::assertSent(fn (HttpRequest $r) => parse_url($r->url(), PHP_URL_PATH) === '/api/withdraw/marchand'
             && $r->hasHeader('Authorization', 'Bearer jeton-retrait')
+            // Plop Plop ne voit pas Authorization en production : le jeton part aussi en X-Authorization.
+            && $r->hasHeader('X-Authorization', 'Bearer jeton-retrait')
             && $r['amount'] === 500 && $r['method'] === 'natcash' && $r['recipient'] === '50934123456' && $r['reference'] === $reference);
     }
 

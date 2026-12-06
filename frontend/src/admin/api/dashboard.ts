@@ -52,12 +52,18 @@ export type MerchantBalance = {
   withdrawals_enabled: boolean;
   currency: string;
   available_minor: number | null;
+  /** Solde total du compte marchand (peut dépasser le disponible pour les retraits). */
+  total_minor: number | null;
   checked_at: string | null;
   pending_withdrawals_count: number;
   pending_withdrawals_minor: number;
   players_balance_minor: number;
   covers_pending_withdrawals: boolean | null;
   covers_players_balance: boolean | null;
+  /** Motif précis de l'échec de lecture (statut HTTP, code et message de Plop Plop). */
+  error: string | null;
+  /** Dernier essai de versement d'un retrait resté en file, avec son motif. */
+  last_payout_issue: { reason: string; at: string | null } | null;
 };
 
 export type AdminAlert = {

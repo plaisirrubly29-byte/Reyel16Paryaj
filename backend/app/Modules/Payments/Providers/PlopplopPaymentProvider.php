@@ -12,6 +12,7 @@ use App\Modules\Payments\Support\PaymentNotification;
 use App\Modules\Payments\Support\PaymentStatusCheck;
 use App\Modules\Payments\Support\PayoutResult;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -44,12 +45,48 @@ class PlopplopPaymentProvider implements ChecksPaymentStatus, PayoutProvider
     /** Codes d'erreur de l'étape 3 qui laissent le retrait non exécuté : réessayé plus tard. */
     private const RETRYABLE_ERRORS = ['INSUFFICIENT_BALANCE', 'METHOD_NOT_CONFIGURED', 'WITHDRAWAL_COOLDOWN', 'TOKEN_ALREADY_USED', 'INVALID_TOKEN_TYPE', 'PARAMETER_MISMATCH'];
 
+    /**
+     * Lève une RuntimeException au motif précis (statut HTTP, code et message de Plop Plop, jamais les identifiants)
+     * quand le solde ne peut pas être lu : affiché au Super Admin pour corriger la configuration du compte marchand.
+     */
     public function availableBalance(): ?int
     {
-        $response = $this->http()->withToken($this->merchantToken())->get('api/marchand/balance');
-        $balance = $response->json('data.available_balance');
+        return $this->balances()['available'];
+    }
 
-        return $response->successful() && is_numeric($balance) ? self::minor($balance) : null;
+    /**
+     * Solde du compte marchand : disponible pour les retraits (available_balance) et total (balance, qui peut inclure
+     * des fonds pas encore disponibles), en unité mineure.
+     *
+     * @return array{available: int, total: int|null}
+     */
+    public function balances(): array
+    {
+        $response = $this->authed($this->merchantToken())->get('api/marchand/balance');
+        $balance = $response->json('data.available_balance');
+        $total = $response->json('data.balance');
+
+        if (! $response->successful()) {
+            throw new RuntimeException('Solde marchand refusé par Plop Plop'.self::describe($response).'.');
+        }
+        if (! is_numeric($balance)) {
+            $keys = is_array($response->json()) ? implode(', ', array_keys((array) $response->json())) : 'réponse non JSON';
+            throw new RuntimeException("Réponse de solde Plop Plop sans data.available_balance (champs reçus : {$keys}).");
+        }
+
+        return ['available' => self::minor($balance), 'total' => is_numeric($total) ? self::minor($total) : null];
+    }
+
+    /** « (HTTP 401, INVALID_CREDENTIALS : message) » : statut, code et message d'erreur du prestataire. */
+    private static function describe(Response $response): string
+    {
+        $code = $response->json('error_code');
+        $message = $response->json('message');
+
+        return ' (HTTP '.$response->status()
+            .(is_string($code) && $code !== '' ? ", {$code}" : '')
+            .(is_string($message) && $message !== '' ? ' : '.mb_substr($message, 0, 200) : '')
+            .')';
     }
 
     public function payout(PaymentTransaction $transaction): PayoutResult
@@ -70,7 +107,7 @@ class PlopplopPaymentProvider implements ChecksPaymentStatus, PayoutProvider
         // Étape 2 : jeton de retrait lié au montant, au destinataire, à la méthode et à la référence.
         $timestamp = now()->getTimestamp();
         $signed = implode('|', [$body['amount'], $body['method'], $body['recipient'], $body['reference'], $timestamp]);
-        $tokenResponse = $this->http()->withToken($merchantToken)->post('api/auth/marchand/withdrawal-token', $body + [
+        $tokenResponse = $this->authed($merchantToken)->post('api/auth/marchand/withdrawal-token', $body + [
             'timestamp' => $timestamp,
             'withdrawal_signature' => hash_hmac('sha256', $signed, (string) $this->config('client_secret')),
         ]);
@@ -84,7 +121,7 @@ class PlopplopPaymentProvider implements ChecksPaymentStatus, PayoutProvider
 
         // Étape 3 : exécution, avec exactement les mêmes valeurs qu'à l'étape 2.
         try {
-            $response = $this->http()->withToken($withdrawalToken)->post('api/withdraw/marchand', $body);
+            $response = $this->authed($withdrawalToken)->post('api/withdraw/marchand', $body);
         } catch (Throwable $e) {
             return PayoutResult::unknown('Pas de réponse au versement : '.$e->getMessage());
         }
@@ -104,7 +141,7 @@ class PlopplopPaymentProvider implements ChecksPaymentStatus, PayoutProvider
 
     public function checkPayout(PaymentTransaction $transaction): ?PayoutResult
     {
-        $response = $this->http()->withToken($this->merchantToken())
+        $response = $this->authed($this->merchantToken())
             ->post('api/withdraw/marchand/verify', ['reference' => $transaction->reference]);
 
         if ($response->status() === 404) {
@@ -136,7 +173,7 @@ class PlopplopPaymentProvider implements ChecksPaymentStatus, PayoutProvider
         $token = $response->json('token');
 
         if (! $response->successful() || ! is_string($token)) {
-            throw new RuntimeException("Authentification marchand Plop Plop refusée (HTTP {$response->status()}).");
+            throw new RuntimeException('Authentification marchand Plop Plop refusée'.self::describe($response).'.');
         }
 
         return $token;
@@ -249,6 +286,16 @@ class PlopplopPaymentProvider implements ChecksPaymentStatus, PayoutProvider
     private static function minor(int|float|string $amount): int
     {
         return (int) round(((float) $amount) * 100);
+    }
+
+    /**
+     * Requête authentifiée par un jeton Plop Plop. Le serveur de Plop Plop ne transmet pas l'en-tête Authorization à
+     * l'API (réponse 401 MISSING_BEARER constatée le 2026-12-06) : le jeton est aussi envoyé en X-Authorization, qu'il
+     * accepte sur le solde, le jeton de retrait, le retrait et sa vérification.
+     */
+    private function authed(string $token): PendingRequest
+    {
+        return $this->http()->withToken($token)->withHeaders(['X-Authorization' => 'Bearer '.$token]);
     }
 
     private function http(): PendingRequest

@@ -217,7 +217,21 @@ function MerchantBalancePanel() {
       {b && b.status !== 'not_configured' && (
         <>
           {b.status === 'unavailable' && (
-            <Alert tone="warning">Solde illisible : Plop Plop ne répond pas ou refuse l’authentification marchande. Vérifiez les identifiants du compte marchand.</Alert>
+            <Alert tone="warning">
+              Solde illisible : Plop Plop ne répond pas ou refuse l’authentification marchande. Vérifiez les identifiants du compte marchand.
+              {b.error && <><br /><strong>Réponse de Plop Plop :</strong> <span className="mono">{b.error}</span></>}
+            </Alert>
+          )}
+          {b.last_payout_issue && b.pending_withdrawals_count > 0 && (
+            <Alert tone="warning">
+              Retraits en attente non versés. Dernier essai{b.last_payout_issue.at ? ` (${relativeTime(b.last_payout_issue.at)})` : ''} :{' '}
+              <span className="mono">{b.last_payout_issue.reason}</span>
+            </Alert>
+          )}
+          {b.total_minor !== null && b.available_minor !== null && b.total_minor > b.available_minor && (
+            <Alert tone="info">
+              {money(b.total_minor - b.available_minor, b.currency)} sont sur le compte Plop Plop mais pas encore disponibles pour les retraits : seul le solde disponible sert à verser les gains.
+            </Alert>
           )}
           {b.covers_pending_withdrawals === false && (
             <Alert tone="error">Solde insuffisant pour les retraits en attente : ils restent en file tant que le compte n’est pas approvisionné.</Alert>
@@ -226,6 +240,9 @@ function MerchantBalancePanel() {
             <Stat icon="wallet" label={checkedAt ? `Solde disponible · lu à ${checkedAt}` : 'Solde disponible'}
               value={b.available_minor === null ? 'Indisponible' : money(b.available_minor, b.currency)}
               tone={b.covers_pending_withdrawals === false || b.available_minor === null ? 'warning' : undefined} />
+            {b.total_minor !== null && (
+              <Stat icon="wallet" label="Solde total du compte (disponible ou non)" value={money(b.total_minor, b.currency)} />
+            )}
             <Stat icon="withdraw" label={`Retraits en attente (${count(b.pending_withdrawals_count)})`} value={money(b.pending_withdrawals_minor, b.currency)} />
             <Stat icon="users" label="Soldes des joueurs (retirables)" value={money(b.players_balance_minor, b.currency)}
               tone={b.covers_players_balance === false ? 'warning' : undefined} />
