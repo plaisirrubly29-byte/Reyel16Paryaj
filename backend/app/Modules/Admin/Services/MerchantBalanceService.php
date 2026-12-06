@@ -8,6 +8,7 @@ use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Models\PaymentTransaction;
 use App\Modules\Payments\Providers\PlopplopPaymentProvider;
 use App\Modules\Payments\Services\PaymentProviderRegistry;
+use App\Modules\Wallet\Enums\LedgerEntryType;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -36,7 +37,7 @@ class MerchantBalanceService
      * @return array{
      *     provider: string|null, provider_label: string|null, status: 'ok'|'unavailable'|'not_configured',
      *     withdrawals_enabled: bool, currency: string, available_minor: int|null, total_minor: int|null, checked_at: string|null,
-     *     pending_withdrawals_count: int, pending_withdrawals_minor: int, players_balance_minor: int,
+     *     pending_withdrawals_count: int, pending_withdrawals_minor: int, withdrawals_total_minor: int, players_balance_minor: int,
      *     covers_pending_withdrawals: bool|null, covers_players_balance: bool|null, error: string|null,
      *     last_payout_issue: array{reason: string, at: string|null}|null
      * }
@@ -64,6 +65,19 @@ class MerchantBalanceService
 
         $available = $remote['available_minor'];
 
+        // Total des retraits effectués : retraits saisis par le Super Admin (hors plateforme), nets de leurs
+        // compensations, et retraits versés par le prestataire. Les retraits encore en file n'y sont pas.
+        $manual = DB::table('ledger_entries')
+            ->where('type', LedgerEntryType::Withdrawal->value)
+            ->where('reference', 'not like', 'payout:%');
+        $manualMinor = -(int) (clone $manual)->sum('amount_minor')
+            - (int) DB::table('ledger_entries')->where('type', LedgerEntryType::Reversal->value)
+                ->whereIn('reversal_of_id', (clone $manual)->select('id'))->sum('amount_minor');
+        $paidMinor = (int) PaymentTransaction::query()
+            ->where('direction', PaymentDirection::Payout)
+            ->where('status', PaymentStatus::Succeeded)
+            ->sum('amount_minor');
+
         // Motif du dernier essai de versement non abouti (ex. authentification marchande refusée) : les retraits
         // restent en file pour la même raison que le solde illisible.
         $stuck = (clone $pending)->orderByDesc('updated_at')->get()
@@ -80,6 +94,7 @@ class MerchantBalanceService
             'checked_at' => $remote['checked_at'],
             'pending_withdrawals_count' => (clone $pending)->count(),
             'pending_withdrawals_minor' => $pendingMinor,
+            'withdrawals_total_minor' => $manualMinor + $paidMinor,
             'players_balance_minor' => $playersMinor,
             'covers_pending_withdrawals' => $available === null ? null : $available >= $pendingMinor,
             'covers_players_balance' => $available === null ? null : $available >= $playersMinor,
@@ -100,9 +115,10 @@ class MerchantBalanceService
             $error = null;
             $total = null;
             try {
-                // Plop Plop donne aussi le solde total (balance), qui peut dépasser le disponible pour les retraits.
                 if ($provider instanceof PlopplopPaymentProvider) {
                     ['available' => $available, 'total' => $total] = $provider->balances();
+                    // Le compte prépayé sert aux retraits (confirmé par Plop Plop le 2026-12-06).
+                    $available = $total ?? $available;
                 } else {
                     $available = $provider->availableBalance();
                 }

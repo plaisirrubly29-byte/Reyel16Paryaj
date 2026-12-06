@@ -242,6 +242,7 @@ describe('portefeuille marchand (Super Admin)', () => {
     checked_at: '2026-10-29T14:00:00+00:00',
     pending_withdrawals_count: 2,
     pending_withdrawals_minor: 1_500_00,
+    withdrawals_total_minor: 123_00,
     players_balance_minor: 8_000_00,
     covers_pending_withdrawals: false,
     covers_players_balance: false,
@@ -249,14 +250,14 @@ describe('portefeuille marchand (Super Admin)', () => {
     last_payout_issue: null,
   };
 
-  it('affiche trois chiffres simples : compte prépayé, retraits en attente, solde retrait Reyel16', async () => {
+  it('affiche trois chiffres simples : compte prépayé, retraits en attente, total retraits', async () => {
     const fetchMock = mockApi({
       'GET /me': { status: 200, body: { data: admin({ roles: ['super_admin'], permissions: ['dashboard.view', 'payments.merchant_balance'] }) } },
       'GET /admin/dashboard': { status: 200, body: { data: summary } },
       'GET /admin/alerts': { status: 200, body: { data: [] } },
       'GET /admin/merchant-balance': (_init, url) => ({
         status: 200,
-        body: { data: url.searchParams.get('refresh') === '1' ? { ...balance, available_minor: 5_000_00 } : { ...balance, available_minor: 0 } },
+        body: { data: url.searchParams.get('refresh') === '1' ? { ...balance, total_minor: 70_000_00 } : balance },
       }),
     });
 
@@ -268,16 +269,14 @@ describe('portefeuille marchand (Super Admin)', () => {
     expect(within(tile('Compte prépayé')).getByText(/71\s877,00/)).toBeInTheDocument();
     expect(within(tile('Retraits en attente')).getByText(/1\s500,00/)).toBeInTheDocument();
     expect(within(tile('Retraits en attente')).getByText('2 demandes')).toBeInTheDocument();
-    expect(within(tile('Solde Retrait Reyel16')).getByText(/^0,00/)).toBeInTheDocument();
-    expect(within(tile('Solde Retrait Reyel16')).getByText('En attente de validation Plop Plop')).toBeInTheDocument();
+    expect(within(tile('Total retraits')).getByText(/123,00/)).toBeInTheDocument();
     // Aucun détail technique pour les employés.
-    expect(within(panel).queryByText(/available|disponible|illisible|insuffisant/i)).not.toBeInTheDocument();
+    expect(within(panel).queryByText(/available|disponible|illisible|insuffisant|validation/i)).not.toBeInTheDocument();
     expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole('button', { name: /Actualiser/ }));
 
-    expect(await within(tile('Solde Retrait Reyel16')).findByText(/5\s000,00/)).toBeInTheDocument();
-    expect(within(panel).queryByText('En attente de validation Plop Plop')).not.toBeInTheDocument();
+    expect(await within(tile('Compte prépayé')).findByText(/70\s000,00/)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => new URL(String(u)).searchParams.get('refresh') === '1')).toBe(true);
   });
 

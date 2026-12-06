@@ -193,8 +193,7 @@ function Panel({ title, subtitle, action, children, className }: { title: string
  * Portefeuille marchand Plop Plop, réservé au Super Admin : trois chiffres simples, sans détail technique.
  * - Compte prépayé : solde du compte prépayé Plop Plop (champ balance de l'API).
  * - Retraits en attente : demandes des joueurs pas encore versées.
- * - Solde Retrait Reyel16 : montant que Plop Plop autorise pour les retraits automatiques (available_balance),
- *   à zéro tant que Plop Plop n'a pas validé le compte retrait.
+ * - Total retraits : retraits déjà effectués (saisis par le Super Admin ou versés par Plop Plop).
  */
 function MerchantBalancePanel() {
   const balance = useMerchantBalance(true);
@@ -224,9 +223,8 @@ function MerchantBalancePanel() {
           <Kpi icon="withdraw" label="Retraits en attente" value={value(b.pending_withdrawals_minor)}
             definition="Gains demandés par les joueurs et pas encore versés sur leur MonCash ou NatCash."
             hint={plural(b.pending_withdrawals_count, 'demande')} />
-          <Kpi icon="bolt" label="Solde Retrait Reyel16" value={unreadable ? '—' : value(b.available_minor)}
-            definition="Montant que Plop Plop autorise pour verser automatiquement les gains des joueurs. Il reste à zéro tant que Plop Plop n'a pas validé le compte retrait."
-            hint={b.available_minor === 0 ? 'En attente de validation Plop Plop' : undefined} />
+          <Kpi icon="deposit" label="Total retraits" value={value(b.withdrawals_total_minor)}
+            definition="Total des retraits déjà effectués pour les joueurs." />
         </div>
       )}
       {unreadable && <p className="kpi-hint">Connexion à Plop Plop momentanément impossible. Réessayez avec « Actualiser ».</p>}

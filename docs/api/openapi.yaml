@@ -3148,6 +3148,7 @@ paths:
                       checked_at: { type: [string, "null"], format: date-time }
                       pending_withdrawals_count: { type: integer }
                       pending_withdrawals_minor: { type: integer }
+                      withdrawals_total_minor: { type: integer, description: "Retraits effectués : saisis par le Super Admin (hors plateforme) et versés par le prestataire" }
                       players_balance_minor: { type: integer, description: Somme des soldes de tous les joueurs (ledger) }
                       covers_pending_withdrawals: { type: [boolean, "null"] }
                       covers_players_balance: { type: [boolean, "null"] }

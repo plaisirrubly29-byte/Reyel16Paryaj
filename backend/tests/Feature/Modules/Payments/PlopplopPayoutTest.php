@@ -34,6 +34,9 @@ class PlopplopPayoutTest extends TestCase
 
     private int $merchantBalance = 1_000_000;
 
+    /** Compte prépayé (balance) ; null : absent de la réponse. */
+    private ?int $prepaidBalance = null;
+
     /** Appels à l'étape 3, y compris ceux restés sans réponse. */
     private int $withdrawCalls = 0;
 
@@ -68,7 +71,7 @@ class PlopplopPayoutTest extends TestCase
 
             return match ($path) {
                 '/api/auth/marchand' => Http::response(['success' => true, 'token' => 'jeton-marchand', 'expires_in' => 300]),
-                '/api/marchand/balance' => Http::response(['success' => true, 'data' => ['available_balance' => $this->merchantBalance, 'currency' => 'HTG']]),
+                '/api/marchand/balance' => Http::response(['success' => true, 'data' => array_filter(['balance' => $this->prepaidBalance, 'available_balance' => $this->merchantBalance, 'currency' => 'HTG'], fn ($v) => $v !== null)]),
                 '/api/auth/marchand/withdrawal-token' => $this->withdrawalToken($request),
                 '/api/withdraw/marchand' => ++$this->withdrawCalls > 0 && is_callable($this->withdrawResponse) ? ($this->withdrawResponse)($request) : $this->withdrawResponse,
                 '/api/withdraw/marchand/verify' => $this->verifyResponse,
@@ -134,6 +137,19 @@ class PlopplopPayoutTest extends TestCase
         $this->assertSame(PaymentStatus::Failed, $transaction->status);
         $this->assertStringContainsString('Numéro NatCash invalide', $transaction->metadata['provider_message']);
         $this->assertSame(2_000_00, $this->balance());
+    }
+
+    public function test_the_prepaid_account_pays_the_withdrawals_even_when_available_balance_is_zero(): void
+    {
+        // Constaté le 2026-12-06 : balance 71 877 HTG, available_balance 0 ; Plop Plop verse depuis le compte prépayé.
+        $this->merchantBalance = 0;
+        $this->prepaidBalance = 71_877;
+        $this->withdraw();
+
+        $this->artisan('payments:payouts')->assertSuccessful();
+
+        $this->assertSame(PaymentStatus::Succeeded, PaymentTransaction::sole()->status);
+        $this->assertSame(1, $this->withdrawCalls);
     }
 
     public function test_nothing_is_sent_while_the_merchant_balance_is_too_low(): void

@@ -49,9 +49,15 @@ class PlopplopPaymentProvider implements ChecksPaymentStatus, PayoutProvider
      * Lève une RuntimeException au motif précis (statut HTTP, code et message de Plop Plop, jamais les identifiants)
      * quand le solde ne peut pas être lu : affiché au Super Admin pour corriger la configuration du compte marchand.
      */
+    /**
+     * Solde qui sert à verser les retraits : le compte prépayé (balance). Plop Plop a confirmé le 2026-12-06 que le
+     * compte prépayé est utilisé pour les retraits ; available_balance (0 ce jour-là) ne sert qu'à défaut de balance.
+     */
     public function availableBalance(): ?int
     {
-        return $this->balances()['available'];
+        $balances = $this->balances();
+
+        return $balances['total'] ?? $balances['available'];
     }
 
     /**

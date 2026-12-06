@@ -98,7 +98,8 @@ class AdminMerchantBalanceTest extends TestCase
 
         $this->assertSame('plopplop', $data['provider']);
         $this->assertSame('ok', $data['status']);
-        $this->assertSame(1500_50, $data['available_minor']);
+        // Le compte prépayé (balance) sert aux retraits : c'est lui qui est comparé aux retraits en attente.
+        $this->assertSame(71877_00, $data['available_minor']);
         $this->assertSame(71877_00, $data['total_minor']);
         $this->assertSame(2, $data['pending_withdrawals_count']);
         $this->assertSame(500_00, $data['pending_withdrawals_minor']);
@@ -114,7 +115,7 @@ class AdminMerchantBalanceTest extends TestCase
         $this->balance();
         $this->assertSame(1, $this->balanceCalls);
 
-        $this->merchantBalance = 10;
+        $this->merchantTotal = 10;
         $this->assertSame(10_00, $this->balance('?refresh=1')['available_minor']);
         $this->assertSame(2, $this->balanceCalls);
 
@@ -167,17 +168,28 @@ class AdminMerchantBalanceTest extends TestCase
         $this->assertSame(0, $this->balanceCalls);
     }
 
-    public function test_a_zero_withdrawal_balance_with_enough_prepaid_funds_points_to_plop_plop_validation(): void
+    public function test_the_withdrawals_total_counts_manual_and_paid_withdrawals_but_not_pending_ones(): void
+    {
+        $player = User::factory()->create();
+        $ledger = app(LedgerService::class);
+        $wallet = $ledger->walletFor($player);
+        $ledger->deposit($wallet, Money::ofMinor(1_000_00, 'HTG'), 'd:1', 'Dépôt', $this->admin);
+        $ledger->withdraw($wallet, Money::ofMinor(123_00, 'HTG'), 'w:1', 'Retrait remis au guichet', $this->admin);
+        $this->pendingWithdrawal($player, 300_00);
+        $this->pendingWithdrawal($player, 50_00, PaymentStatus::Succeeded);
+        $this->pendingWithdrawal($player, 70_00, PaymentStatus::Failed);
+
+        $this->assertSame(173_00, $this->balance()['withdrawals_total_minor']);
+    }
+
+    public function test_a_zero_available_balance_does_not_block_when_the_prepaid_account_covers_the_withdrawals(): void
     {
         $this->merchantBalance = 0;
         $this->pendingWithdrawal(User::factory()->create(), 250_00);
 
-        $alert = collect($this->actingAsVerifiedAdmin($this->admin)->getJson('/api/v1/admin/alerts')->assertOk()->json('data'))
-            ->firstWhere('key', 'merchant_balance_low');
-
-        $this->assertSame('warning', $alert['severity']);
-        $this->assertSame('Retraits en attente de validation Plop Plop', $alert['title']);
-        $this->assertStringNotContainsString('approvisionner', $alert['detail']);
+        $this->assertTrue($this->balance()['covers_pending_withdrawals']);
+        $keys = collect($this->actingAsVerifiedAdmin($this->admin)->getJson('/api/v1/admin/alerts')->json('data'))->pluck('key');
+        $this->assertNotContains('merchant_balance_low', $keys);
     }
 
     public function test_an_insufficient_prepaid_account_raises_a_critical_alert_for_the_super_admin_only(): void
