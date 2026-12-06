@@ -6,6 +6,7 @@ use App\Modules\Payments\Contracts\PayoutProvider;
 use App\Modules\Payments\Enums\PaymentDirection;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Models\PaymentTransaction;
+use App\Modules\Payments\Providers\PlopplopPaymentProvider;
 use App\Modules\Payments\Services\PaymentProviderRegistry;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ class MerchantBalanceService
     /**
      * @return array{
      *     provider: string|null, provider_label: string|null, status: 'ok'|'unavailable'|'not_configured',
-     *     withdrawals_enabled: bool, currency: string, available_minor: int|null, checked_at: string|null,
+     *     withdrawals_enabled: bool, currency: string, available_minor: int|null, total_minor: int|null, checked_at: string|null,
      *     pending_withdrawals_count: int, pending_withdrawals_minor: int, players_balance_minor: int,
      *     covers_pending_withdrawals: bool|null, covers_players_balance: bool|null, error: string|null,
      *     last_payout_issue: array{reason: string, at: string|null}|null
@@ -47,7 +48,7 @@ class MerchantBalanceService
         $provider = $provider instanceof PayoutProvider ? $provider : null;
 
         $remote = $provider === null
-            ? ['status' => 'not_configured', 'available_minor' => null, 'checked_at' => null, 'error' => null]
+            ? ['status' => 'not_configured', 'available_minor' => null, 'total_minor' => null, 'checked_at' => null, 'error' => null]
             : $this->remote($provider, $refresh);
 
         $pending = PaymentTransaction::query()
@@ -75,6 +76,7 @@ class MerchantBalanceService
             'withdrawals_enabled' => (bool) config('payments.withdrawals.enabled'),
             'currency' => $currency,
             'available_minor' => $available,
+            'total_minor' => $remote['total_minor'],
             'checked_at' => $remote['checked_at'],
             'pending_withdrawals_count' => (clone $pending)->count(),
             'pending_withdrawals_minor' => $pendingMinor,
@@ -86,7 +88,7 @@ class MerchantBalanceService
         ];
     }
 
-    /** @return array{status: 'ok'|'unavailable', available_minor: int|null, checked_at: string, error: string|null} */
+    /** @return array{status: 'ok'|'unavailable', available_minor: int|null, total_minor: int|null, checked_at: string, error: string|null} */
     private function remote(PayoutProvider $provider, bool $refresh): array
     {
         $key = self::CACHE_KEY.':'.$provider->name();
@@ -96,8 +98,14 @@ class MerchantBalanceService
 
         return Cache::remember($key, self::CACHE_SECONDS, function () use ($provider) {
             $error = null;
+            $total = null;
             try {
-                $available = $provider->availableBalance();
+                // Plop Plop donne aussi le solde total (balance), qui peut dépasser le disponible pour les retraits.
+                if ($provider instanceof PlopplopPaymentProvider) {
+                    ['available' => $available, 'total' => $total] = $provider->balances();
+                } else {
+                    $available = $provider->availableBalance();
+                }
             } catch (Throwable $e) {
                 // Message seulement (statut, code et message du prestataire) : jamais la requête, qui porte les
                 // identifiants marchands.
@@ -109,6 +117,7 @@ class MerchantBalanceService
             return [
                 'status' => $available === null ? 'unavailable' : 'ok',
                 'available_minor' => $available,
+                'total_minor' => $total,
                 'checked_at' => now()->toIso8601String(),
                 'error' => $available === null ? ($error ?? 'Le prestataire ne communique pas de solde.') : null,
             ];

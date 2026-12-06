@@ -238,6 +238,7 @@ describe('portefeuille marchand (Super Admin)', () => {
     withdrawals_enabled: true,
     currency: 'HTG',
     available_minor: 1_000_00,
+    total_minor: 71_877_00,
     checked_at: '2026-10-29T14:00:00+00:00',
     pending_withdrawals_count: 2,
     pending_withdrawals_minor: 1_500_00,
@@ -265,6 +266,8 @@ describe('portefeuille marchand (Super Admin)', () => {
     expect(await within(panel).findByText(/1\s000,00/)).toBeInTheDocument();
     expect(within(panel).getByText(/Solde insuffisant pour les retraits en attente/)).toBeInTheDocument();
     expect(within(panel).getByText(/8\s000,00/)).toBeInTheDocument();
+    expect(within(panel).getByText(/71\s877,00/)).toBeInTheDocument();
+    expect(within(panel).getByText(/pas encore disponibles pour les retraits/)).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole('button', { name: /Relire le solde/ }));
 

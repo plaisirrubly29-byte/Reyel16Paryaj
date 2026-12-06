@@ -52,6 +52,8 @@ export type MerchantBalance = {
   withdrawals_enabled: boolean;
   currency: string;
   available_minor: number | null;
+  /** Solde total du compte marchand (peut dépasser le disponible pour les retraits). */
+  total_minor: number | null;
   checked_at: string | null;
   pending_withdrawals_count: number;
   pending_withdrawals_minor: number;

@@ -53,9 +53,12 @@ class AdminMerchantBalanceTest extends TestCase
                 '/api/auth/marchand' => $this->authStatus === 200
                     ? Http::response(['success' => true, 'token' => 'jeton-marchand'])
                     : Http::response(['success' => false, 'error_code' => 'INVALID_CREDENTIALS', 'message' => 'Identifiants invalides'], $this->authStatus),
-                '/api/marchand/balance' => ++$this->balanceCalls && $this->balanceStatus === 200
-                    ? Http::response(['success' => true, 'data' => ['available_balance' => $this->merchantBalance, 'currency' => 'HTG']])
-                    : Http::response(['success' => false], $this->balanceStatus),
+                // Comme en production : Plop Plop ne voit pas l'en-tête Authorization, seulement X-Authorization.
+                '/api/marchand/balance' => ++$this->balanceCalls && $request->header('X-Authorization') !== ['Bearer jeton-marchand']
+                    ? Http::response(['success' => false, 'message' => "Jeton d'authentification manquant.", 'error_code' => 'MISSING_BEARER'], 401)
+                    : ($this->balanceStatus === 200
+                    ? Http::response(['success' => true, 'data' => ['balance' => 71877, 'available_balance' => $this->merchantBalance, 'currency' => 'HTG']])
+                    : Http::response(['success' => false], $this->balanceStatus)),
                 default => Http::response([], 404),
             };
         });
@@ -94,6 +97,7 @@ class AdminMerchantBalanceTest extends TestCase
         $this->assertSame('plopplop', $data['provider']);
         $this->assertSame('ok', $data['status']);
         $this->assertSame(1500_50, $data['available_minor']);
+        $this->assertSame(71877_00, $data['total_minor']);
         $this->assertSame(2, $data['pending_withdrawals_count']);
         $this->assertSame(500_00, $data['pending_withdrawals_minor']);
         $this->assertSame(800_00, $data['players_balance_minor']);
@@ -147,7 +151,7 @@ class AdminMerchantBalanceTest extends TestCase
     {
         $this->merchantBalance = null;
 
-        $this->assertStringContainsString('champs reçus : success, data', $this->balance()['error']);
+        $this->assertStringContainsString('Réponse de solde Plop Plop sans data.available_balance', $this->balance()['error']);
     }
 
     public function test_without_a_payout_provider_nothing_is_called(): void

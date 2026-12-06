@@ -3144,6 +3144,7 @@ paths:
                       withdrawals_enabled: { type: boolean }
                       currency: { type: string, example: HTG }
                       available_minor: { type: [integer, "null"], description: Solde disponible en unité mineure }
+                      total_minor: { type: [integer, "null"], description: "Solde total du compte marchand (peut dépasser le disponible pour les retraits)" }
                       checked_at: { type: [string, "null"], format: date-time }
                       pending_withdrawals_count: { type: integer }
                       pending_withdrawals_minor: { type: integer }
