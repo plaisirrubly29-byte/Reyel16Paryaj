@@ -230,19 +230,19 @@ function MerchantBalancePanel() {
           )}
           {b.total_minor !== null && b.available_minor !== null && b.total_minor > b.available_minor && (
             <Alert tone="info">
-              {money(b.total_minor - b.available_minor, b.currency)} sont sur le compte Plop Plop mais pas encore disponibles pour les retraits : seul le solde disponible sert à verser les gains.
+              Plop Plop ne déclare que {money(b.available_minor, b.currency)} utilisables par l’API pour les retraits automatiques, sur un solde prépayé de {money(b.total_minor, b.currency)} : les retraits sont versés dans cette limite. Pour lever l’écart, contactez le support Plop Plop.
             </Alert>
           )}
           {b.covers_pending_withdrawals === false && (
             <Alert tone="error">Solde insuffisant pour les retraits en attente : ils restent en file tant que le compte n’est pas approvisionné.</Alert>
           )}
           <div className="mini-stats">
-            <Stat icon="wallet" label={checkedAt ? `Solde disponible · lu à ${checkedAt}` : 'Solde disponible'}
+            {b.total_minor !== null && (
+              <Stat icon="wallet" label={checkedAt ? `Solde prépayé Plop Plop · lu à ${checkedAt}` : 'Solde prépayé Plop Plop'} value={money(b.total_minor, b.currency)} />
+            )}
+            <Stat icon="wallet" label={b.total_minor === null && checkedAt ? `Disponible pour les retraits automatiques · lu à ${checkedAt}` : 'Disponible pour les retraits automatiques'}
               value={b.available_minor === null ? 'Indisponible' : money(b.available_minor, b.currency)}
               tone={b.covers_pending_withdrawals === false || b.available_minor === null ? 'warning' : undefined} />
-            {b.total_minor !== null && (
-              <Stat icon="wallet" label="Solde total du compte (disponible ou non)" value={money(b.total_minor, b.currency)} />
-            )}
             <Stat icon="withdraw" label={`Retraits en attente (${count(b.pending_withdrawals_count)})`} value={money(b.pending_withdrawals_minor, b.currency)} />
             <Stat icon="users" label="Soldes des joueurs (retirables)" value={money(b.players_balance_minor, b.currency)}
               tone={b.covers_players_balance === false ? 'warning' : undefined} />
