@@ -57,6 +57,8 @@ export type MerchantBalance = {
   checked_at: string | null;
   pending_withdrawals_count: number;
   pending_withdrawals_minor: number;
+  /** Retraits effectués : saisis par le Super Admin et versés par le prestataire (hors retraits en file). */
+  withdrawals_total_minor: number;
   players_balance_minor: number;
   covers_pending_withdrawals: boolean | null;
   covers_players_balance: boolean | null;

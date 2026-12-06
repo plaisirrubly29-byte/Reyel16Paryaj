@@ -323,20 +323,10 @@ class AlertService
         $money = fn (int $minor) => Money::ofMinor($minor, $balance['currency'])->format();
 
         if ($balance['covers_pending_withdrawals'] === false) {
-            $pending = "{$balance['pending_withdrawals_count']} retrait(s) en attente ({$money($balance['pending_withdrawals_minor'])})";
-            // Compte prépayé suffisant mais solde retrait à zéro : c'est Plop Plop qui doit valider le compte retrait,
-            // pas un dépôt qui manque.
-            $prepaidCovers = is_int($balance['total_minor'] ?? null) && $balance['total_minor'] >= $balance['pending_withdrawals_minor'];
-
-            return [$prepaidCovers
-                ? $this->alert('merchant_balance_low', 'warning', 'Paiements',
-                    'Retraits en attente de validation Plop Plop',
-                    "{$pending} : le compte retrait Reyel16 n'est pas encore validé par Plop Plop.",
-                    '/admin')
-                : $this->alert('merchant_balance_low', 'critical', 'Paiements',
-                    'Compte prépayé Plop Plop insuffisant',
-                    "{$pending} : approvisionner le compte prépayé Plop Plop.",
-                    '/admin/payments')];
+            return [$this->alert('merchant_balance_low', 'critical', 'Paiements',
+                'Compte prépayé Plop Plop insuffisant',
+                "{$balance['pending_withdrawals_count']} retrait(s) en attente ({$money($balance['pending_withdrawals_minor'])}) : approvisionner le compte prépayé Plop Plop.",
+                '/admin/payments')];
         }
         if ($balance['status'] === 'unavailable' && $balance['withdrawals_enabled']) {
             return [$this->alert('merchant_balance_unavailable', 'warning', 'Paiements',

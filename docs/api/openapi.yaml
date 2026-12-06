@@ -1712,6 +1712,7 @@ paths:
                               net_deposits_minor: { type: integer, description: Dépôts - retraits }
                               pending_withdrawals_count: { type: integer, description: "Retraits demandés, pas encore versés (maintenant)" }
                               pending_withdrawals_minor: { type: integer }
+                      withdrawals_total_minor: { type: integer, description: "Retraits effectués : saisis par le Super Admin (hors plateforme) et versés par le prestataire" }
                               deposits_daily_minor: { $ref: "#/components/schemas/DailySeries" }
                       catalogue:
                         type: object
