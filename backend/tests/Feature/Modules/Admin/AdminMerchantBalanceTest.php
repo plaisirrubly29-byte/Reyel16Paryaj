@@ -33,6 +33,8 @@ class AdminMerchantBalanceTest extends TestCase
 
     private int $authStatus = 200;
 
+    private mixed $merchantTotal = 71877;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -57,7 +59,7 @@ class AdminMerchantBalanceTest extends TestCase
                 '/api/marchand/balance' => ++$this->balanceCalls && $request->header('X-Authorization') !== ['Bearer jeton-marchand']
                     ? Http::response(['success' => false, 'message' => "Jeton d'authentification manquant.", 'error_code' => 'MISSING_BEARER'], 401)
                     : ($this->balanceStatus === 200
-                    ? Http::response(['success' => true, 'data' => ['balance' => 71877, 'available_balance' => $this->merchantBalance, 'currency' => 'HTG']])
+                    ? Http::response(['success' => true, 'data' => ['balance' => $this->merchantTotal, 'available_balance' => $this->merchantBalance, 'currency' => 'HTG']])
                     : Http::response(['success' => false], $this->balanceStatus)),
                 default => Http::response([], 404),
             };
@@ -165,14 +167,29 @@ class AdminMerchantBalanceTest extends TestCase
         $this->assertSame(0, $this->balanceCalls);
     }
 
-    public function test_an_insufficient_balance_raises_a_critical_alert_for_the_super_admin_only(): void
+    public function test_a_zero_withdrawal_balance_with_enough_prepaid_funds_points_to_plop_plop_validation(): void
+    {
+        $this->merchantBalance = 0;
+        $this->pendingWithdrawal(User::factory()->create(), 250_00);
+
+        $alert = collect($this->actingAsVerifiedAdmin($this->admin)->getJson('/api/v1/admin/alerts')->assertOk()->json('data'))
+            ->firstWhere('key', 'merchant_balance_low');
+
+        $this->assertSame('warning', $alert['severity']);
+        $this->assertSame('Retraits en attente de validation Plop Plop', $alert['title']);
+        $this->assertStringNotContainsString('approvisionner', $alert['detail']);
+    }
+
+    public function test_an_insufficient_prepaid_account_raises_a_critical_alert_for_the_super_admin_only(): void
     {
         $this->merchantBalance = 100;
+        $this->merchantTotal = 100;
         $this->pendingWithdrawal(User::factory()->create(), 250_00);
 
         $alerts = collect($this->actingAsVerifiedAdmin($this->admin)->getJson('/api/v1/admin/alerts')->assertOk()->json('data'));
         $alert = $alerts->firstWhere('key', 'merchant_balance_low');
         $this->assertSame('critical', $alert['severity']);
+        $this->assertSame('Compte prépayé Plop Plop insuffisant', $alert['title']);
 
         $finance = User::factory()->withRole(RoleSlug::Finance)->create();
         $financeAlerts = collect($this->actingAsVerifiedAdmin($finance)->getJson('/api/v1/admin/alerts')->assertOk()->json('data'));

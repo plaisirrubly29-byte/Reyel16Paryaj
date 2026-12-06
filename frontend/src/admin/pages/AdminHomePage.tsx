@@ -190,69 +190,46 @@ function Panel({ title, subtitle, action, children, className }: { title: string
 }
 
 /**
- * Portefeuille marchand Plop Plop (compte prépayé d'où partent les retraits des joueurs), réservé au Super Admin :
- * solde lu chez le prestataire, comparé aux retraits en attente et à l'ensemble des soldes des joueurs.
+ * Portefeuille marchand Plop Plop, réservé au Super Admin : trois chiffres simples, sans détail technique.
+ * - Compte prépayé : solde du compte prépayé Plop Plop (champ balance de l'API).
+ * - Retraits en attente : demandes des joueurs pas encore versées.
+ * - Solde Retrait Reyel16 : montant que Plop Plop autorise pour les retraits automatiques (available_balance),
+ *   à zéro tant que Plop Plop n'a pas validé le compte retrait.
  */
 function MerchantBalancePanel() {
   const balance = useMerchantBalance(true);
   const b = balance.data;
+  const unreadable = b?.status === 'unavailable';
   const checkedAt = b?.checked_at ? new Date(b.checked_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null;
+  const value = (minor: number | null | undefined) => (minor === null || minor === undefined ? '—' : money(minor, b?.currency ?? 'HTG'));
 
   return (
     <Panel
-      title="Portefeuille marchand"
-      subtitle={`Compte prépayé ${b?.provider_label ?? 'Plop Plop'} qui verse les gains retirés par les joueurs`}
+      title="Portefeuille Plop Plop"
+      subtitle={checkedAt ? `Mis à jour à ${checkedAt}` : undefined}
       className="span-3"
       action={
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => balance.refresh.mutate()} disabled={balance.refresh.isPending || !b || b.status === 'not_configured'}>
-          <Icon name="refresh" size={16} /> Relire le solde
+          <Icon name="refresh" size={16} /> Actualiser
         </button>
       }
     >
       <ErrorAlert error={balance.error ?? balance.refresh.error} onRetry={() => balance.refetch()} />
       {balance.isPending && <div className="table-state"><Spinner /></div>}
-      {b?.status === 'not_configured' && (
-        <p className="dash-panel-empty">Aucun prestataire de retrait n’est activé : configurez Plop Plop (identifiants marchands) pour suivre son solde ici.</p>
-      )}
+      {b?.status === 'not_configured' && <p className="dash-panel-empty">Plop Plop n’est pas encore connecté.</p>}
       {b && b.status !== 'not_configured' && (
-        <>
-          {b.status === 'unavailable' && (
-            <Alert tone="warning">
-              Solde illisible : Plop Plop ne répond pas ou refuse l’authentification marchande. Vérifiez les identifiants du compte marchand.
-              {b.error && <><br /><strong>Réponse de Plop Plop :</strong> <span className="mono">{b.error}</span></>}
-            </Alert>
-          )}
-          {b.last_payout_issue && b.pending_withdrawals_count > 0 && (
-            <Alert tone="warning">
-              Retraits en attente non versés. Dernier essai{b.last_payout_issue.at ? ` (${relativeTime(b.last_payout_issue.at)})` : ''} :{' '}
-              <span className="mono">{b.last_payout_issue.reason}</span>
-            </Alert>
-          )}
-          {b.total_minor !== null && b.available_minor !== null && b.total_minor > b.available_minor && (
-            <Alert tone="info">
-              Plop Plop ne déclare que {money(b.available_minor, b.currency)} utilisables par l’API pour les retraits automatiques, sur un solde prépayé de {money(b.total_minor, b.currency)} : les retraits sont versés dans cette limite. Pour lever l’écart, contactez le support Plop Plop.
-            </Alert>
-          )}
-          {b.covers_pending_withdrawals === false && (
-            <Alert tone="error">Solde insuffisant pour les retraits en attente : ils restent en file tant que le compte n’est pas approvisionné.</Alert>
-          )}
-          <div className="mini-stats">
-            {b.total_minor !== null && (
-              <Stat icon="wallet" label={checkedAt ? `Solde prépayé Plop Plop · lu à ${checkedAt}` : 'Solde prépayé Plop Plop'} value={money(b.total_minor, b.currency)} />
-            )}
-            <Stat icon="wallet" label={b.total_minor === null && checkedAt ? `Disponible pour les retraits automatiques · lu à ${checkedAt}` : 'Disponible pour les retraits automatiques'}
-              value={b.available_minor === null ? 'Indisponible' : money(b.available_minor, b.currency)}
-              tone={b.covers_pending_withdrawals === false || b.available_minor === null ? 'warning' : undefined} />
-            <Stat icon="withdraw" label={`Retraits en attente (${count(b.pending_withdrawals_count)})`} value={money(b.pending_withdrawals_minor, b.currency)} />
-            <Stat icon="users" label="Soldes des joueurs (retirables)" value={money(b.players_balance_minor, b.currency)}
-              tone={b.covers_players_balance === false ? 'warning' : undefined} />
-            <Stat icon="scale" label="Marge après retraits en attente"
-              value={b.available_minor === null ? '—' : formatMoney({ minor: b.available_minor - b.pending_withdrawals_minor, currency: b.currency }, 'fr-FR', { signed: true })}
-              tone={b.covers_pending_withdrawals === false ? 'warning' : undefined} />
-          </div>
-          {!b.withdrawals_enabled && <p className="muted">Les retraits automatiques sont actuellement fermés (PAYMENTS_WITHDRAWALS_ENABLED).</p>}
-        </>
+        <div className="kpi-grid kpi-grid-3">
+          <Kpi icon="wallet" label="Compte prépayé" value={unreadable ? '—' : value(b.total_minor ?? b.available_minor)}
+            definition="Solde du compte prépayé Plop Plop, identique à celui affiché dans l'espace marchand Plop Plop." />
+          <Kpi icon="withdraw" label="Retraits en attente" value={value(b.pending_withdrawals_minor)}
+            definition="Gains demandés par les joueurs et pas encore versés sur leur MonCash ou NatCash."
+            hint={plural(b.pending_withdrawals_count, 'demande')} />
+          <Kpi icon="bolt" label="Solde Retrait Reyel16" value={unreadable ? '—' : value(b.available_minor)}
+            definition="Montant que Plop Plop autorise pour verser automatiquement les gains des joueurs. Il reste à zéro tant que Plop Plop n'a pas validé le compte retrait."
+            hint={b.available_minor === 0 ? 'En attente de validation Plop Plop' : undefined} />
+        </div>
       )}
+      {unreadable && <p className="kpi-hint">Connexion à Plop Plop momentanément impossible. Réessayez avec « Actualiser ».</p>}
     </Panel>
   );
 }

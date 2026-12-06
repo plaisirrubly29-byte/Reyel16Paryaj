@@ -536,6 +536,7 @@ p { margin: 0; }
 .attention-item a { margin-left: auto; display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; color: #7a3e06; white-space: nowrap; }
 
 .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.kpi-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .kpi {
   display: flex; flex-direction: column; gap: 0.35rem; padding: 1.1rem 1.15rem 0.9rem; min-width: 0;
   background: var(--surface); border: 1px solid var(--border); border-radius: 16px; color: var(--text);
@@ -915,13 +916,14 @@ p { margin: 0; }
 /* Mise en page selon la largeur réelle du contenu (barre latérale dépliée ou repliée). */
 @container admin-content (max-width: 1080px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dash-grid { grid-template-columns: minmax(0, 1fr); }
   .span-2, .span-3 { grid-column: auto; }
   .dash-grid .breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); column-gap: 2rem; }
   .dash-grid .mini-stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 }
 @container admin-content (max-width: 560px) {
-  .kpi-grid { grid-template-columns: minmax(0, 1fr); }
+  .kpi-grid, .kpi-grid-3 { grid-template-columns: minmax(0, 1fr); }
 }
 /* Tablette et mobile : la barre latérale devient un tiroir. */
 @media (max-width: 900px) {
