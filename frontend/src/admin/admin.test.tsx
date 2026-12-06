@@ -263,15 +263,16 @@ describe('portefeuille marchand (Super Admin)', () => {
     renderApp('/admin');
 
     const panel = (await screen.findByRole('heading', { name: 'Portefeuille marchand' })).closest('section')!;
-    expect(await within(panel).findByText(/1\s000,00/)).toBeInTheDocument();
+    expect(await within(panel).findByText(/1\s000,00/, { selector: 'strong' })).toBeInTheDocument();
     expect(within(panel).getByText(/Solde insuffisant pour les retraits en attente/)).toBeInTheDocument();
     expect(within(panel).getByText(/8\s000,00/)).toBeInTheDocument();
-    expect(within(panel).getByText(/71\s877,00/)).toBeInTheDocument();
-    expect(within(panel).getByText(/pas encore disponibles pour les retraits/)).toBeInTheDocument();
+    expect(within(panel).getByText(/71\s877,00/, { selector: 'strong' })).toBeInTheDocument();
+    expect(within(panel).getByText(/Solde prépayé Plop Plop/)).toBeInTheDocument();
+    expect(within(panel).getByText(/utilisables par l’API pour les retraits automatiques/)).toBeInTheDocument();
 
     await userEvent.click(within(panel).getByRole('button', { name: /Relire le solde/ }));
 
-    expect(await within(panel).findByText(/5\s000,00/)).toBeInTheDocument();
+    expect(await within(panel).findByText(/5\s000,00/, { selector: 'strong' })).toBeInTheDocument();
     expect(within(panel).queryByText(/Solde insuffisant/)).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([u]) => new URL(String(u)).searchParams.get('refresh') === '1')).toBe(true);
   });
