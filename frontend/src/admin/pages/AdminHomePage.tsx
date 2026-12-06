@@ -11,6 +11,7 @@ import { useMe } from '../../features/auth/api/auth';
 import {
   useAlerts,
   useDashboard,
+  useMerchantBalance,
   type AdminAlert,
   type AuditEntry,
   type DailyPoint,
@@ -188,6 +189,57 @@ function Panel({ title, subtitle, action, children, className }: { title: string
   );
 }
 
+/**
+ * Portefeuille marchand Plop Plop (compte prépayé d'où partent les retraits des joueurs), réservé au Super Admin :
+ * solde lu chez le prestataire, comparé aux retraits en attente et à l'ensemble des soldes des joueurs.
+ */
+function MerchantBalancePanel() {
+  const balance = useMerchantBalance(true);
+  const b = balance.data;
+  const checkedAt = b?.checked_at ? new Date(b.checked_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null;
+
+  return (
+    <Panel
+      title="Portefeuille marchand"
+      subtitle={`Compte prépayé ${b?.provider_label ?? 'Plop Plop'} qui verse les gains retirés par les joueurs`}
+      className="span-3"
+      action={
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => balance.refresh.mutate()} disabled={balance.refresh.isPending || !b || b.status === 'not_configured'}>
+          <Icon name="refresh" size={16} /> Relire le solde
+        </button>
+      }
+    >
+      <ErrorAlert error={balance.error ?? balance.refresh.error} onRetry={() => balance.refetch()} />
+      {balance.isPending && <div className="table-state"><Spinner /></div>}
+      {b?.status === 'not_configured' && (
+        <p className="dash-panel-empty">Aucun prestataire de retrait n’est activé : configurez Plop Plop (identifiants marchands) pour suivre son solde ici.</p>
+      )}
+      {b && b.status !== 'not_configured' && (
+        <>
+          {b.status === 'unavailable' && (
+            <Alert tone="warning">Solde illisible : Plop Plop ne répond pas ou refuse l’authentification marchande. Vérifiez les identifiants du compte marchand.</Alert>
+          )}
+          {b.covers_pending_withdrawals === false && (
+            <Alert tone="error">Solde insuffisant pour les retraits en attente : ils restent en file tant que le compte n’est pas approvisionné.</Alert>
+          )}
+          <div className="mini-stats">
+            <Stat icon="wallet" label={checkedAt ? `Solde disponible · lu à ${checkedAt}` : 'Solde disponible'}
+              value={b.available_minor === null ? 'Indisponible' : money(b.available_minor, b.currency)}
+              tone={b.covers_pending_withdrawals === false || b.available_minor === null ? 'warning' : undefined} />
+            <Stat icon="withdraw" label={`Retraits en attente (${count(b.pending_withdrawals_count)})`} value={money(b.pending_withdrawals_minor, b.currency)} />
+            <Stat icon="users" label="Soldes des joueurs (retirables)" value={money(b.players_balance_minor, b.currency)}
+              tone={b.covers_players_balance === false ? 'warning' : undefined} />
+            <Stat icon="scale" label="Marge après retraits en attente"
+              value={b.available_minor === null ? '—' : formatMoney({ minor: b.available_minor - b.pending_withdrawals_minor, currency: b.currency }, 'fr-FR', { signed: true })}
+              tone={b.covers_pending_withdrawals === false ? 'warning' : undefined} />
+          </div>
+          {!b.withdrawals_enabled && <p className="muted">Les retraits automatiques sont actuellement fermés (PAYMENTS_WITHDRAWALS_ENABLED).</p>}
+        </>
+      )}
+    </Panel>
+  );
+}
+
 /** Centre d'alertes : calculées par le serveur sur les données réelles, chacune avec son écran de traitement. */
 function AlertCenter() {
   const alerts = useAlerts();
@@ -279,6 +331,7 @@ export function AdminHomePage() {
   const { data: user } = useMe();
   const permissions = user?.permissions ?? [];
   const canReadAudit = permissions.includes('audit.view');
+  const canSeeMerchantBalance = permissions.includes('payments.merchant_balance');
   const [period, setPeriod] = usePeriod();
   const dashboard = useDashboard(period);
 
@@ -319,6 +372,12 @@ export function AdminHomePage() {
       <div className="dash-grid">
         <AlertCenter />
       </div>
+
+      {canSeeMerchantBalance && (
+        <div className="dash-grid">
+          <MerchantBalancePanel />
+        </div>
+      )}
 
       <div className="dash-toolbar">
         <PeriodPicker key={period.period} value={period} onChange={setPeriod} />

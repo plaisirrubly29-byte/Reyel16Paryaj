@@ -5,6 +5,7 @@ use App\Modules\Admin\Http\Controllers\AdminEventController;
 use App\Modules\Admin\Http\Controllers\AdminKycController;
 use App\Modules\Admin\Http\Controllers\AdminLedgerController;
 use App\Modules\Admin\Http\Controllers\AdminMarketController;
+use App\Modules\Admin\Http\Controllers\AdminMerchantBalanceController;
 use App\Modules\Admin\Http\Controllers\AdminPaymentController;
 use App\Modules\Admin\Http\Controllers\AdminResponsibleGamingController;
 use App\Modules\Admin\Http\Controllers\AdminSettingsController;
@@ -100,6 +101,8 @@ Route::middleware(['auth:sanctum', 'active', 'mfa'])->prefix('admin')->group(fun
     // Journal des transactions des prestataires de paiement et des webhooks reçus (V2-B01).
     Route::get('/payments', [AdminPaymentController::class, 'index'])->middleware('permission:ledger.view');
     Route::get('/payments/{payment}', [AdminPaymentController::class, 'show'])->whereNumber('payment')->middleware('permission:ledger.view');
+    // Solde du portefeuille marchand d'où partent les retraits (Plop Plop), réservé au Super Admin ; ?refresh=1 le relit.
+    Route::get('/merchant-balance', [AdminMerchantBalanceController::class, 'show'])->middleware(['permission:payments.merchant_balance', 'throttle:30,1']);
     Route::get('/finance/corrections', [FinanceCorrectionController::class, 'index'])->middleware('permission:ledger.view');
     Route::get('/finance/corrections/{correction}', [FinanceCorrectionController::class, 'show'])->whereNumber('correction')->middleware('permission:ledger.view');
     Route::post('/finance/corrections', [FinanceCorrectionController::class, 'store'])->middleware(['permission:finance.correct', 'idempotent']);

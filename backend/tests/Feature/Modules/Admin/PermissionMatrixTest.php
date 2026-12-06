@@ -62,7 +62,7 @@ class PermissionMatrixTest extends TestCase
             'dashboard.view', 'events.view', 'markets.suspend', 'events.update', 'odds.override', 'results.enter', 'results.approve', 'settlement.run',
             'settlement.approve', 'users.view', 'users.view_personal_data', 'users.suspend', 'tickets.view', 'tickets.void',
             'tickets.void_approve', 'ledger.view',
-            'finance.correct', 'finance.approve', 'wallet.adjust', 'settings.view', 'settings.update', 'responsible_gaming.view',
+            'finance.correct', 'finance.approve', 'wallet.adjust', 'payments.merchant_balance', 'settings.view', 'settings.update', 'responsible_gaming.view',
             'aml.view', 'audit.view', 'audit.export', 'roles.manage', 'kyc.view', 'kyc.approve', 'kyc.reject',
             'risk.manage', 'agents.view', 'agents.manage', 'commissions.view', 'commissions.manage',
         ],
@@ -139,6 +139,7 @@ class PermissionMatrixTest extends TestCase
             'POST api/v1/admin/finance/corrections/{correction}/reject',
         ],
         'Solde joueur — dépôt / retrait' => ['POST api/v1/admin/users/{user}/wallet/adjustments'],
+        'Portefeuille marchand — consulter le solde' => ['GET api/v1/admin/merchant-balance'],
         'Paramètres' => ['GET api/v1/admin/settings', 'GET api/v1/admin/settings/versions', 'GET api/v1/admin/system'],
         // Même route pour tous les paramètres : risk.manage n'y modifie que le groupe Risque (test de la ligne).
         'Paramètres — plafonds de risque' => ['PUT api/v1/admin/settings'],
@@ -390,6 +391,11 @@ class PermissionMatrixTest extends TestCase
     {
         $this->assertAccess('POST', "users/{$this->player->id}/wallet/adjustments", [self::SUPER_ADMIN]);
         $this->assertSame(0, LedgerEntry::count(), 'Aucune requête sans corps ne doit écrire au ledger.');
+    }
+
+    public function test_row_merchant_wallet_balance_is_reserved_to_super_admin(): void
+    {
+        $this->assertAccess('GET', 'merchant-balance', [self::SUPER_ADMIN]);
     }
 
     public function test_row_finance_correction_is_double_validated_by_super_admin_and_finance(): void
