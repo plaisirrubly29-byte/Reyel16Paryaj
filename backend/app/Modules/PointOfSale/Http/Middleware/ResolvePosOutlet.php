@@ -27,6 +27,11 @@ class ResolvePosOutlet
 
     public function handle(Request $request, Closure $next): Response
     {
+        // Ce middleware passe avant EnsurePosAccount (liste de priorité, bootstrap/app.php) : un joueur ou un admin reçoit
+        // le même 404, mais sans ligne d'audit, sinon n'importe quel compte connecté pourrait remplir l'Audit Log
+        // (revue de sécurité, lot 2). Seul un compte PDV hors de son périmètre est tracé.
+        abort_unless($request->user()?->isPosAccount() === true, 404);
+
         $route = $request->route();
         $requested = $route->parameter('outlet');
         $outlet = $this->access->find($request->user(), is_scalar($requested) ? (string) $requested : '');

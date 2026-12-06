@@ -128,7 +128,9 @@ export function PosManageSessionPage() {
             {s.opening_difference_minor !== null && (
               <><dt>Écart à l’ouverture</dt><dd className={s.opening_alert ? 'text-danger' : undefined}>{money(s.opening_difference_minor, s.currency)}</dd></>
             )}
-            {s.status === 'open' && <><dt>Solde théorique</dt><dd>{money(s.balance_minor, s.currency)}</dd></>}
+            {s.status === 'open' && (
+              <><dt>Solde théorique</dt><dd>{s.balance_hidden ? 'Masqué jusqu’à la fermeture' : money(s.balance_minor, s.currency)}</dd></>
+            )}
             {s.status === 'closed' && (
               <>
                 <dt>Fermée le</dt><dd>{s.closed_at ? dateTime(s.closed_at) : '—'}{s.closed_by && ` par ${s.closed_by.name ?? `n° ${s.closed_by.id}`}`}</dd>
@@ -143,18 +145,25 @@ export function PosManageSessionPage() {
           {s.close_alert && <Alert tone="warning" title="Écart au-delà de la tolérance">L’écart est enregistré et ne peut pas être modifié.</Alert>}
 
           <h3 className="pos-subtitle">Mouvements d’espèces</h3>
-          <DataTable
-            caption="Mouvements de la session"
-            columns={[
-              { key: 'date', header: 'Date', render: (m) => dateTime(m.created_at) },
-              { key: 'type', header: 'Mouvement', render: (m) => MOVEMENT_LABELS[m.type] ?? m.type },
-              { key: 'reference', header: 'Référence', render: (m) => <span className="mono small">{m.reference ?? '—'}</span> },
-              { key: 'amount', header: 'Montant', align: 'right', render: (m) => money(m.amount_minor, m.currency) },
-            ]}
-            rows={s.movements}
-            rowKey={(m) => m.id}
-            empty="Aucun mouvement."
-          />
+          {s.balance_hidden ? (
+            <p className="muted small">
+              C’est votre session de caisse : le solde et les mouvements restent masqués jusqu’à sa fermeture, pour un comptage à
+              l’aveugle.
+            </p>
+          ) : (
+            <DataTable
+              caption="Mouvements de la session"
+              columns={[
+                { key: 'date', header: 'Date', render: (m) => dateTime(m.created_at) },
+                { key: 'type', header: 'Mouvement', render: (m) => MOVEMENT_LABELS[m.type] ?? m.type },
+                { key: 'reference', header: 'Référence', render: (m) => <span className="mono small">{m.reference ?? '—'}</span> },
+                { key: 'amount', header: 'Montant', align: 'right', render: (m) => money(m.amount_minor, m.currency) },
+              ]}
+              rows={s.movements}
+              rowKey={(m) => m.id}
+              empty="Aucun mouvement."
+            />
+          )}
 
           {s.status === 'open' && s.cashier.id !== me?.id && <ForceClose outletId={outlet.id} session={s} />}
           {s.status === 'open' && s.cashier.id === me?.id && <p className="muted small">C’est votre propre session : fermez-la depuis votre caisse.</p>}

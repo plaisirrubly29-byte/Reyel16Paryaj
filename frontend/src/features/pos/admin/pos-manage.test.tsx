@@ -258,10 +258,15 @@ describe('sessions du PDV', { timeout: 15_000 }, () => {
     expect(header(call, 'Idempotency-Key')).toBeTruthy();
   });
 
-  it('sa propre session ouverte : pas de fermeture forcée', async () => {
-    mockApi({ ...base(), [`GET ${O}/sessions/7`]: { status: 200, body: { data: session({ id: '7', status: 'open', cashier: { id: '14', name: 'Paul Admin' }, balance_minor: 0 }) } } });
+  it('sa propre session ouverte : comptage à l’aveugle, pas de fermeture forcée', async () => {
+    // Le serveur ne renvoie ni solde ni mouvements de sa propre session ouverte (revue de sécurité, lot 2).
+    const own = { ...session({ id: '7', status: 'open', cashier: { id: '14', name: 'Paul Admin' }, balance_hidden: true }), movements: undefined };
+    mockApi({ ...base(), [`GET ${O}/sessions/7`]: { status: 200, body: { data: own } } });
     renderApp('/pos/outlets/1/manage/sessions/7');
     expect(await screen.findByText(/C’est votre propre session/, {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.getByText('Masqué jusqu’à la fermeture')).toBeInTheDocument();
+    expect(screen.getByText(/le solde et les mouvements restent masqués/)).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Mouvements de la session' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Fermer la session' })).not.toBeInTheDocument();
   });
 });

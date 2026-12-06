@@ -125,6 +125,22 @@ class PosIsolationTest extends TestCase
         $this->assertSame(0, PosAuditEntry::count());
     }
 
+    public function test_a_player_or_an_admin_gets_the_same_404_without_filling_the_audit(): void
+    {
+        $player = User::factory()->create();
+        $staff = User::factory()->withRole(RoleSlug::SuperAdmin)->create();
+
+        foreach ([$player, $staff] as $user) {
+            $this->app['auth']->forgetGuards();
+            $this->actingAsVerifiedAdmin($user);
+            $this->getJson("/api/v1/pos/outlets/{$this->a1->id}/registers")->assertNotFound();
+            $this->getJson('/api/v1/pos/outlets/999999')->assertNotFound();
+        }
+
+        // Revue de sécurité, lot 2 : sans cela, tout compte connecté pouvait remplir l'Audit Log.
+        $this->assertSame(0, AuditLog::where('action', AuditAction::PosAccessDenied)->count());
+    }
+
     public function test_access_is_lost_immediately(): void
     {
         $this->actingAsVerifiedAdmin($this->adminA)->getJson("/api/v1/pos/outlets/{$this->a2->id}")->assertOk();

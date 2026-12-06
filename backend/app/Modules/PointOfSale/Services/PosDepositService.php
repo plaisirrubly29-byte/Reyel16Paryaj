@@ -44,7 +44,14 @@ class PosDepositService
      */
     public function deposit(User $cashier, PosRegister $register, string $customerToken, int $amountMinor, string $currency): PosCounterOperation
     {
-        $token = PosCustomerToken::read($customerToken, $cashier, $register);
+        try {
+            $token = PosCustomerToken::read($customerToken, $cashier, $register);
+        } catch (ApiException $invalid) {
+            // Jeton falsifié, d'un autre caissier ou d'une autre caisse : refusé avant la porte, mais tracé comme ses refus.
+            $this->gate->traceRefusal($cashier, $register, PosOperation::Deposit, $amountMinor, $invalid->errorCode);
+
+            throw $invalid;
+        }
         $customer = null;
 
         try {

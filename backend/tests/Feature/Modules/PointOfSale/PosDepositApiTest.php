@@ -320,6 +320,62 @@ class PosDepositApiTest extends TestCase
         $this->assertSame(0, LedgerEntry::count());
     }
 
+    public function test_a_forged_or_foreign_token_is_refused_and_traced(): void
+    {
+        $foreign = Crypt::encryptString(json_encode(['c' => $this->player->id, 'u' => $this->admin->id, 'r' => $this->register->id,
+            'e' => now()->addMinutes(5)->getTimestamp(), 'n' => (string) Str::uuid()], JSON_THROW_ON_ERROR));
+
+        $this->deposit('faux-jeton', 1_000_00)->assertStatus(422)->assertJsonPath('error.code', 'customer_token_invalid');
+        $this->deposit($foreign, 1_000_00)->assertStatus(422)->assertJsonPath('error.code', 'customer_token_invalid');
+
+        // Revue de sécurité, lot 2 : chaque tentative laisse une trace visible de l'Admin du PDV.
+        $refused = AuditLog::where('action', AuditAction::PosOperationRefused)->orderBy('id')->get();
+        $this->assertCount(2, $refused);
+        $this->assertSame('customer_token_invalid', $refused[0]->metadata['code']);
+        $this->assertSame('deposit', $refused[0]->metadata['operation']);
+        $this->assertSame($this->cashier->id, $refused[0]->actor_id);
+        $this->assertSame(0, LedgerEntry::count());
+    }
+
+    public function test_a_suspension_during_the_request_wins(): void
+    {
+        $token = $this->token();
+
+        // Le compte chargé au début de la requête est encore « actif » ; la base dit « suspendu » (revue de sécurité, lot 2).
+        $stale = User::findOrFail($this->cashier->id);
+        User::whereKey($this->cashier->id)->update(['status' => 'suspended']);
+
+        try {
+            app(PosDepositService::class)->deposit($stale, $this->register, $token, 1_000_00, 'HTG');
+            $this->fail('Le dépôt d’un compte suspendu doit être refusé.');
+        } catch (ApiException $e) {
+            $this->assertSame('not_assigned', $e->errorCode);
+        }
+
+        $this->assertSame(0, LedgerEntry::count());
+        $this->assertSame(0, PosCounterOperation::count());
+    }
+
+    public function test_the_outlet_admin_audit_hides_internal_ids(): void
+    {
+        $this->deposit($this->token(), 1_000_00)->assertCreated();
+
+        $raw = AuditLog::where('action', AuditAction::PosDeposit)->sole();
+        $this->assertSame($this->player->id, $raw->after['customer_id']); // l'audit complet (Super Admin) les garde
+
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $entries = $this->actingAsVerifiedAdmin($this->admin)->getJson("/api/v1/pos/outlets/{$this->outlet->id}/audit-logs")
+            ->assertOk()->json('data');
+        $deposit = collect($entries)->firstWhere('action', 'pos.deposit');
+
+        $this->assertNotNull($deposit);
+        $this->assertSame(100_000, $deposit['after']['amount_minor']);
+        foreach (['customer_id', 'ledger_entry_id', 'wallet_id'] as $key) {
+            $this->assertArrayNotHasKey($key, $deposit['after']);
+        }
+    }
+
     // ---------------------------------------------------------------- Aides
 
     private function lookup(string $phone): TestResponse
