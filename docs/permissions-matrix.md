@@ -32,6 +32,7 @@ Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · �
 | Utilisateur — limiter sa mise maximale (motif) | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ❌ |
 | Tickets et exposition — consulter | ✅ | 👁 | 👁 | 👁 | 👁 | 👁 | ❌ |
 | Ticket — annuler (motif ; mise rendue, gain repris) | 2️⃣ | 2️⃣ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Ticket — imprimer une copie de vérification, non encaissable (motif, format) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Ledger / rapprochement / transactions des prestataires de paiement — consulter | 👁 | ❌ | ✅ | ❌ | 👁 | ❌ | ❌ |
 | Correction financière | 2️⃣ | ❌ | 2️⃣ | ❌ | ❌ | ❌ | ❌ |
 | Solde joueur — dépôt / retrait reçu hors plateforme (motif) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |

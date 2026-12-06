@@ -57,6 +57,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'result.correction_approved': 'Correction de résultat validée',
   'result.correction_rejected': 'Correction de résultat refusée',
   'settings.updated': 'Paramètres modifiés',
+  'ticket.copy_printed': 'Copie de vérification imprimée',
   'aml.alert_reviewed': 'Alerte AML traitée',
   'complaint.replied': 'Réponse à une réclamation',
   'complaint.note_added': 'Note interne sur une réclamation',

@@ -61,7 +61,7 @@ class PermissionMatrixTest extends TestCase
         self::SUPER_ADMIN => [
             'dashboard.view', 'events.view', 'markets.suspend', 'events.update', 'odds.override', 'results.enter', 'results.approve', 'settlement.run',
             'settlement.approve', 'users.view', 'users.view_personal_data', 'users.suspend', 'tickets.view', 'tickets.void',
-            'tickets.void_approve', 'ledger.view',
+            'tickets.void_approve', 'tickets.print_copy', 'ledger.view',
             'finance.correct', 'finance.approve', 'wallet.adjust', 'settings.view', 'settings.update', 'responsible_gaming.view',
             'aml.view', 'audit.view', 'audit.export', 'roles.manage', 'kyc.view', 'kyc.approve', 'kyc.reject',
             'risk.manage', 'agents.view', 'agents.manage', 'commissions.view', 'commissions.manage',
@@ -134,6 +134,7 @@ class PermissionMatrixTest extends TestCase
             'POST api/v1/admin/tickets/{ticket}/void', 'POST api/v1/admin/ticket-voids/{ticketVoid}/approve',
             'POST api/v1/admin/ticket-voids/{ticketVoid}/reject',
         ],
+        'Ticket — imprimer une copie de vérification' => ['POST api/v1/admin/tickets/{ticket}/verification-copies'],
         'Ledger / rapprochement — consulter' => [
             'GET api/v1/admin/ledger', 'GET api/v1/admin/finance/reconciliation', 'GET api/v1/admin/finance/corrections',
             'GET api/v1/admin/finance/corrections/{correction}', 'GET api/v1/admin/users/{user}/wallet',
@@ -302,6 +303,12 @@ class PermissionMatrixTest extends TestCase
         $this->assertAccess('POST', 'tickets/'.self::MISSING.'/void', $allowed);
         $this->assertAccess('POST', 'ticket-voids/'.self::MISSING.'/approve', $allowed);
         $this->assertAccess('POST', 'ticket-voids/'.self::MISSING.'/reject', $allowed);
+    }
+
+    /** Copie de vérification non encaissable : Super Admin seul (TicketVerificationCopyApiTest). */
+    public function test_row_ticket_verification_copy_is_printed_by_super_admin_only(): void
+    {
+        $this->assertAccess('POST', 'tickets/'.self::MISSING.'/verification-copies', [self::SUPER_ADMIN]);
     }
 
     /** Double validation (demandeur ≠ validateur) : ResultCorrectionApiTest. */

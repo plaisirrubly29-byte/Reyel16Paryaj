@@ -151,7 +151,60 @@ export function useRequestTicketVoid(ticketId: string) {
   });
 }
 
-export type TicketVoidDecision = { decision: 'approve' | 'reject'; reason: string; idempotencyKey: string };
+/** Papier d'une copie de vérification : A4 (par défaut), rouleau thermique 80 mm ou 58 mm. */
+export type VerificationCopyFormat = 'a4' | '80mm' | '58mm';
+
+/**
+ * Contenu d'une copie de vérification, non encaissable (POST /admin/tickets/{id}/verification-copies). Liste fermée
+ * de champs : jamais de code de vérification ni de QR de paiement. Joueur : nom et compte masqué.
+ */
+export type VerificationCopyTicket = {
+  reference: string;
+  type: 'single' | 'multiple';
+  status: TicketStatus;
+  live: boolean;
+  placed_at: string;
+  settled_at: string | null;
+  stake: Money;
+  total_odds: string;
+  potential_payout: Money;
+  payout: Money | null;
+  rules_version: string;
+  player: { name: string | null; account: string };
+  selections: {
+    event: { name: string; starts_at: string };
+    market: { name: string; line: string | null };
+    selection: { label: string; name: string };
+    odds: string;
+    status: SelectionStatus;
+  }[];
+  /** Paiement au comptoir (Points de vente, V2-H17) ; null tant qu'il n'existe pas. */
+  counter_payment: { paid_at: string; register: string; cashier: string } | null;
+};
+
+export type VerificationCopy = {
+  copy: {
+    id: string;
+    number: number;
+    format: VerificationCopyFormat;
+    reason: string;
+    printed_by: { id: string; name: string | null };
+    printed_at: string;
+  };
+  ticket: VerificationCopyTicket;
+};
+
+/** Imprimer une copie de vérification (tickets.print_copy) : motif et format, enregistrée et auditée par le serveur. */
+export function usePrintVerificationCopy(ticketId: string) {
+  return useMutation({
+    mutationFn: async ({ format, reason, idempotencyKey }: { format: VerificationCopyFormat; reason: string; idempotencyKey: string }) =>
+      (await api<Envelope<VerificationCopy>>(`/admin/tickets/${encodeURIComponent(ticketId)}/verification-copies`, {
+        method: 'POST', body: { format, reason }, idempotencyKey,
+      })).data,
+  });
+}
+
+export type TicketVoidDecision ={ decision: 'approve' | 'reject'; reason: string; idempotencyKey: string };
 
 /** Valider (tickets.void_approve, jamais le demandeur) ou refuser / retirer une demande d'annulation, avec motif. */
 export function useDecideTicketVoid(voidId: string) {
