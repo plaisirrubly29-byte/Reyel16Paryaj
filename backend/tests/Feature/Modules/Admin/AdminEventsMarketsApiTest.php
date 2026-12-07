@@ -105,6 +105,7 @@ class AdminEventsMarketsApiTest extends TestCase
 
     public function test_an_admin_without_verified_mfa_has_no_access(): void
     {
+        config(['identity.mfa.admin_required' => true]);
         $this->actingAs($this->admin(RoleSlug::Operations))
             ->getJson('/api/v1/admin/events')
             ->assertForbidden()

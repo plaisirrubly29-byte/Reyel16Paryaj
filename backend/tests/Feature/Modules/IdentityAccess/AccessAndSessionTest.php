@@ -120,6 +120,7 @@ class AccessAndSessionTest extends TestCase
 
     public function test_an_idle_admin_must_enter_a_new_mfa_code_after_30_minutes(): void
     {
+        config(['identity.mfa.admin_required' => true]);
         $admin = $this->admin(RoleSlug::Compliance);
         $this->login($admin);
         $this->verifyMfa($admin);

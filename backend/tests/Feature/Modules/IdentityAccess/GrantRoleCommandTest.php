@@ -36,10 +36,11 @@ class GrantRoleCommandTest extends TestCase
         $this->assertNull($log->actor_id);
         $this->assertSame(['source' => 'console'], $log->metadata);
 
-        // Le mot de passe choisi par la personne ne change pas ; le MFA est exigé avant l'administration.
+        // Le mot de passe choisi par la personne ne change pas ; il suffit pour entrer dans l'administration
+        // (MFA non exigé par défaut).
         $this->withHeader('Origin', 'http://localhost:5173')
             ->postJson('/api/v1/auth/login', ['phone' => '34123456', 'password' => 'motdepasse123'])->assertOk();
-        $this->getJson('/api/v1/admin/users')->assertForbidden()->assertJsonPath('error.code', 'mfa_setup_required');
+        $this->getJson('/api/v1/admin/users')->assertOk();
     }
 
     public function test_it_finds_the_account_by_email(): void

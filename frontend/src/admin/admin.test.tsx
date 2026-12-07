@@ -45,6 +45,18 @@ describe('accès à l\'administration', () => {
     expect(screen.queryByRole('navigation', { name: 'Administration' })).toBeNull();
   });
 
+  it("ouvre l'administration sans code MFA quand l'API ne l'exige pas", async () => {
+    mockApi({
+      'GET /me': { status: 200, body: { data: admin({ mfa: { enabled: false, verified: false, required: false } }) } },
+      'GET /admin/audit-logs': { status: 403, body: { error: { code: 'forbidden', message: 'Action non autorisée.' } } },
+    });
+    renderApp('/admin');
+
+    expect(await screen.findByRole('heading', { name: "Vue d'ensemble" })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Commencer' })).toBeNull();
+    expect(screen.queryByLabelText('Code de vérification')).toBeNull();
+  });
+
   it("impose l'activation du MFA, affiche le QR code puis les codes de secours", async () => {
     let enabled = false;
     mockApi({

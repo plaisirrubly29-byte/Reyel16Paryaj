@@ -103,7 +103,7 @@ Les codes métier sont listés ici au fur et à mesure de leur création :
 | 422 | `invalid_credentials` | Identity | Email ou mot de passe incorrect (même réponse si le compte n'existe pas) |
 | 423 | `account_suspended` | Identity | Compte suspendu, exclu ou fermé (session fermée) |
 | 422 | `invalid_reset_token` | Identity | Lien de réinitialisation invalide, expiré ou déjà utilisé |
-| 403 | `mfa_setup_required` | Identity | Compte admin sans MFA activé → écran d'activation |
+| 403 | `mfa_setup_required` | Identity | Compte admin sans MFA activé, si `IDENTITY_ADMIN_MFA_REQUIRED=true` → écran d'activation |
 | 403 | `mfa_required` | Identity | MFA activé mais non validé dans cette session → saisir le code |
 | 422 | `invalid_mfa_code` | Identity | Code TOTP ou code de secours invalide / déjà utilisé |
 | 409 | `mfa_already_enabled` | Identity | Le MFA est déjà actif |
