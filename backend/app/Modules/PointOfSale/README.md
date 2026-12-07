@@ -56,6 +56,16 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
   (téléphone exact → prénom, initiale, téléphone masqué, jeton) puis `POST …/registers/{register}/deposits`
   (`customer_token`, `amount_minor`) : espèces + et écriture « dépôt » au ledger (`LedgerService::counterDeposit`),
   mêmes contrôles que le dépôt en ligne (KYC, limites du joueur, AML). Reçu sans solde.
+- V2-H12, 2e partie a : codes de retrait en point de vente (spec § 2.5, G4), `PosWithdrawalCodes`. Code de 10 chiffres
+  renvoyé une seule fois, empreinte HMAC-SHA256 (clé `POS_CODE_KEY`, 32 caractères au moins ; sans elle, aucun code
+  n'est créé ni lu), valable dans le PDV choisi jusqu'à l'expiration des paramètres PDV. Table `pos_withdrawal_codes`
+  rattachée à la transaction du circuit de retrait (`provider = pos`) : montant, joueur et état se lisent sur elle.
+  `POST …/registers/{register}/withdrawal-codes/lookup` (`code`) : conditions du retrait (§ 5.1), interrupteur des
+  retraits (G3), puis nom complet, date de naissance, type de pièce validé au KYC, montant et validation de l'Admin PDV
+  requise ou non. Code faux, d'un autre PDV, expiré, payé ou annulé : même réponse (`withdrawal_code_invalid`), raison
+  dans le journal. 5 codes faux en 15 min sur une caisse : saisie bloquée 15 min (`withdrawal_codes_locked`, 429) et
+  alerte `pos.withdrawal_codes_locked` dans le journal du PDV. Création du retrait, paiement et remise en
+  portefeuille : 1re partie (circuit de Rubly) et 2e partie b.
 - V2-H20 : journal des opérations au guichet pour le Super Admin, `GET /admin/pos/operations` (`pos.view`, lecture
   seule ; filtres PDV, caisse, caissier, type, référence, dates incluses) : opérations réussies seulement, sans clé
   d'idempotence ni empreinte ; les refus restent dans l'Audit Log. Écrans : `frontend/src/admin/pos/` (section

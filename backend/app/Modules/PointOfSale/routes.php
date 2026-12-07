@@ -13,6 +13,7 @@ use App\Modules\PointOfSale\Http\Controllers\PosOperationController;
 use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\PosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
+use App\Modules\PointOfSale\Http\Controllers\PosWithdrawalController;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosAccount;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosEnabled;
 use App\Modules\PointOfSale\Http\Middleware\ResolvePosOutlet;
@@ -100,6 +101,9 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
             // Dépôt au guichet (V2-H11) : recherche du compte par téléphone (jeton), puis dépôt. Limite de débit par compte.
             Route::post('/registers/{register}/customers/lookup', [PosDepositController::class, 'lookup'])->middleware('throttle:pos-operations');
             Route::post('/registers/{register}/deposits', [PosDepositController::class, 'store'])->middleware(['throttle:pos-operations', 'idempotent']);
+            // Retrait en point de vente (V2-H12) : lecture du code dicté par le client, avant le paiement. Limite de débit
+            // par compte, et blocage de la caisse après trop de codes faux (PosWithdrawalCodes).
+            Route::post('/registers/{register}/withdrawal-codes/lookup', [PosWithdrawalController::class, 'lookup'])->middleware('throttle:pos-operations');
         });
 
         // Journal des opérations au guichet de ce PDV, pour son Admin (V2-H21) : lecture seule, opérations réussies.

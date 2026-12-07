@@ -339,7 +339,9 @@ class PosOperationGateTest extends TestCase
 
         $this->operate();
 
-        foreach (['UPDATE pos_counter_operations SET amount_minor = 1', 'DELETE FROM pos_counter_operations', 'TRUNCATE pos_counter_operations'] as $statement) {
+        // CASCADE, comme AppendOnlyTruncateTest : la table est référencée (codes de retrait, V2-H12) ; même en cascade, le
+        // déclencheur refuse tout.
+        foreach (['UPDATE pos_counter_operations SET amount_minor = 1', 'DELETE FROM pos_counter_operations', 'TRUNCATE pos_counter_operations CASCADE'] as $statement) {
             try {
                 DB::transaction(fn () => DB::statement($statement));
                 $this->fail("Accepté : {$statement}");

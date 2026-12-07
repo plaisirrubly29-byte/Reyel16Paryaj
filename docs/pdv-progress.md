@@ -52,7 +52,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | `feature/pdv-h09-sessions` | ✅ Commitée (bd83a54) |
 | V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | `feature/pdv-h10-autorisation` | ✅ Commitée (8e940a3) |
 | V2-H11 | Dépôt au guichet | H10 | `feature/pdv-h11-depot` | ✅ Commitée (313d597) |
-| V2-H12 | Retrait en point de vente par code (§ 2.5) | H10 | | ⏳ |
+| V2-H12 | Retrait en point de vente par code (§ 2.5) | H10 | `feature/pdv-h12-retrait-code` | 🔄 2e partie a (codes, lecture au guichet, anti-essais) ; 1re partie (circuit de Rubly) en attente de son accord, puis 2e partie b (paiement) |
 | V2-H13 | Écran joueur « Retrait en point de vente » | H12, décision avec Rubly | | ⏳ |
 | V2-H14 | Adaptation du module des paris (vente au nom d'un PDV) | H10, accord de Rubly | | ⏳ |
 | V2-H15 | Pari au guichet, QR code | H14 | | ⏳ |
@@ -212,3 +212,11 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   la fusion). Ticket de test masqué sur un PDV fermé définitivement. Tickets de pari (QR code) après H14 et H15.
 - **05/12** — Reçu de dépôt au choix du client (décision de Benginio) : jamais d'impression automatique, bouton
   « Imprimer un reçu (si le client le demande) » ; règle ajoutée à la spécification.
+- **08/12** — V2-H12, 2e partie a (branche partie de `feature/pdv-h16-impression`), validée par Benginio : tout ce qui
+  vit dans le module PDV, sans toucher au circuit de retrait de Rubly (1re partie, proposition en attente). Code de
+  10 chiffres (dictable, clavier du POS H10), empreinte HMAC-SHA256 avec `POS_CODE_KEY` (G4) ; codes faux comptés dans
+  le journal du PDV (permanent), sous verrou de la caisse ; une seule réponse pour tout code inutilisable. Le test du
+  journal des opérations vide la table avec CASCADE, comme `AppendOnlyTruncateTest` : elle est maintenant référencée.
+  Constat hors PDV : `ESCAPE ''` dans les recherches de l'administration (`UserSearch`, `AdminSupervisionController`,
+  `AdminEventController`) fait échouer la requête sous PostgreSQL (SQLSTATE HY093) ; non couvert par la CI
+  (`PermissionMatrixTest` y tourne sur SQLite). À signaler à Rubly.
