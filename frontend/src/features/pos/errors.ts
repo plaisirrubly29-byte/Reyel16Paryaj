@@ -1,7 +1,7 @@
 import { ApiError } from '../../shared/api/client';
 
 /**
- * Messages du guichet pour les refus de l'API (codes stables, V2-H09 à V2-H11). Le caissier lit une phrase simple et
+ * Messages du guichet pour les refus de l'API (codes stables, V2-H09 à V2-H12). Le caissier lit une phrase simple et
  * sait quoi faire ; un code inconnu garde le message du serveur.
  */
 const MESSAGES: Record<string, { title: string; text: string }> = {
@@ -24,18 +24,25 @@ const MESSAGES: Record<string, { title: string; text: string }> = {
   customer_token_expired: { title: 'Recherche expirée', text: 'La recherche a expiré. Recherchez à nouveau le compte du client.' },
   kyc_required: { title: 'Identité non vérifiée', text: 'Au-delà de ce montant, le client doit d’abord faire vérifier son identité depuis son compte.' },
   deposit_limit_exceeded: { title: 'Limite de dépôt atteinte', text: 'Ce dépôt dépasse la limite de dépôt choisie par le client. Proposez un montant plus faible.' },
+  withdrawal_code_invalid: { title: 'Code invalide ou expiré', text: 'Vérifiez le code avec le client. Un code ne sert qu’une fois, dans le point de vente choisi par le client, avant son expiration.' },
+  withdrawal_codes_locked: { title: 'Saisie des codes bloquée', text: '' }, // texte du serveur : il donne l'heure de fin du blocage
+  withdrawals_suspended: { title: 'Retraits suspendus', text: 'Les retraits sont suspendus sur la plateforme. Aucun retrait ne peut être payé pour le moment.' },
+  withdrawal_codes_unavailable: { title: 'Retrait indisponible', text: 'Le retrait en point de vente n’est pas disponible pour le moment. Prévenez l’Admin du point de vente.' },
   idempotency_key_reused: { title: 'Opération déjà envoyée', text: 'Une opération a déjà été enregistrée avec d’autres valeurs. Vérifiez-la avant de recommencer.' },
   idempotency_request_in_progress: { title: 'Opération en cours', text: 'Le serveur traite encore cette opération. Attendez quelques secondes, puis réessayez : elle ne sera pas comptée deux fois.' },
   too_many_requests: { title: 'Trop d’opérations', text: 'Trop d’opérations en peu de temps sur ce compte. Attendez une minute.' },
   network_error: { title: 'Connexion impossible', text: 'Le serveur ne répond pas. Vérifiez la connexion, puis réessayez : l’opération ne sera pas comptée deux fois.' },
 };
 
-export function posErrorMessage(error: unknown): { title: string; text: string; code: string } {
+export type PosMessages = Record<string, { title: string; text: string }>;
+
+/** @param overrides messages propres à un écran (ex. « customer_unavailable » au retrait, différent du dépôt) */
+export function posErrorMessage(error: unknown, overrides: PosMessages = {}): { title: string; text: string; code: string } {
   const apiError = error instanceof ApiError ? error : null;
   const code = apiError?.code ?? 'unknown';
-  const known = MESSAGES[code];
+  const known = overrides[code] ?? MESSAGES[code];
 
-  if (known) return { ...known, code };
+  if (known) return { ...known, text: known.text || (apiError?.message ?? ''), code };
   if (code === 'validation_failed') return { title: 'Vérifiez la saisie', text: Object.values(apiError!.fieldErrors)[0] ?? apiError!.message, code };
   if (apiError && apiError.status >= 500) {
     return { title: 'Réponse du serveur incomplète', text: 'Le serveur n’a pas pu confirmer l’opération. Réessayez : elle ne sera pas comptée deux fois.', code };

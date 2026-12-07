@@ -404,9 +404,118 @@ describe('dépôt au guichet', () => {
   });
 });
 
+describe('retrait au guichet (lecture du code)', () => {
+  const withdrawalRegister = () => register({ operations: ['deposit', 'withdrawal', 'view'] });
+  const check = (extra: Record<string, unknown> = {}) => ({
+    reference: 'wd_abc123', amount_minor: 150_000, currency: 'HTG',
+    customer: { full_name: 'Marie Dupont', birth_date: '1990-01-31' },
+    document: { type: 'cin', label: 'Carte d’identification nationale (CIN)' },
+    expires_at: '2026-12-09T14:00:00+00:00', approval_required: false, ...extra,
+  });
+
+  async function readCode(digits = '0123456789') {
+    await keypad('Code de retrait', digits);
+    await userEvent.click(screen.getByRole('button', { name: 'Lire le code' }));
+  }
+
+  it('propose le retrait seulement s’il est permis', async () => {
+    mockApi(base({ register: withdrawalRegister() }));
+    renderApp(R);
+    expect(await screen.findByRole('link', { name: 'Retrait' })).toBeInTheDocument();
+  });
+
+  it('sans la permission « Retrait », pas de bouton', async () => {
+    mockApi(base());
+    renderApp(R);
+    expect(await screen.findByRole('link', { name: 'Dépôt' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Retrait' })).toBeNull();
+  });
+
+  it('lit le code (zéro en tête gardé) et montre ce qu’il faut vérifier sur la pièce, sans payer', async () => {
+    const fetchMock = mockApi({ ...base({ register: withdrawalRegister() }), [`POST ${R}/withdrawal-codes/lookup`]: { status: 200, body: { data: check() } } });
+    renderApp(`${R}/withdrawal`);
+
+    await keypad('Code de retrait', '0123456789');
+    expect(text(screen.getByLabelText('Code saisi', { selector: 'output' }))).toBe('012 345 6789');
+    await userEvent.click(screen.getByRole('button', { name: 'Lire le code' }));
+
+    const panel = await screen.findByRole('region', { name: 'Vérification du retrait' });
+    expect(text(panel)).toContain('1 500,00');
+    expect(within(panel).getByText('Marie Dupont')).toBeInTheDocument();
+    expect(within(panel).getByText('31/01/1990')).toBeInTheDocument();
+    expect(within(panel).getAllByText(/Carte d’identification nationale \(CIN\)/).length).toBeGreaterThan(0);
+    expect(within(panel).queryByText('Validation de l’Admin PDV nécessaire')).toBeNull();
+    expect(within(panel).getByRole('button', { name: 'Payer le retrait' })).toBeDisabled();
+
+    const calls = posts(fetchMock, '/withdrawal-codes/lookup');
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(String(calls[0][1]!.body))).toEqual({ code: '0123456789' });
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1); // rien d'autre n'est envoyé
+  });
+
+  it('annonce la validation de l’Admin PDV au-delà du seuil', async () => {
+    mockApi({ ...base({ register: withdrawalRegister() }), [`POST ${R}/withdrawal-codes/lookup`]: { status: 200, body: { data: check({ approval_required: true }) } } });
+    renderApp(`${R}/withdrawal`);
+    await readCode();
+    expect(await screen.findByText('Validation de l’Admin PDV nécessaire')).toBeInTheDocument();
+  });
+
+  it('« Lire un autre code » repart d’un code vide', async () => {
+    mockApi({ ...base({ register: withdrawalRegister() }), [`POST ${R}/withdrawal-codes/lookup`]: { status: 200, body: { data: check() } } });
+    renderApp(`${R}/withdrawal`);
+    await readCode();
+    await userEvent.click(await screen.findByRole('button', { name: 'Lire un autre code' }));
+    expect(text(await screen.findByLabelText('Code saisi', { selector: 'output' }))).toBe('··· ··· ····');
+    expect(screen.getByRole('button', { name: 'Lire le code' })).toBeDisabled();
+  });
+
+  it('code invalide : message clair, aucune fiche', async () => {
+    mockApi({ ...base({ register: withdrawalRegister() }), [`POST ${R}/withdrawal-codes/lookup`]: refusal(422, 'withdrawal_code_invalid') });
+    renderApp(`${R}/withdrawal`);
+    await readCode();
+    expect(await screen.findByText('Code invalide ou expiré')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Vérification du retrait' })).toBeNull();
+  });
+
+  it('saisie bloquée : l’heure de fin donnée par le serveur est affichée', async () => {
+    mockApi({ ...base({ register: withdrawalRegister() }), [`POST ${R}/withdrawal-codes/lookup`]: { status: 429, body: { error: {
+      code: 'withdrawal_codes_locked', message: 'Trop de codes faux sur cette caisse : saisie des codes bloquée jusqu’à 14:35.', details: { retry_after_seconds: 900 },
+    } } } });
+    renderApp(`${R}/withdrawal`);
+    await readCode();
+    expect(await screen.findByText('Saisie des codes bloquée')).toBeInTheDocument();
+    expect(screen.getByText(/bloquée jusqu’à 14:35/)).toBeInTheDocument();
+  });
+
+  it('compte non payable : message du retrait, pas celui du dépôt', async () => {
+    mockApi({ ...base({ register: withdrawalRegister() }), [`POST ${R}/withdrawal-codes/lookup`]: refusal(422, 'customer_unavailable') });
+    renderApp(`${R}/withdrawal`);
+    await readCode();
+    expect(await screen.findByText('Retrait impossible au guichet')).toBeInTheDocument();
+    expect(screen.queryByText('Dépôt impossible sur ce compte')).toBeNull();
+  });
+
+  it('la page du retrait rappelle d’ouvrir la caisse si la session n’est pas ouverte', async () => {
+    mockApi(base({ register: withdrawalRegister(), session: null }));
+    renderApp(`${R}/withdrawal`);
+    expect(await screen.findByText('Caisse non ouverte')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Code de retrait' })).toBeNull();
+  });
+});
+
 describe('messages du guichet', () => {
   it('espèces insuffisantes (retraits et paiements, V2-H12 et suivantes)', () => {
     expect(posErrorMessage(new ApiError(409, { error: { code: 'insufficient_cash', message: 'x' } })).title).toBe('Espèces insuffisantes');
+  });
+
+  it('retraits suspendus (interrupteur des retraits, G3)', () => {
+    expect(posErrorMessage(new ApiError(409, { error: { code: 'withdrawals_suspended', message: 'x' } })).title).toBe('Retraits suspendus');
+  });
+
+  it('un message propre à l’écran remplace le message commun', () => {
+    const error = new ApiError(422, { error: { code: 'customer_unavailable', message: 'x' } });
+    expect(posErrorMessage(error).title).toBe('Dépôt impossible sur ce compte');
+    expect(posErrorMessage(error, { customer_unavailable: { title: 'Autre titre', text: 'Autre texte' } }).title).toBe('Autre titre');
   });
 
   it('un code inconnu garde le message du serveur', () => {

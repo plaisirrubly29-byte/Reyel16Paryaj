@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Envelope } from '../../../shared/api/client';
 
 /**
- * API de l'espace Caissier (module PDV, V2-H09 à V2-H11). Le frontend affiche, le serveur décide : chaque contrôle
+ * API de l'espace Caissier (module PDV, V2-H09 à V2-H12). Le frontend affiche, le serveur décide : chaque contrôle
  * (permission, blocage, session, montant, limites) est refait par l'API ; ce qui est masqué ici n'est qu'un confort.
  */
 
@@ -64,6 +64,18 @@ export type PosDepositReceipt = {
   amount_minor: number;
   currency: string;
   replayed: boolean;
+};
+
+/** Retrait lu au guichet (V2-H12, spec § 2.5) : ce que le caissier compare à la pièce présentée. */
+export type PosWithdrawalCheck = {
+  reference: string;
+  amount_minor: number;
+  currency: string;
+  customer: { full_name: string; birth_date: string | null };
+  document: { type: string; label: string };
+  expires_at: string;
+  /** Au-delà du seuil du Super Admin, l'Admin du PDV valide le paiement. */
+  approval_required: boolean;
 };
 
 export const POS_OUTLETS_KEY = ['pos', 'outlets'] as const;
@@ -139,6 +151,14 @@ export function useDeposit(outletId: string, registerId: string) {
       (await api<Envelope<PosDepositReceipt>>(`${registerPath(outletId, registerId)}/deposits`, {
         method: 'POST', body: { customer_token: input.customerToken, amount_minor: input.amountMinor }, idempotencyKey: input.idempotencyKey,
       })).data,
+  });
+}
+
+/** Lecture d'un code de retrait dicté par le client (rien n'est payé ni débité). */
+export function useWithdrawalCodeLookup(outletId: string, registerId: string) {
+  return useMutation({
+    mutationFn: async (code: string) =>
+      (await api<Envelope<PosWithdrawalCheck>>(`${registerPath(outletId, registerId)}/withdrawal-codes/lookup`, { method: 'POST', body: { code } })).data,
   });
 }
 

@@ -9,6 +9,8 @@ type Props = {
   label: string;
   /** Touche « 00 » (montants) ; absente pour un numéro de téléphone. */
   doubleZero?: boolean;
+  /** Garde les zéros en tête (code de retrait : « 012… » est un autre code que « 12… ») ; retirés pour un montant. */
+  leadingZeros?: boolean;
   disabled?: boolean;
 };
 
@@ -16,11 +18,15 @@ type Props = {
  * Pavé numérique tactile du guichet (spec § 8) : grandes touches, rien au survol, utilisable au doigt sur le
  * terminal H10 comme à la souris ; le clavier physique de l'ordinateur marche aussi (chiffres, Retour arrière, Échap).
  */
-export function NumericKeypad({ value, onChange, maxLength, label, doubleZero = false, disabled = false }: Props) {
+export function NumericKeypad({ value, onChange, maxLength, label, doubleZero = false, leadingZeros = false, disabled = false }: Props) {
   function press(key: string) {
     if (disabled) return;
     if (key === 'back') return onChange(value.slice(0, -1));
     if (key === 'clear') return onChange('');
+    if (leadingZeros) {
+      if (value.length + key.length <= maxLength) onChange(value + key);
+      return;
+    }
     const next = (value === '0' ? '' : value) + key;
     if (next.length <= maxLength && next !== '00') onChange(next.replace(/^0+(?=\d)/, ''));
   }

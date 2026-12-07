@@ -62,7 +62,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
 | V2-H20 | Écrans Super Admin | H05, H07, H19 | `feature/pdv-h20-super-admin` | 🔄 1re partie sans statistiques commitée : a (b43f256), b (a04e8fa) ; statistiques après H19 |
 | V2-H21 | Écrans Admin PDV | H06, H19 | `feature/pdv-h21-admin-pdv` | 🔄 1re partie sans statistiques : a (6ec5b7e), b (7378c52), bouton « Appliquer les filtres » de l'audit ; statistiques après H19 |
-| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; reste retrait, pari, paiement, annulation |
+| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; écran Retrait, lecture du code (branche `feature/pdv-h12-retrait-code`) ; reste paiement du retrait, pari, paiement des gains, annulation |
 | V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
 
 ## Journal
@@ -220,3 +220,9 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   Constat hors PDV : `ESCAPE ''` dans les recherches de l'administration (`UserSearch`, `AdminSupervisionController`,
   `AdminEventController`) fait échouer la requête sous PostgreSQL (SQLSTATE HY093) ; non couvert par la CI
   (`PermissionMatrixTest` y tourne sur SQLite). À signaler à Rubly.
+- **08/12** — V2-H22, 2e partie a (même branche que V2-H12, 2e partie a), validée par Benginio : écran « Retrait » du
+  caissier. Bouton « Retrait » sur la caisse si la permission est donnée ; code au pavé (zéros en tête gardés, option
+  `leadingZeros` du pavé, sans effet sur les montants) ; fiche à vérifier : montant, nom complet, date de naissance,
+  pièce validée au KYC, référence, expiration, validation de l'Admin PDV ; messages du retrait (code invalide, saisie
+  bloquée avec l'heure du serveur, retraits suspendus, compte non payable). « Payer le retrait » visible mais
+  désactivé : le paiement attend V2-H12 1re partie (Rubly) puis 2e partie b.
