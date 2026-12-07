@@ -28,12 +28,36 @@ export const PRINT_LOGOS: Record<PaperFormat, string> = { a4: logoA4, '80mm': lo
 /** Largeur d'une ligne de texte, en caractères (spec § 5.3) : sert à la règle du ticket de test. */
 export const LINE_CHARS: Record<PaperFormat, number> = { a4: 64, '80mm': 48, '58mm': 32 };
 
-/** Format de la page imprimée : A4 avec marges, rouleaux thermiques sans marge. */
-const PAGE_RULES: Record<PaperFormat, string> = {
-  a4: '@page { size: A4 portrait; margin: 12mm; }',
-  '80mm': '@page { size: 80mm auto; margin: 0; }',
-  '58mm': '@page { size: 58mm auto; margin: 0; }',
-};
+/** Largeur des rouleaux thermiques, en mm. */
+const ROLL_WIDTH_MM = { '80mm': 80, '58mm': 58 } as const;
+/** Papier déroulé sous le ticket pour le passage de la lame, en mm. */
+const ROLL_FEED_MM = 8;
+/** Hauteur de page si la mesure du ticket échoue, en mm : assez pour un reçu, sans dérouler une page A4. */
+export const ROLL_FALLBACK_MM = 200;
+const PX_PER_MM = 96 / 25.4;
+
+/**
+ * Format de la page imprimée : A4 avec marges ; rouleau thermique sans marge, de la largeur du papier et de la hauteur
+ * du ticket. « size » attend deux longueurs : « 80mm auto » est invalide et le navigateur ignorait toute la règle
+ * (page A4, marges par défaut, papier blanc déroulé ; essai du 05/12).
+ */
+export function pageRule(format: PaperFormat, contentHeightPx?: number): string {
+  if (format === 'a4') return '@page { size: A4 portrait; margin: 12mm; }';
+
+  const heightMm = contentHeightPx && contentHeightPx > 0 ? Math.ceil(contentHeightPx / PX_PER_MM) + ROLL_FEED_MM : ROLL_FALLBACK_MM;
+  return `@page { size: ${ROLL_WIDTH_MM[format]}mm ${heightMm}mm; margin: 0; }`;
+}
+
+/** Hauteur réelle de la feuille, mesurée hors de l'écran (le conteneur d'impression est masqué à l'écran). */
+function measureHeightPx(): number {
+  const root = document.querySelector<HTMLElement>('.pos-print-root');
+  if (!root) return 0;
+
+  root.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;visibility:hidden';
+  const height = root.getBoundingClientRect().height;
+  root.style.cssText = '';
+  return height;
+}
 
 /** Date et heure d'Haïti (référence des opérations, § 8), quel que soit le fuseau de l'appareil. */
 export function haitiDateTime(iso: string): string {
@@ -54,7 +78,7 @@ export function imagesReady(root: ParentNode): Promise<unknown> {
 /** Lance l'impression du navigateur : seule la feuille du guichet est visible, au format de page du papier. */
 export function printWithPage(format: PaperFormat): void {
   const style = document.createElement('style');
-  style.textContent = PAGE_RULES[format];
+  style.textContent = pageRule(format, format === 'a4' ? undefined : measureHeightPx());
   document.head.appendChild(style);
   document.body.classList.add('pos-printing');
 

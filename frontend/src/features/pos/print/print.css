@@ -1,6 +1,6 @@
 /*
  * Feuilles imprimées du guichet (V2-H16) : reçus et ticket de test, en A4, 80 mm ou 58 mm. Noir sur blanc uniquement
- * (papier thermique) ; le format de page (@page) est posé au moment de l'impression par printWithPage().
+ * (papier thermique) ; le format de page (@page, hauteur mesurée) est posé au moment de l'impression par printWithPage().
  */
 
 .pr-doc {
@@ -36,7 +36,10 @@
 .pr-58mm { width: 48mm; padding: 1mm; font-size: 7.5pt; }
 .pr-58mm .pr-row { flex-direction: column; gap: 0; }
 .pr-58mm .pr-row dd { text-align: left; }
-.pr-58mm .pr-ruler { font-size: 6.9pt; }
+/* Règle du ticket de test : 48 ou 32 caractères doivent tenir entiers (chasse fixe ≈ 0,6 em). 80 mm : 68 mm utiles,
+   48 × 0,6 × 6,6 pt ≈ 67 mm ; 58 mm : 46 mm utiles, 32 × 0,6 × 6,3 pt ≈ 43 mm. 9 pt coupait la règle à 37 (essai du 05/12). */
+.pr-80mm .pr-ruler { font-size: 6.6pt; }
+.pr-58mm .pr-ruler { font-size: 6.3pt; }
 
 /* Conteneur d'impression : invisible à l'écran, seul visible sur le papier. */
 .pos-print-root { display: none; }
@@ -44,5 +47,5 @@
 @media print {
   body.pos-printing > *:not(.pos-print-root) { display: none !important; }
   body.pos-printing .pos-print-root { display: block; }
-  body.pos-printing { background: #fff; }
+  body.pos-printing { margin: 0; background: #fff; }
 }

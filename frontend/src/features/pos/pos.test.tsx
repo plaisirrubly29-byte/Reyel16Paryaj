@@ -201,7 +201,7 @@ describe('dépôt au guichet', () => {
     ['desktop_80', 'pr-80mm'],
     ['a4', 'pr-a4'],
   ])('reçu imprimé : profil %s → feuille %s, mentions complètes, sans solde', async (profile, paperClass) => {
-    let printed: { text: string; classes: string; logo: string | null; printingClass: boolean } | null = null;
+    let printed: { text: string; classes: string; logo: string | null; printingClass: boolean; page: string } | null = null;
     const print = vi.spyOn(window, 'print').mockImplementation(() => {
       const root = document.querySelector('.pos-print-root');
       printed = {
@@ -209,6 +209,7 @@ describe('dépôt au guichet', () => {
         classes: root?.querySelector('.pr-doc')?.className ?? '',
         logo: root?.querySelector('img')?.getAttribute('src') ?? null,
         printingClass: document.body.classList.contains('pos-printing'),
+        page: Array.from(document.head.querySelectorAll('style')).map((s) => s.textContent ?? '').find((t) => t.includes('@page')) ?? '',
       };
     });
     mockApi({
@@ -230,6 +231,9 @@ describe('dépôt au guichet', () => {
     expect(printed!.printingClass).toBe(true);
     expect(printed!.classes).toContain(paperClass);
     expect(printed!.logo).toBeTruthy();
+    // Format de page valide posé pendant l'impression (« 80mm auto » était ignoré : page A4).
+    expect(printed!.page).toMatch(/@page \{ size: (A4 portrait|\d+mm \d+mm);/);
+    expect(printed!.page).not.toContain('auto');
     for (const part of ['Reçu de dépôt', 'POS-20261205-ABCDEFGHJK', 'Delmas (PDV-0001)', 'C1', 'Jean Caissier', 'Marie D.', '34•• ••56']) {
       expect(printed!.text).toContain(part);
     }
