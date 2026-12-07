@@ -83,6 +83,21 @@ describe('accès à l’espace Caissier', () => {
     expect(text(c1)).toContain('Disponible');
     expect(text(screen.getByRole('link', { name: /C2/ }))).toContain('Bloquée');
   });
+
+  it('la déconnexion mène à une connexion neutre : la personne suivante n’hérite pas de la page quittée', async () => {
+    let connected = true;
+    mockApi({
+      ...base(),
+      'GET /me': () => (connected ? { status: 200, body: { data: cashier } } : { status: 401, body: { error: { code: 'unauthenticated', message: 'Authentification requise.' } } }),
+      'POST /auth/logout': () => { connected = false; return { status: 204 }; },
+    });
+    const router = renderApp(R);
+    await userEvent.click(await screen.findByRole('button', { name: 'Déconnexion' }));
+    expect(await screen.findByRole('heading', { name: 'Connexion caisse' })).toBeInTheDocument();
+    await waitFor(() => expect(connected).toBe(false));
+    expect(router.state.location.pathname).toBe('/pos/login');
+    expect(router.state.location.search).toBe(''); // sans ?redirect= vers la page de l'utilisateur précédent
+  });
 });
 
 describe('affichage selon les permissions et les blocages', () => {
