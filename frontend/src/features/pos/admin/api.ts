@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Envelope, type Paginated } from '../../../shared/api/client';
 import type { AdminPosOperation, AdminPosSession, FinancialOperation } from '../../../admin/pos/api';
-import type { PosOperation } from '../api/pos';
+import { POLL, type PosOperation } from '../api/pos';
 
 /**
  * API de l'espace Admin PDV (V2-H21, endpoints V2-H06 et V2-H07). Le PDV et les droits sont lus côté serveur
@@ -70,7 +70,7 @@ export function useOutletStaff(outletId: string) {
 export function useOutletBlocks(outletId: string) {
   return useQuery({
     queryKey: blocksKey(outletId),
-    queryFn: async ({ signal }) => (await api<Envelope<OutletBlock[]>>(`${outletPath(outletId)}/blocks`, { signal })).data,
+    queryFn: async ({ signal }) => (await api<Envelope<OutletBlock[]>>(`${outletPath(outletId)}/blocks`, { signal, query: POLL })).data,
     // Un blocage posé par le Super Admin doit apparaître sans recharger la page.
     refetchInterval: 60_000,
   });

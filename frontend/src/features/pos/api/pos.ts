@@ -83,21 +83,47 @@ const registersKey = (outletId: string) => ['pos', 'outlets', outletId, 'my-regi
 const sessionKey = (outletId: string, registerId: string) => ['pos', 'outlets', outletId, 'registers', registerId, 'session'] as const;
 const registerPath = (outletId: string, registerId: string) => `/pos/outlets/${outletId}/registers/${registerId}`;
 
+type PosOutletsResponse = Envelope<PosOutlet[]> & { meta?: { idle_logout_minutes?: number } };
+
+/** Délai d'inactivité par défaut (paramètre PDV idle_logout_minutes, spec § 14.3) si le serveur ne l'a pas donné. */
+export const POS_IDLE_DEFAULT_MINUTES = 15;
+
+/**
+ * Rafraîchissement automatique de l'écran (toutes les 60 s) : ?poll=1 dit au serveur que ce n'est pas une action du
+ * caissier, sinon un écran laissé ouvert ne serait jamais déconnecté pour inactivité (EnsurePosActivity).
+ */
+export const POLL = { poll: 1 } as const;
+
+const fetchOutlets = async (signal?: AbortSignal) => api<PosOutletsResponse>('/pos/outlets', { signal });
+
 /** PDV du compte connecté ; 404 pour un compte qui n'est pas un compte de point de vente. */
 export function usePosOutlets(enabled = true) {
   return useQuery({
     queryKey: POS_OUTLETS_KEY,
     enabled,
-    queryFn: async ({ signal }) => (await api<Envelope<PosOutlet[]>>('/pos/outlets', { signal })).data,
+    queryFn: ({ signal }) => fetchOutlets(signal),
+    select: (response) => response.data,
     retry: false,
   });
+}
+
+/** Délai d'inactivité appliqué par le serveur (meta de GET /pos/outlets), en minutes. */
+export function usePosIdleMinutes(enabled = true): number {
+  const query = useQuery({
+    queryKey: POS_OUTLETS_KEY,
+    enabled,
+    queryFn: ({ signal }) => fetchOutlets(signal),
+    select: (response) => response.meta?.idle_logout_minutes ?? POS_IDLE_DEFAULT_MINUTES,
+    retry: false,
+  });
+  return query.data ?? POS_IDLE_DEFAULT_MINUTES;
 }
 
 /** Caisses attribuées au compte connecté dans ce PDV, avec ses opérations permises et les blocages en cours. */
 export function useMyRegisters(outletId: string) {
   return useQuery({
     queryKey: registersKey(outletId),
-    queryFn: async ({ signal }) => (await api<Envelope<PosMyRegister[]>>(`/pos/outlets/${outletId}/my-registers`, { signal })).data,
+    queryFn: async ({ signal }) => (await api<Envelope<PosMyRegister[]>>(`/pos/outlets/${outletId}/my-registers`, { signal, query: POLL })).data,
     // Un blocage posé par le Super Admin doit apparaître sans recharger la page.
     refetchInterval: 60_000,
   });

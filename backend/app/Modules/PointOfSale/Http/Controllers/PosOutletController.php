@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\PointOfSale\Http\Resources\PosOutletResource;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Services\PosAccess;
+use App\Modules\PointOfSale\Services\PosSettings;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -15,9 +16,11 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class PosOutletController extends Controller
 {
-    public function index(Request $request, PosAccess $access): AnonymousResourceCollection
+    /** meta.idle_logout_minutes : délai d'inactivité appliqué par EnsurePosActivity, pour l'avertissement de l'écran. */
+    public function index(Request $request, PosAccess $access, PosSettings $settings): AnonymousResourceCollection
     {
-        return PosOutletResource::collection($access->outlets($request->user())->orderBy('code')->get());
+        return PosOutletResource::collection($access->outlets($request->user())->orderBy('code')->get())
+            ->additional(['meta' => ['idle_logout_minutes' => $settings->value('idle_logout_minutes')]]);
     }
 
     public function show(PosOutlet $outlet): PosOutletResource

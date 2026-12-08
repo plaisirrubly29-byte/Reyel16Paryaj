@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '../../shared/api/client';
 import { mockApi, player, renderApp } from '../../test/renderApp';
@@ -515,6 +515,101 @@ describe('retrait au guichet (lecture du code)', () => {
     renderApp(`${R}/withdrawal`);
     expect(await screen.findByText('Caisse non ouverte')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Code de retrait' })).toBeNull();
+  });
+});
+
+describe('déconnexion après inactivité (POS partagé)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  // Délai du serveur : 5 minutes (paramètre du Super Admin), l'avertissement vient une minute avant.
+  function idleApi(extra: Record<string, unknown> = {}) {
+    let connected = true;
+    const fetchMock = mockApi({
+      ...base(),
+      'GET /me': () => (connected ? { status: 200, body: { data: cashier } } : { status: 401, body: { error: { code: 'unauthenticated', message: 'Authentification requise.' } } }),
+      'GET /pos/outlets': { status: 200, body: { data: [outlet()], meta: { idle_logout_minutes: 5 } } },
+      'POST /auth/logout': () => { connected = false; return { status: 204 }; },
+      ...extra,
+    });
+    return fetchMock;
+  }
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const outletCalls = (fetchMock: ReturnType<typeof mockApi>) =>
+    fetchMock.mock.calls.filter(([u, init]) => new URL(String(u)).pathname.endsWith('/pos/outlets') && (init?.method ?? 'GET') === 'GET').length;
+
+  it('prévient une minute avant ; « Je suis là » repousse l’échéance', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    idleApi();
+    renderApp('/pos');
+    await screen.findByRole('link', { name: /C1/ });
+
+    await wait(3 * 60_000 + 30_000);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    await wait(31_000);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Toujours là ?' });
+    expect(text(dialog)).toContain('la caisse se déconnecte dans');
+    expect(text(dialog)).toContain('Votre session de caisse reste ouverte.');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Je suis là' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    // L'échéance repart du clic : rien avant 4 minutes.
+    await wait(3 * 60_000 + 50_000);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('link', { name: /C1/ })).toBeInTheDocument();
+  });
+
+  it('à l’échéance, vide l’écran et revient à une connexion neutre, en disant pourquoi', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = idleApi();
+    const router = renderApp(R);
+    await screen.findByRole('heading', { name: /C1/ });
+
+    await wait(5 * 60_000 + 1_000);
+    expect(await screen.findByRole('heading', { name: 'Connexion caisse' })).toBeInTheDocument();
+    expect(screen.getByText('Caisse déconnectée')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/pos/login');
+    expect(router.state.location.search).toBe('');
+    await waitFor(() => expect(posts(fetchMock, '/auth/logout')).toHaveLength(1));
+    expect(screen.queryByRole('heading', { name: /C1/ })).toBeNull();
+  });
+
+  it('signale l’activité du caissier au serveur, au plus une fois par minute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const fetchMock = idleApi();
+    renderApp('/pos');
+    await screen.findByRole('link', { name: /C1/ });
+    const before = outletCalls(fetchMock);
+
+    await wait(61_000);
+    await userEvent.keyboard('{Shift}');
+    await waitFor(() => expect(outletCalls(fetchMock)).toBe(before + 1));
+
+    // Nouvelle action 10 s plus tard : signalée seulement à la fin de la minute.
+    await wait(10_000);
+    await userEvent.keyboard('{Shift}');
+    expect(outletCalls(fetchMock)).toBe(before + 1);
+    await wait(51_000);
+    await waitFor(() => expect(outletCalls(fetchMock)).toBe(before + 2));
+  });
+
+  it('les rafraîchissements automatiques sont marqués pour ne pas compter comme une activité', async () => {
+    const fetchMock = idleApi();
+    renderApp('/pos');
+    await screen.findByRole('link', { name: /C1/ });
+    const call = fetchMock.mock.calls.find(([u]) => String(u).includes('/my-registers'));
+    expect(new URL(String(call?.[0])).searchParams.get('poll')).toBe('1');
+  });
+
+  it('ne surveille rien sans compte de point de vente', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    mockApi({ 'GET /me': { status: 200, body: { data: player } } }); // GET /pos/outlets : 404
+    renderApp('/pos');
+    await screen.findByText('Espace réservé aux points de vente');
+    await wait(20 * 60_000);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByText('Espace réservé aux points de vente')).toBeInTheDocument();
   });
 });
 

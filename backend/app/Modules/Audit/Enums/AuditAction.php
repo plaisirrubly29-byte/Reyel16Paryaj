@@ -125,6 +125,8 @@ enum AuditAction: string
     case PosWithdrawalCodeChecked = 'pos.withdrawal_code_checked';
     case PosWithdrawalCodeRefused = 'pos.withdrawal_code_refused';
     case PosWithdrawalCodesLocked = 'pos.withdrawal_codes_locked';
+    // Compte de point de vente déconnecté par le serveur après inactivité (spec § 14.3, POS partagé).
+    case PosIdleLogout = 'pos.idle_logout';
 
     // Borlette (V2-D09) : boules bloquées et débloquées.
     case LotteryNumberBlocked = 'lottery.number_blocked';
@@ -156,7 +158,9 @@ enum AuditAction: string
             self::PosDeposit, self::PosWithdrawal, self::PosBet, self::PosPayout, self::PosOperationRefused,
             self::PosCustomerLookup,
             // Lecture d'un code de retrait au guichet et blocage automatique de la saisie (V2-H12).
-            self::PosWithdrawalCodeChecked, self::PosWithdrawalCodeRefused, self::PosWithdrawalCodesLocked => false,
+            self::PosWithdrawalCodeChecked, self::PosWithdrawalCodeRefused, self::PosWithdrawalCodesLocked,
+            // Déconnexion automatique après inactivité (spec § 14.3) : décision du serveur, sans motif.
+            self::PosIdleLogout => false,
             default => true,
         };
     }

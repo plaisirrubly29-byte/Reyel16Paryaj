@@ -29,6 +29,10 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
   déclencheurs PostgreSQL). `GET /admin/pos/settings` et `/settings/versions` (`pos.view`), `PUT /admin/pos/settings`
   (`pos.manage`, Super Admin seul, motif, version de départ, audit `pos.settings_updated`).
 - V2-H03 : `users.account_type` ; un compte PDV n'accède qu'à `/pos` (`EnsurePosAccountScope`), MFA obligatoire.
+- Spec § 14.3 (POS partagé) : un compte PDV inactif depuis `idle_logout_minutes` (paramètre PDV, 15 min par défaut,
+  de 5 à 60) est déconnecté par le serveur (`EnsurePosActivity`, groupe `api`, avant l'authentification et le MFA) :
+  401 `session_idle`, audit `pos.idle_logout`. Les rafraîchissements automatiques de l'écran (`?poll=1`) ne comptent
+  pas comme une activité. `GET /pos/outlets` donne le délai (`meta.idle_logout_minutes`) pour l'avertissement de l'écran.
 - V2-H04 : périmètre par PDV (`PosAccess`), PDV dans l'adresse (`ResolvePosOutlet`, 404 hors périmètre, tentative
   auditée), audit des PDV (`PosAudit`, `pos_audit_entries`).
 - V2-H05 : API du Super Admin (`pos.view`, `pos.manage`) : PDV (création inactive, code `PDV-0001`, statut, Admin PDV) ;

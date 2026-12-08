@@ -51,6 +51,9 @@ class PosSettings
             'min' => 1, 'max' => 60],
         'cancel_alert_threshold' => ['label' => 'Annulations par caissier et par jour avant alerte', 'type' => 'integer', 'nullable' => false, 'default' => 5,
             'min' => 1, 'max' => 1000],
+        // Spec § 14.3 (POS et ordinateurs partagés), décidé le 08/12 : 15 minutes par défaut, de 5 à 60.
+        'idle_logout_minutes' => ['label' => 'Déconnexion d\'un compte de caisse après inactivité (minutes)', 'type' => 'integer', 'nullable' => false, 'default' => 15,
+            'min' => 5, 'max' => 60],
     ];
 
     public function current(): ?PosSettingVersion
