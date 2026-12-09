@@ -176,6 +176,8 @@ class PermissionMatrixTest extends TestCase
         ],
         // V2-H20 (D-22) : journal des opérations au guichet, lecture seule.
         'Points de vente — opérations au guichet : consulter' => ['GET api/v1/admin/pos/operations'],
+        // V2-H19 (D-22) : statistiques de tous les PDV, lecture seule.
+        'Points de vente — statistiques : consulter' => ['GET api/v1/admin/pos/statistics'],
         'Limites jeu responsable' => ['GET api/v1/admin/users/{user}/responsible-gaming', 'POST api/v1/admin/users/{user}/responsible-gaming/reopen'],
         'Alertes AML — consulter / traiter' => [
             'GET api/v1/admin/aml/alerts', 'GET api/v1/admin/aml/alerts/{alert}', 'POST api/v1/admin/aml/alerts/{alert}/review',
@@ -547,6 +549,14 @@ class PermissionMatrixTest extends TestCase
         config(['pos.enabled' => true]);
 
         $this->assertAccess('GET', 'pos/operations', [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK]);
+    }
+
+    /** Statistiques des PDV (V2-H19) : lecture seule pour le Super Admin, la Conformité et Risk & Fraud. */
+    public function test_row_pos_statistics_are_read_only_for_super_admin_compliance_and_risk(): void
+    {
+        config(['pos.enabled' => true]);
+
+        $this->assertAccess('GET', 'pos/statistics', [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK]);
     }
 
     /** risk.manage (Risk & Fraud, V2-G03) : seulement les plafonds du groupe Risque, versionnés et audités comme les autres. */

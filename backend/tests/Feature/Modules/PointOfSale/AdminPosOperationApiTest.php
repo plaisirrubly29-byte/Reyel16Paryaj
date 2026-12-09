@@ -104,11 +104,13 @@ class AdminPosOperationApiTest extends TestCase
 
     public function test_date_filters_include_the_whole_last_day(): void
     {
-        $this->travelTo('2026-12-04 10:00:00');
+        // Journées d'Haïti (DayRange, 09/12) : heures données à Port-au-Prince.
+        config(['app.display_timezone' => 'America/Port-au-Prince']);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-04 10:00:00', 'America/Port-au-Prince'));
         $before = $this->operation($this->cashier, $this->register, 'deposit', 1_000_00);
-        $this->travelTo('2026-12-05 23:59:00');
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-05 23:59:00', 'America/Port-au-Prince'));
         $lastMinute = $this->operation($this->cashier, $this->register, 'deposit', 1_000_00);
-        $this->travelTo('2026-12-06 00:00:01');
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-06 00:00:01', 'America/Port-au-Prince'));
         $after = $this->operation($this->cashier, $this->register, 'deposit', 1_000_00);
 
         $this->assertReferences('operations?from=2026-12-05&to=2026-12-05', [$lastMinute]);

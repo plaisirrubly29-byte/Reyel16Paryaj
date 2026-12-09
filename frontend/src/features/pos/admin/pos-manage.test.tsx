@@ -450,3 +450,66 @@ describe('alertes du PDV (spec § 2.5 et § 8)', { timeout: 15_000 }, () => {
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/alerts'))).toBe(false);
   });
 });
+
+describe('statistiques du PDV (V2-H19)', { timeout: 15_000 }, () => {
+  const empty = { deposit: [], withdrawal: [], bet: [], payout: [], cancel: [] };
+  const stats = (preset = 'today') => ({
+    status: 200,
+    body: { data: {
+      period: { preset, from: '2026-12-10', to: '2026-12-10', days: 1, timezone: 'America/Port-au-Prince' },
+      park: { registers: { active: 2, inactive: 1, blocked: 1 }, cashiers: { active: 3, total: 4 } },
+      totals: { ...empty, deposit: [{ currency: 'HTG', count: 3, amount_minor: 350_000 }] },
+      refused: 2,
+      discrepancies: 1,
+      rows: [
+        { register: { id: '10', code: 'C1', name: 'Guichet', status: 'active' }, totals: { ...empty, deposit: [{ currency: 'HTG', count: 3, amount_minor: 350_000 }] }, refused: 2, discrepancies: 1 },
+        { register: { id: '11', code: 'C2', name: 'Entrée', status: 'active' }, totals: empty, refused: 0, discrepancies: 0 },
+      ],
+    } },
+  });
+  const flat = (el: Element) => (el.textContent ?? '').replace(/\s/g, ' ');
+  const cells = (row: Element) => Array.from(row.querySelectorAll('th, td')).map((c) => flat(c).replace(/ +/g, ' ').trim());
+  const statCalls = (fetchMock: ReturnType<typeof mockApi>) =>
+    fetchMock.mock.calls.map(([u]) => new URL(String(u))).filter((u) => u.pathname.endsWith('/statistics'));
+  const lastStat = (fetchMock: ReturnType<typeof mockApi>) => { const all = statCalls(fetchMock); return all[all.length - 1]; };
+
+  it('aujourd’hui par défaut : parc, catégories distinctes, refus et écarts à part, une ligne par caisse', async () => {
+    const fetchMock = mockApi({ ...base(), [`GET ${O}/statistics`]: stats() });
+    renderApp('/pos/outlets/1/manage/statistics');
+
+    const table = await screen.findByRole('table', { name: 'Opérations réussies au guichet' }, { timeout: 8000 });
+    expect(statCalls(fetchMock)[0].searchParams.get('period')).toBe('today');
+    expect(screen.getByText(/Période le 10\/12\/2026/)).toBeInTheDocument();
+
+    const deposits = within(table).getByRole('row', { name: /Dépôts/ });
+    expect(cells(deposits)).toEqual(['Dépôts', '3', '3 500,00 HTG']);
+    expect(cells(within(table).getByRole('row', { name: /Gains payés/ }))).toEqual(['Gains payés', '0', '0,00 HTG']);
+
+    expect(flat(screen.getByText('Opérations refusées').parentElement!)).toContain('2');
+    expect(flat(screen.getByText('Écarts de caisse').parentElement!)).toContain('1');
+    expect(flat(screen.getByText('Caissiers actifs').parentElement!)).toMatch(/3 \/ 4/);
+
+    const byRegister = screen.getByRole('table', { name: 'Par caisse' });
+    expect(within(byRegister).getAllByRole('row')).toHaveLength(3);
+    expect(cells(within(byRegister).getByRole('row', { name: /C2/ }))).toEqual(['C2 Entrée', '0', '0,00 HTG', '0', '0']);
+  });
+
+  it('change de période : 7 jours, puis une période personnalisée', async () => {
+    const fetchMock = mockApi({ ...base(), [`GET ${O}/statistics`]: stats() });
+    const router = renderApp('/pos/outlets/1/manage/statistics');
+    await screen.findByRole('table', { name: 'Opérations réussies au guichet' }, { timeout: 8000 });
+
+    await userEvent.click(screen.getByRole('radio', { name: '7 jours' }));
+    await waitFor(() => expect(lastStat(fetchMock).searchParams.get('period')).toBe('7d'));
+    expect(router.state.location.search).toBe('?period=7d');
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Personnalisée' }));
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('au'), { target: { value: '2026-12-05' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Appliquer' }));
+    await waitFor(() => {
+      const last = lastStat(fetchMock).searchParams;
+      expect([last.get('period'), last.get('from'), last.get('to')]).toEqual(['custom', '2026-12-01', '2026-12-05']);
+    });
+  });
+});

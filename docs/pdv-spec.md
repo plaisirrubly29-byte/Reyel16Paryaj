@@ -411,6 +411,8 @@ Sessions de caisse, en réutilisant l'existant si le projet en a déjà : ouvert
 
 **Périodes :** aujourd'hui, hier, cette semaine, ce mois, période personnalisée. Fuseau horaire : **America/Port-au-Prince**.
 
+**Précision V2-H19 (décidé le 09/12) :** les périodes sont celles du tableau de bord de l'administration : aujourd'hui, hier, 7 derniers jours (à la place de « cette semaine »), 30 jours, ce mois, le mois dernier, période personnalisée (366 jours au plus). Les filtres « du … au … » des listes du module comptent les mêmes journées d'Haïti.
+
 **Règles financières :**
 - Les **dépôts**, **retraits**, **mises**, **gains payés** et **revenus de la plateforme** sont des catégories distinctes. Une mise n'est jamais un dépôt, et un gain payé n'est jamais un retrait classique.
 - Seules les opérations **validées** sont comptées. Les opérations échouées, annulées ou compensées sont comptées à part.

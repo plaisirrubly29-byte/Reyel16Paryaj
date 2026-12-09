@@ -241,9 +241,11 @@ class PosCashSessionApiTest extends TestCase
 
     public function test_session_date_filters_include_the_whole_last_day(): void
     {
-        $this->travelTo('2026-12-05 23:59:00');
+        // Journées d'Haïti (DayRange, 09/12) : heures données à Port-au-Prince.
+        config(['app.display_timezone' => 'America/Port-au-Prince']);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-05 23:59:00', 'America/Port-au-Prince'));
         $this->open($this->cashier, $this->register, 10_000);
-        $this->travelTo('2026-12-06 00:00:01');
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-06 00:00:01', 'America/Port-au-Prince'));
         $this->open($this->colleague, $this->register2, 10_000);
 
         // « Du 05/12 au 05/12 » : toute la journée (V2-H21), pas seulement minuit.

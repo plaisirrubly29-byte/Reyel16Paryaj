@@ -14,6 +14,7 @@ use App\Modules\PointOfSale\Http\Controllers\PosOperationController;
 use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\PosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
+use App\Modules\PointOfSale\Http\Controllers\PosStatisticsController;
 use App\Modules\PointOfSale\Http\Controllers\PosWithdrawalController;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosAccount;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosEnabled;
@@ -71,6 +72,7 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->p
 
     // Journal des opérations au guichet de tous les PDV (V2-H20) : lecture seule, opérations réussies seulement.
     Route::get('/operations', [AdminPosOperationController::class, 'index'])->middleware('permission:pos.view');
+    Route::get('/statistics', [PosStatisticsController::class, 'global'])->middleware('permission:pos.view'); // V2-H19
 });
 
 // Espaces Admin PDV et Caissier : comptes des points de vente seulement (404 pour tout autre compte), MFA obligatoire
@@ -83,6 +85,7 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
         Route::get('/', [PosOutletController::class, 'show']);
         Route::get('/audit-logs', [PosAuditLogController::class, 'index']);
         Route::get('/alerts', [PosAlertController::class, 'index']); // alertes de l'Admin du PDV (spec § 2.5, § 8)
+        Route::get('/statistics', [PosStatisticsController::class, 'outlet']); // V2-H19 : Admin de ce PDV
 
         // Caisses, caissiers et attributions (V2-H06) : Admin de ce PDV seulement ; « mes caisses » pour tout compte.
         Route::get('/my-registers', [PosRegisterController::class, 'mine']);

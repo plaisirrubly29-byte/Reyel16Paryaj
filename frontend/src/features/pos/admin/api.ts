@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Envelope, type Paginated } from '../../../shared/api/client';
+import type { PeriodQuery } from '../../../admin/api/dashboard';
 import type { AdminPosOperation, AdminPosSession, FinancialOperation } from '../../../admin/pos/api';
 import { POLL, type PosOperation } from '../api/pos';
 
@@ -72,6 +73,27 @@ export function useOutletAlerts(outletId: string, enabled = true) {
     enabled,
     queryFn: ({ signal }) => api<OutletAlertsResponse>(`${outletPath(outletId)}/alerts`, { signal, query: POLL }),
     refetchInterval: 60_000,
+  });
+}
+
+/** Statistiques (V2-H19, spec § 9) : une entrée par devise et par catégorie, jamais deux devises additionnées. */
+export type PosStatCategory = 'deposit' | 'withdrawal' | 'bet' | 'payout' | 'cancel';
+export type PosStatTotals = Record<PosStatCategory, { currency: string; count: number; amount_minor: number }[]>;
+export type PosStatPeriod = { preset: string; from: string; to: string; days: number; timezone: string };
+export type OutletStatistics = {
+  period: PosStatPeriod;
+  park: { registers: { active: number; inactive: number; blocked: number }; cashiers: { active: number; total: number } };
+  totals: PosStatTotals;
+  refused: number;
+  discrepancies: number;
+  rows: { register: { id: string; code: string; name: string; status: string }; totals: PosStatTotals; refused: number; discrepancies: number }[];
+};
+
+export function useOutletStatistics(outletId: string, period: PeriodQuery) {
+  return useQuery({
+    queryKey: ['pos', 'outlets', outletId, 'statistics', period] as const,
+    queryFn: async ({ signal }) => (await api<Envelope<OutletStatistics>>(`${outletPath(outletId)}/statistics`, { signal, query: period })).data,
+    placeholderData: keepPreviousData,
   });
 }
 

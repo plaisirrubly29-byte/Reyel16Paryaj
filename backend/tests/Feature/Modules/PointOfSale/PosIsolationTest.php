@@ -217,10 +217,12 @@ class PosIsolationTest extends TestCase
 
     public function test_the_outlet_audit_date_filter_includes_the_whole_last_day(): void
     {
+        // Journées d'Haïti (DayRange, 09/12) : heures données à Port-au-Prince.
+        config(['app.display_timezone' => 'America/Port-au-Prince']);
         $audit = app(PosAudit::class);
-        $this->travelTo('2026-12-05 23:59:00');
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-05 23:59:00', 'America/Port-au-Prince'));
         $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'SOIR');
-        $this->travelTo('2026-12-06 00:00:01');
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-06 00:00:01', 'America/Port-au-Prince'));
         $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'LENDEMAIN');
 
         // « Du 05/12 au 05/12 » : toute la journée (V2-H21), pas seulement minuit.

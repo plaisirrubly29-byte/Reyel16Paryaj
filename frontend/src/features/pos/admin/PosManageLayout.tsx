@@ -53,6 +53,7 @@ export function PosManageLayout() {
         <NavLink to={`/pos/outlets/${outlet.id}/manage/staff`}>Caissiers</NavLink>
         <NavLink to={`/pos/outlets/${outlet.id}/manage/sessions`}>Sessions</NavLink>
         <NavLink to={`/pos/outlets/${outlet.id}/manage/operations`}>Opérations</NavLink>
+        <NavLink to={`/pos/outlets/${outlet.id}/manage/statistics`}>Statistiques</NavLink>
         <NavLink to={`/pos/outlets/${outlet.id}/manage/alerts`}>
           Alertes
           {alertCount > 0 && <span className="pos-count" aria-label={`${alertCount} à surveiller`}>{alertCount}</span>}

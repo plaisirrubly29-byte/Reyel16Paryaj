@@ -251,3 +251,12 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   bloquée (en cours ou récente), écarts de caisse à l'ouverture ou à la fermeture, sessions ouvertes depuis plus de
   12 heures. Réglages `pos.alerts.days` et `pos.alerts.stale_session_hours`. Onglet « Alertes » avec compteur,
   rafraîchi chaque minute (`?poll=1`). Pas d'accusé de lecture : à voir avec les notifications (V2-E04).
+- **09/12** — V2-H19, 1re partie a (branche `feature/pdv-statistiques`, partie de `feature/pdv-alertes`), validée par
+  Benginio (option A) : `PosStatistics`, `GET /admin/pos/statistics` (`pos.view` ; ligne ajoutée à la matrice des
+  permissions) et `GET /pos/outlets/{outlet}/statistics` (Admin de ce PDV). Opérations réussies au guichet par
+  catégorie distincte (dépôt, retrait, mise, gain payé, annulation ; 0 tant que l'opération n'existe pas), une devise
+  par total, refus (`pos.operation_refused`) et écarts de caisse à part, parc (PDV, caisses, caissiers), une ligne par
+  PDV ou par caisse. Périodes du tableau de bord (`ReportingPeriod`, réutilisé sans modification) : « cette semaine » de
+  la spec devient « 7 derniers jours » (décision de Benginio). Onglet « Statistiques » de l'Admin PDV. Correction :
+  les filtres « du … au … » (`DayRange`) découpaient les journées en UTC ; ce sont maintenant des journées d'Haïti,
+  comme les statistiques. Page du Super Admin : 1re partie b.
