@@ -162,6 +162,7 @@ const PosManageSessionsPage = lazyPage(() => import('../features/pos/admin/PosMa
 const PosManageSessionPage = lazyPage(() => import('../features/pos/admin/PosManageSessionsPage'), 'PosManageSessionPage');
 const PosManageOperationsPage = lazyPage(() => import('../features/pos/admin/PosManageOperationsPage'), 'PosManageOperationsPage');
 const PosManageAuditPage = lazyPage(() => import('../features/pos/admin/PosManageAuditPage'), 'PosManageAuditPage');
+const PosManageAlertsPage = lazyPage(() => import('../features/pos/admin/PosManageAlertsPage'), 'PosManageAlertsPage');
 const posRoutes = [
   { path: 'pos/login', element: page(<PosLoginPage />), errorElement: <RouteError /> },
   {
@@ -183,6 +184,7 @@ const posRoutes = [
           { path: 'sessions/:sessionId', element: page(<PosManageSessionPage />) },
           { path: 'operations', element: page(<PosManageOperationsPage />) },
           { path: 'audit', element: page(<PosManageAuditPage />) },
+          { path: 'alerts', element: page(<PosManageAlertsPage />) },
         ],
       },
     ],

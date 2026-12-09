@@ -6,6 +6,7 @@ use App\Modules\PointOfSale\Http\Controllers\AdminPosOperationController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterBlockController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterController;
+use App\Modules\PointOfSale\Http\Controllers\PosAlertController;
 use App\Modules\PointOfSale\Http\Controllers\PosAuditLogController;
 use App\Modules\PointOfSale\Http\Controllers\PosCashSessionController;
 use App\Modules\PointOfSale\Http\Controllers\PosDepositController;
@@ -81,6 +82,7 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
     Route::middleware(ResolvePosOutlet::class)->prefix('outlets/{outlet}')->group(function () {
         Route::get('/', [PosOutletController::class, 'show']);
         Route::get('/audit-logs', [PosAuditLogController::class, 'index']);
+        Route::get('/alerts', [PosAlertController::class, 'index']); // alertes de l'Admin du PDV (spec § 2.5, § 8)
 
         // Caisses, caissiers et attributions (V2-H06) : Admin de ce PDV seulement ; « mes caisses » pour tout compte.
         Route::get('/my-registers', [PosRegisterController::class, 'mine']);

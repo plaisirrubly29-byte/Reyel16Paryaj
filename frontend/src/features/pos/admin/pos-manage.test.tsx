@@ -389,3 +389,64 @@ describe('confirmation visible', { timeout: 15_000 }, () => {
     await waitFor(() => expect(within(c1).getByRole('button', { name: 'Confirmer' })).toHaveFocus());
   });
 });
+
+describe('alertes du PDV (spec § 2.5 et § 8)', { timeout: 15_000 }, () => {
+  const alerts = (data: Record<string, unknown[]> = {}, count = 0) => ({
+    status: 200,
+    body: {
+      data: { code_locks: [], discrepancies: [], stale_sessions: [], ...data },
+      meta: { count, days: 7, stale_session_hours: 12 },
+    },
+  });
+
+  it('onglet avec compteur ; sessions oubliées, codes bloqués et écarts, avec leurs liens', async () => {
+    const fetchMock = mockApi({
+      ...base(),
+      [`GET ${O}/alerts`]: alerts({
+        stale_sessions: [{ session_id: '5', register: { id: '10', code: 'C1' }, cashier: { id: '15', name: 'Jean Caissier' }, opened_at: '2026-12-08T20:00:00+00:00', hours_open: 13 }],
+        code_locks: [
+          { id: '8', register: { id: '10', code: 'C1' }, locked_at: '2026-12-09T09:00:00+00:00', until: '2026-12-09T09:15:00+00:00', active: true },
+          { id: '7', register: { id: '11', code: 'C2' }, locked_at: '2026-12-08T09:00:00+00:00', until: '2026-12-08T09:15:00+00:00', active: false },
+        ],
+        discrepancies: [{ session_id: '4', moment: 'closing', register: { id: '10', code: 'C1' }, cashier: { id: '15', name: 'Jean Caissier' }, difference_minor: -150_000, currency: 'HTG', at: '2026-12-07T22:00:00+00:00' }],
+      }, 3),
+    });
+    renderApp('/pos/outlets/1/manage/alerts');
+
+    const tab = await screen.findByRole('link', { name: /Alertes/ }, { timeout: 8000 });
+    expect(await within(tab).findByLabelText('3 à surveiller')).toHaveTextContent('3');
+
+    const stale = await screen.findByRole('region', { name: 'Sessions laissées ouvertes' });
+    expect(stale).toHaveTextContent('Caisse C1');
+    expect(stale).toHaveTextContent('ouverte depuis 13 h');
+    expect(within(stale).getByRole('link', { name: /Voir la session/ })).toHaveAttribute('href', '/pos/outlets/1/manage/sessions/5');
+
+    const locks = screen.getByRole('region', { name: 'Codes de retrait bloqués' });
+    expect(within(locks).getByText(/Encore bloquée jusqu’à/)).toBeInTheDocument();
+    expect(within(locks).getByText(/Débloquée à/)).toBeInTheDocument();
+
+    const gaps = screen.getByRole('region', { name: 'Écarts de caisse' });
+    expect(gaps).toHaveTextContent('À la fermeture');
+    // \s couvre aussi les espaces insécables du format des montants.
+    expect(gaps.textContent?.replace(/\s/g, ' ')).toMatch(/-1 500,00 HTG/);
+    expect(within(gaps).getByRole('link', { name: 'Voir la session' })).toHaveAttribute('href', '/pos/outlets/1/manage/sessions/4');
+
+    // Rafraîchissement automatique : ne compte pas comme une activité du compte.
+    const call = fetchMock.mock.calls.find(([u]) => new URL(String(u)).pathname.endsWith('/alerts'));
+    expect(new URL(String(call?.[0])).searchParams.get('poll')).toBe('1');
+  });
+
+  it('rien à signaler : pas de compteur', async () => {
+    mockApi({ ...base(), [`GET ${O}/alerts`]: alerts() });
+    renderApp('/pos/outlets/1/manage/alerts');
+    expect(await screen.findByText('Rien à signaler', {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/à surveiller/)).toBeNull();
+  });
+
+  it('un caissier ne demande jamais les alertes', async () => {
+    const fetchMock = mockApi(base({ outlet: outlet({ role: 'cashier' }) }));
+    renderApp('/pos/outlets/1/manage/alerts');
+    expect(await screen.findByText('Accès réservé', {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/alerts'))).toBe(false);
+  });
+});

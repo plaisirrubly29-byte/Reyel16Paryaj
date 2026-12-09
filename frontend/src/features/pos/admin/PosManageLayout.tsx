@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { Alert } from '../../../shared/components/Alert';
 import { usePosOutlets, type PosOutlet } from '../api/pos';
+import { useOutletAlerts } from './api';
 
 const STATUS_LABELS: Record<PosOutlet['status'], string> = {
   inactive: 'Pas encore ouvert',
@@ -17,8 +18,11 @@ export function PosManageLayout() {
   const { outletId = '' } = useParams();
   const outlets = usePosOutlets(); // déjà chargé par RequirePosAccount
   const outlet = outlets.data?.find((o) => o.id === outletId);
+  const isAdmin = outlet?.role === 'pos_admin';
+  const alerts = useOutletAlerts(outletId, isAdmin);
+  const alertCount = alerts.data?.meta.count ?? 0;
 
-  if (!outlet || outlet.role !== 'pos_admin') {
+  if (!outlet || !isAdmin) {
     return (
       <Alert tone="error" title="Accès réservé">
         Seul l’Admin de ce point de vente peut le gérer. <Link to="/pos">Retour à l’accueil</Link>
@@ -49,6 +53,10 @@ export function PosManageLayout() {
         <NavLink to={`/pos/outlets/${outlet.id}/manage/staff`}>Caissiers</NavLink>
         <NavLink to={`/pos/outlets/${outlet.id}/manage/sessions`}>Sessions</NavLink>
         <NavLink to={`/pos/outlets/${outlet.id}/manage/operations`}>Opérations</NavLink>
+        <NavLink to={`/pos/outlets/${outlet.id}/manage/alerts`}>
+          Alertes
+          {alertCount > 0 && <span className="pos-count" aria-label={`${alertCount} à surveiller`}>{alertCount}</span>}
+        </NavLink>
         <NavLink to={`/pos/outlets/${outlet.id}/manage/audit`}>Audit</NavLink>
       </nav>
       <Outlet context={outlet} />

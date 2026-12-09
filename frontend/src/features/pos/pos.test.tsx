@@ -61,7 +61,8 @@ describe('accès à l’espace Caissier', () => {
   it('sans session, renvoie vers la connexion de la caisse', async () => {
     mockApi({ 'GET /me': { status: 401, body: { error: { code: 'unauthenticated', message: 'Authentification requise.' } } } });
     renderApp('/pos');
-    expect(await screen.findByRole('heading', { name: 'Connexion caisse' })).toBeInTheDocument();
+    // Premier test du fichier : la page de connexion se charge à froid (comme dans pos-manage.test.tsx).
+    expect(await screen.findByRole('heading', { name: 'Connexion caisse' }, { timeout: 8000 })).toBeInTheDocument();
   });
 
   it('demande le code MFA avant toute caisse', async () => {

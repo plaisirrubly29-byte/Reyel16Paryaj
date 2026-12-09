@@ -53,6 +53,28 @@ const registersKey = (outletId: string) => ['pos', 'outlets', outletId, 'registe
 const staffKey = (outletId: string) => ['pos', 'outlets', outletId, 'staff'] as const;
 const blocksKey = (outletId: string) => ['pos', 'outlets', outletId, 'blocks'] as const;
 
+/** Alertes de l'Admin du PDV (GET /pos/outlets/{outlet}/alerts, spec § 2.5 et § 8). */
+export type OutletAlertRef = { id: string; code: string | null };
+export type OutletAlerts = {
+  code_locks: { id: string; register: OutletAlertRef; locked_at: string; until: string; active: boolean }[];
+  discrepancies: {
+    session_id: string; moment: 'opening' | 'closing'; register: OutletAlertRef; cashier: { id: string; name: string | null };
+    difference_minor: number; currency: string; at: string;
+  }[];
+  stale_sessions: { session_id: string; register: OutletAlertRef; cashier: { id: string; name: string | null }; opened_at: string; hours_open: number }[];
+};
+export type OutletAlertsResponse = { data: OutletAlerts; meta: { count: number; days: number; stale_session_hours: number } };
+
+/** Rafraîchie chaque minute (compteur de l'onglet), sans compter comme une activité du compte (?poll=1). */
+export function useOutletAlerts(outletId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['pos', 'outlets', outletId, 'alerts'] as const,
+    enabled,
+    queryFn: ({ signal }) => api<OutletAlertsResponse>(`${outletPath(outletId)}/alerts`, { signal, query: POLL }),
+    refetchInterval: 60_000,
+  });
+}
+
 export function useOutletRegisters(outletId: string) {
   return useQuery({
     queryKey: registersKey(outletId),

@@ -245,3 +245,9 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   sessions et de l'audit de l'Admin PDV limités à son PDV ; code malveillant rendu comme du texte (API en JSON avec
   `nosniff` et `default-src 'none'`, écran et reçu imprimé en texte). Déjà couvert avant : deux sessions ouvertes
   refusées par l'index unique de la base, verrous du dépôt, heure du serveur, accès retiré immédiatement.
+- **09/12** — Alertes de l'Admin PDV (spec § 2.5 et § 8, branche `feature/pdv-alertes`, partie de
+  `feature/pdv-securite-s14`), validées par Benginio (option A, 7 jours, 12 heures) : `GET /pos/outlets/{outlet}/alerts`
+  (Admin de ce PDV seulement), calculé à partir du journal et des sessions, sans migration : saisie des codes de retrait
+  bloquée (en cours ou récente), écarts de caisse à l'ouverture ou à la fermeture, sessions ouvertes depuis plus de
+  12 heures. Réglages `pos.alerts.days` et `pos.alerts.stale_session_hours`. Onglet « Alertes » avec compteur,
+  rafraîchi chaque minute (`?poll=1`). Pas d'accusé de lecture : à voir avec les notifications (V2-E04).
