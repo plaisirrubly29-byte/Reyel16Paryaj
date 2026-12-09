@@ -613,6 +613,57 @@ describe('déconnexion après inactivité (POS partagé)', () => {
   });
 });
 
+describe('code malveillant affiché comme du texte (spec § 14.2)', () => {
+  const SCRIPT = '<script>alert(1)</script>';
+  const IMG = '<img src=x onerror=alert(1)>';
+  const injected = () => document.body.querySelector('script, img[onerror], [onerror]');
+
+  it('noms de PDV et de caisse : texte à l’écran, jamais du code', async () => {
+    mockApi({
+      ...base({ outlet: { ...outlet(), name: IMG }, register: register({ name: SCRIPT }) }),
+    });
+    renderApp('/pos');
+    const link = await screen.findByRole('link', { name: /C1/ });
+    expect(text(link)).toContain(SCRIPT);
+    expect(text(document.body)).toContain(IMG);
+    expect(injected()).toBeNull();
+  });
+
+  it('reçu imprimé : noms piégés imprimés comme du texte', async () => {
+    let printed: { text: string; injected: Element | null } | null = null;
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      const root = document.querySelector('.pos-print-root');
+      printed = { text: root?.textContent ?? '', injected: root?.querySelector('script, img[onerror], [onerror]') ?? null };
+    });
+    mockApi({
+      ...base(),
+      [`POST ${R}/customers/lookup`]: { status: 200, body: { data: { ...customer, display_name: SCRIPT } } },
+      [`POST ${R}/deposits`]: { status: 201, body: { data: {
+        ...receipt, outlet: { code: 'PDV-0001', name: IMG }, cashier: { name: SCRIPT }, customer: { ...receipt.customer, display_name: SCRIPT },
+      } } },
+    });
+    renderApp(`${R}/deposit`);
+    await keypad('Téléphone du client', '34123456');
+    await userEvent.click(screen.getByRole('button', { name: 'Chercher le compte' }));
+    // Fiche du client : le nom piégé est du texte.
+    expect(text(await screen.findByText(SCRIPT, { exact: false }))).toContain(SCRIPT);
+    expect(injected()).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Oui, c’est bien son compte' }));
+    await keypad('Montant du dépôt', '1000');
+    await userEvent.click(screen.getByRole('button', { name: 'Continuer' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmer le dépôt' }));
+    await screen.findByRole('region', { name: 'Reçu du dépôt' });
+    expect(injected()).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Imprimer un reçu (si le client le demande)' }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+    expect(printed!.text).toContain(SCRIPT);
+    expect(printed!.text).toContain(IMG);
+    expect(printed!.injected).toBeNull();
+    print.mockRestore();
+  });
+});
+
 describe('messages du guichet', () => {
   it('espèces insuffisantes (retraits et paiements, V2-H12 et suivantes)', () => {
     expect(posErrorMessage(new ApiError(409, { error: { code: 'insufficient_cash', message: 'x' } })).title).toBe('Espèces insuffisantes');

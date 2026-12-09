@@ -236,3 +236,12 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   page en arrière-plan et la page de connexion se charge à la demande, donc la session pouvait se vider avant le
   changement de page ; c'est maintenant la page de connexion qui termine la session, une fois affichée
   (`usePosSignOut`).
+- **09/12** — Passe de sécurité § 14 sur l'existant (branche `feature/pdv-securite-s14`, partie de
+  `feature/pdv-h22-inactivite`), validée par Benginio (option A), en avance sur V2-H23. Inventaire des 44 adresses du
+  module, puis tests (`PosSecurityChecklistTest`, tests de l'écran). Trou corrigé : l'ouverture, la fermeture et la
+  fermeture forcée d'une session acceptaient un montant en texte (« 2500 ») ou en booléen (règle `integer` au lieu de
+  `integer:strict`). Ajout : limite `pos-operations` sur ces trois actions d'espèces (§ 14.5). Prouvé sans
+  changement : champs fixés par le serveur ignorés sur la gestion des caisses et l'ouverture de session ; filtres des
+  sessions et de l'audit de l'Admin PDV limités à son PDV ; code malveillant rendu comme du texte (API en JSON avec
+  `nosniff` et `default-src 'none'`, écran et reçu imprimé en texte). Déjà couvert avant : deux sessions ouvertes
+  refusées par l'index unique de la base, verrous du dépôt, heure du serveur, accès retiré immédiatement.

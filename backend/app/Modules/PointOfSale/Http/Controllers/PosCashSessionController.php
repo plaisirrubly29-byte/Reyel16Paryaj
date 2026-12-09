@@ -48,7 +48,7 @@ class PosCashSessionController extends Controller
 
     public function open(Request $request, PosOutlet $outlet, PosRegister $register): JsonResponse
     {
-        $data = $request->validate(['opening_float_minor' => ['required', 'integer', 'min:0', 'max:'.self::MAX_AMOUNT_MINOR]]);
+        $data = $request->validate(['opening_float_minor' => ['required', 'integer:strict', 'min:0', 'max:'.self::MAX_AMOUNT_MINOR]]);
 
         $session = $this->sessions->open($request->user(), $register, (int) $data['opening_float_minor']);
 
@@ -57,7 +57,7 @@ class PosCashSessionController extends Controller
 
     public function close(Request $request, PosOutlet $outlet, PosRegister $register): PosCashierSessionResource
     {
-        $data = $request->validate(['counted_minor' => ['required', 'integer', 'min:0', 'max:'.self::MAX_AMOUNT_MINOR]]);
+        $data = $request->validate(['counted_minor' => ['required', 'integer:strict', 'min:0', 'max:'.self::MAX_AMOUNT_MINOR]]);
         $session = $this->cash->openSession($register, $request->user())
             ?? throw new ApiException('session_required', __('Aucune session ouverte sur cette caisse.'), 409);
 
@@ -123,7 +123,7 @@ class PosCashSessionController extends Controller
     public static function validateForceClose(Request $request): array
     {
         return $request->validate([
-            'counted_minor' => ['required', 'integer', 'min:0', 'max:'.self::MAX_AMOUNT_MINOR],
+            'counted_minor' => ['required', 'integer:strict', 'min:0', 'max:'.self::MAX_AMOUNT_MINOR],
             'reason' => ['required', 'string', 'min:5', 'max:500'],
         ]);
     }
