@@ -471,3 +471,65 @@ describe('paramètres des points de vente (V2-H20-1b)', { timeout: 15_000 }, () 
     expect(await within(form).findByText(/modifiés entre-temps/)).toBeInTheDocument();
   });
 });
+
+describe('statistiques de tous les PDV (V2-H19, 1re partie b)', () => {
+  const empty = { deposit: [], withdrawal: [], bet: [], payout: [], cancel: [] };
+  const stats = {
+    status: 200,
+    body: { data: {
+      period: { preset: 'today', from: '2026-12-10', to: '2026-12-10', days: 1, timezone: 'America/Port-au-Prince' },
+      park: {
+        outlets: { inactive: 1, active: 2, suspended: 1, closed: 0 },
+        registers: { active: 5, inactive: 1, blocked: 1 },
+        cashiers: { active: 6, total: 7 },
+      },
+      totals: { ...empty, deposit: [{ currency: 'HTG', count: 4, amount_minor: 1_250_000 }] },
+      refused: 3,
+      discrepancies: 1,
+      rows: [
+        { outlet: { id: '1', code: 'PDV-0001', name: 'PDV Essai Delmas', status: 'active' }, totals: { ...empty, deposit: [{ currency: 'HTG', count: 4, amount_minor: 1_250_000 }] }, refused: 3, discrepancies: 1 },
+        { outlet: { id: '2', code: 'PDV-0002', name: 'Pétion-Ville', status: 'suspended' }, totals: empty, refused: 0, discrepancies: 0 },
+      ],
+    } },
+  };
+  const cells = (row: Element) => Array.from(row.querySelectorAll('th, td')).map((c) => text(c).replace(/\s+/g, ' ').trim());
+  const statUrls = (fetchMock: ReturnType<typeof mockApi>) =>
+    fetchMock.mock.calls.map(([u]) => new URL(String(u))).filter((u) => u.pathname.endsWith('/admin/pos/statistics'));
+
+  it('aujourd’hui par défaut : parc, catégories, une ligne par PDV avec un lien vers sa fiche', async () => {
+    const fetchMock = mockApi({ 'GET /me': me(VIEW), 'GET /admin/pos/statistics': stats });
+    renderApp('/admin/pos/statistics');
+
+    const totals = await screen.findByRole('table', { name: 'Opérations réussies au guichet, tous les PDV' });
+    expect(statUrls(fetchMock)[0].searchParams.get('period')).toBe('today');
+    expect(screen.getByRole('link', { name: 'Statistiques' })).toHaveAttribute('aria-current', 'page');
+
+    expect(cells(within(totals).getByRole('row', { name: /Dépôts/ }))).toEqual(['Dépôts', '4', '12 500,00 HTG']);
+    expect(cells(within(totals).getByRole('row', { name: /Mises/ }))).toEqual(['Mises', '0', '0,00 HTG']);
+    expect(text(screen.getByText('PDV suspendus').parentElement)).toContain('1');
+    expect(text(screen.getByText('Caisses bloquées').parentElement)).toContain('1');
+    expect(text(screen.getByText('Opérations refusées').parentElement)).toContain('3');
+
+    const byOutlet = screen.getByRole('table', { name: 'Par point de vente' });
+    expect(cells(within(byOutlet).getByRole('row', { name: /PDV-0002/ }))).toEqual(['PDV-0002 Pétion-Ville', 'Suspendu', '0', '0,00 HTG', '0', '0']);
+    expect(within(byOutlet).getByRole('link', { name: 'PDV-0001' })).toHaveAttribute('href', '/admin/pos/outlets/1');
+  });
+
+  it('change de période', async () => {
+    const fetchMock = mockApi({ 'GET /me': me(VIEW), 'GET /admin/pos/statistics': stats });
+    renderApp('/admin/pos/statistics');
+    await screen.findByRole('table', { name: 'Par point de vente' });
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Ce mois' }));
+    await waitFor(() => {
+      const urls = statUrls(fetchMock);
+      expect(urls[urls.length - 1].searchParams.get('period')).toBe('month');
+    });
+  });
+
+  it('module éteint : message clair', async () => {
+    mockApi({ 'GET /me': me(VIEW) });
+    renderApp('/admin/pos/statistics');
+    expect(await screen.findByText('Module Points de vente éteint')).toBeInTheDocument();
+  });
+});

@@ -1,6 +1,7 @@
 import { formatMoney } from '../../../shared/format/money';
 import type { PosStatCategory, PosStatPeriod, PosStatTotals } from '../admin/api';
 import { POS_STAT_CATEGORIES, statCount } from './posStats';
+import './stats.css';
 
 const localDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR');
 

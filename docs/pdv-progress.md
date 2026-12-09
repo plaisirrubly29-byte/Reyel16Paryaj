@@ -260,3 +260,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   la spec devient « 7 derniers jours » (décision de Benginio). Onglet « Statistiques » de l'Admin PDV. Correction :
   les filtres « du … au … » (`DayRange`) découpaient les journées en UTC ; ce sont maintenant des journées d'Haïti,
   comme les statistiques. Page du Super Admin : 1re partie b.
+- **09/12** — V2-H19, 1re partie b (même branche), validée par Benginio (option A, aujourd'hui par défaut) : page
+  « Statistiques » du Super Admin (`/admin/pos/statistics`, sous-menu Points de vente) : parc (PDV par état, caisses,
+  caissiers), refus et écarts, catégories, une ligne par PDV avec un lien vers sa fiche ; module éteint dit clairement.
+  Styles des statistiques déplacés dans `features/pos/components/stats.css`, partagés avec l'onglet de l'Admin PDV.

@@ -91,6 +91,7 @@ const PosOutletPage = lazyPage(() => import('../admin/pos/PosOutletPage'), 'PosO
 const PosSessionsPage = lazyPage(() => import('../admin/pos/PosSessionsPage'), 'PosSessionsPage');
 const PosSessionPage = lazyPage(() => import('../admin/pos/PosSessionsPage'), 'PosSessionPage');
 const PosOperationsPage = lazyPage(() => import('../admin/pos/PosOperationsPage'), 'PosOperationsPage');
+const PosStatisticsPage = lazyPage(() => import('../admin/pos/PosStatisticsPage'), 'PosStatisticsPage');
 const PosAccountsPage = lazyPage(() => import('../admin/pos/PosAccountsPage'), 'PosAccountsPage');
 const PosAccountPage = lazyPage(() => import('../admin/pos/PosAccountsPage'), 'PosAccountPage');
 const PosSettingsPage = lazyPage(() => import('../admin/pos/PosSettingsPage'), 'PosSettingsPage');
@@ -231,6 +232,7 @@ const adminRoutes = [
       section('pos/sessions', <PosSessionsPage />),
       section('pos/sessions/:id', <PosSessionPage />),
       section('pos/operations', <PosOperationsPage />),
+      section('pos/statistics', <PosStatisticsPage />),
       section('pos/accounts', <PosAccountsPage />),
       section('pos/accounts/:id', <PosAccountPage />),
       section('pos/settings', <PosSettingsPage />),
