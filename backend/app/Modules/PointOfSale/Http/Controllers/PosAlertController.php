@@ -9,6 +9,7 @@ use App\Modules\PointOfSale\Models\PosAuditEntry;
 use App\Modules\PointOfSale\Models\PosCashSession;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Services\PosAccess;
+use App\Modules\PointOfSale\Services\PosWithdrawalCodes;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +18,7 @@ use Illuminate\Http\Request;
 /**
  * Alertes de l'Admin du PDV (spec § 2.5 et § 8), calculées à partir des données existantes, en lecture seule :
  * - saisie des codes de retrait bloquée sur une caisse (journal du PDV, pos.withdrawal_codes_locked), en cours ou
- *   récente ;
+ *   récente, et sa levée éventuelle par l'Admin PDV (pos.withdrawal_codes_unlocked) ;
  * - écarts de caisse à l'ouverture ou à la fermeture ;
  * - sessions laissées ouvertes depuis plus de pos.alerts.stale_session_hours heures.
  *
@@ -28,7 +29,10 @@ class PosAlertController extends Controller
 {
     private const LIMIT = 50;
 
-    public function __construct(private readonly PosAccess $access) {}
+    public function __construct(
+        private readonly PosAccess $access,
+        private readonly PosWithdrawalCodes $codes,
+    ) {}
 
     public function index(Request $request, PosOutlet $outlet): JsonResponse
     {
@@ -41,25 +45,50 @@ class PosAlertController extends Controller
         $lockMinutes = (int) config('pos.withdrawal_codes.lock_minutes');
         $since = now()->subDays($days);
 
-        $locks = PosAuditEntry::query()
+        $lockEntries = PosAuditEntry::query()
             ->where('outlet_id', $outlet->id)
             ->where('action', AuditAction::PosWithdrawalCodesLocked->value)
             ->where('created_at', '>=', $since)
-            ->with('register:id,code')
+            ->with(['register:id,code', 'actor:id,name'])
             ->orderByDesc('id')
             ->limit(self::LIMIT)
-            ->get()
-            ->map(function (PosAuditEntry $entry) use ($lockMinutes) {
-                $until = $entry->created_at->copy()->addMinutes($lockMinutes);
+            ->get();
 
-                return [
-                    'id' => (string) $entry->id,
-                    'register' => ['id' => (string) $entry->register_id, 'code' => $entry->register?->code],
-                    'locked_at' => $entry->created_at->toIso8601String(),
-                    'until' => $until->toIso8601String(),
-                    'active' => $until->isFuture(),
-                ];
-            });
+        // Levées par l'Admin PDV : chacune appartient au dernier blocage de sa caisse avant elle (ordre du journal).
+        $unlocks = PosAuditEntry::query()
+            ->where('outlet_id', $outlet->id)
+            ->where('action', AuditAction::PosWithdrawalCodesUnlocked->value)
+            ->where('created_at', '>=', $since)
+            ->with('actor:id,name')
+            ->orderBy('id')
+            ->get();
+        $unlockOf = [];
+        foreach ($unlocks as $unlock) {
+            $lock = $lockEntries->where('register_id', $unlock->register_id)->where('id', '<', $unlock->id)->sortByDesc('id')->first();
+            if ($lock !== null && ! isset($unlockOf[$lock->id])) {
+                $unlockOf[$lock->id] = $unlock;
+            }
+        }
+
+        $maxUnlocks = (int) config('pos.withdrawal_codes.max_unlocks_per_day');
+        $locks = $lockEntries->map(function (PosAuditEntry $entry) use ($lockMinutes, $unlockOf, $request, $maxUnlocks) {
+            $until = $entry->created_at->copy()->addMinutes($lockMinutes);
+            $unlock = $unlockOf[$entry->id] ?? null;
+            $active = $unlock === null && $until->isFuture();
+
+            return [
+                'id' => (string) $entry->id,
+                'register' => ['id' => (string) $entry->register_id, 'code' => $entry->register?->code],
+                'locked_by' => ['id' => (string) $entry->actor_id, 'name' => $entry->actor?->name],
+                'locked_at' => $entry->created_at->toIso8601String(),
+                'until' => $until->toIso8601String(),
+                'active' => $active,
+                'unlocked' => $unlock === null ? null : ['at' => $unlock->created_at->toIso8601String(), 'by' => $unlock->actor?->name],
+                // Indication pour l'écran ; le serveur refait tous ces contrôles au déblocage.
+                'can_unlock' => $active && (int) $entry->actor_id !== (int) $request->user()->id
+                    && $this->codes->unlocksToday($entry->register) < $maxUnlocks,
+            ];
+        });
 
         $discrepancies = $this->sessions($outlet)
             ->where(fn (Builder $q) => $q

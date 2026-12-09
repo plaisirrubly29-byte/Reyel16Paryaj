@@ -405,8 +405,8 @@ describe('alertes du PDV (spec § 2.5 et § 8)', { timeout: 15_000 }, () => {
       [`GET ${O}/alerts`]: alerts({
         stale_sessions: [{ session_id: '5', register: { id: '10', code: 'C1' }, cashier: { id: '15', name: 'Jean Caissier' }, opened_at: '2026-12-08T20:00:00+00:00', hours_open: 13 }],
         code_locks: [
-          { id: '8', register: { id: '10', code: 'C1' }, locked_at: '2026-12-09T09:00:00+00:00', until: '2026-12-09T09:15:00+00:00', active: true },
-          { id: '7', register: { id: '11', code: 'C2' }, locked_at: '2026-12-08T09:00:00+00:00', until: '2026-12-08T09:15:00+00:00', active: false },
+          { id: '8', register: { id: '10', code: 'C1' }, locked_by: { id: '15', name: 'Jean Caissier' }, locked_at: '2026-12-09T09:00:00+00:00', until: '2026-12-09T09:15:00+00:00', active: true, unlocked: null, can_unlock: false },
+          { id: '7', register: { id: '11', code: 'C2' }, locked_by: { id: '15', name: 'Jean Caissier' }, locked_at: '2026-12-08T09:00:00+00:00', until: '2026-12-08T09:15:00+00:00', active: false, unlocked: null, can_unlock: false },
         ],
         discrepancies: [{ session_id: '4', moment: 'closing', register: { id: '10', code: 'C1' }, cashier: { id: '15', name: 'Jean Caissier' }, difference_minor: -150_000, currency: 'HTG', at: '2026-12-07T22:00:00+00:00' }],
       }, 3),
@@ -441,6 +441,46 @@ describe('alertes du PDV (spec § 2.5 et § 8)', { timeout: 15_000 }, () => {
     renderApp('/pos/outlets/1/manage/alerts');
     expect(await screen.findByText('Rien à signaler', {}, { timeout: 8000 })).toBeInTheDocument();
     expect(screen.queryByLabelText(/à surveiller/)).toBeNull();
+  });
+
+  it('débloque la saisie des codes avec le code MFA du moment et un motif', async () => {
+    const lock = { id: '8', register: { id: '10', code: 'C1' }, locked_by: { id: '15', name: 'Jean Caissier' }, locked_at: '2026-12-09T22:20:00+00:00', until: '2026-12-09T22:35:00+00:00' };
+    let unlocked = false;
+    const fetchMock = mockApi({
+      ...base(),
+      [`GET ${O}/alerts`]: () => alerts({ code_locks: [unlocked
+        ? { ...lock, active: false, can_unlock: false, unlocked: { at: '2026-12-09T22:25:00+00:00', by: 'Paul Admin' } }
+        : { ...lock, active: true, can_unlock: true, unlocked: null }] }, unlocked ? 0 : 1),
+      [`POST ${O}/registers/10/withdrawal-codes/unlock`]: () => { unlocked = true; return { status: 200, body: { data: { register_id: '10', unlocked_at: '2026-12-09T22:25:00+00:00' } } }; },
+    });
+    renderApp('/pos/outlets/1/manage/alerts');
+
+    const locks = await screen.findByRole('region', { name: 'Codes de retrait bloqués' }, { timeout: 8000 });
+    expect(locks).toHaveTextContent('codes saisis par Jean Caissier');
+    await userEvent.click(within(locks).getByRole('button', { name: 'Débloquer maintenant' }));
+
+    const submit = within(locks).getByRole('button', { name: 'Débloquer' });
+    await userEvent.type(within(locks).getByLabelText('Code de votre application d’authentification'), '12a3456');
+    expect(submit).toBeDisabled(); // motif manquant
+    await userEvent.type(within(locks).getByLabelText('Motif (obligatoire)'), 'Client qui a mal recopié son code');
+    await userEvent.click(submit);
+
+    const [post] = calls(fetchMock, 'POST', '/withdrawal-codes/unlock');
+    expect(body(post)).toEqual({ code: '123456', reason: 'Client qui a mal recopié son code' });
+    expect(header(post, 'Idempotency-Key')).toBeTruthy();
+    expect(await within(locks).findByText(/Débloquée par Paul Admin/)).toBeInTheDocument();
+    expect(within(locks).queryByRole('button', { name: 'Débloquer maintenant' })).toBeNull();
+  });
+
+  it('pas de bouton quand le serveur refuse le déblocage (ses propres saisies, limite du jour)', async () => {
+    mockApi({
+      ...base(),
+      [`GET ${O}/alerts`]: alerts({ code_locks: [{ id: '8', register: { id: '10', code: 'C1' }, locked_by: { id: '14', name: 'Paul Admin' }, locked_at: '2026-12-09T22:20:00+00:00', until: '2026-12-09T22:35:00+00:00', active: true, can_unlock: false, unlocked: null }] }, 1),
+    });
+    renderApp('/pos/outlets/1/manage/alerts');
+    const locks = await screen.findByRole('region', { name: 'Codes de retrait bloqués' }, { timeout: 8000 });
+    expect(within(locks).queryByRole('button', { name: 'Débloquer maintenant' })).toBeNull();
+    expect(locks).toHaveTextContent('attendez la fin du blocage');
   });
 
   it('un caissier ne demande jamais les alertes', async () => {

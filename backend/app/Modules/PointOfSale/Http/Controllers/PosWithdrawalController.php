@@ -8,6 +8,10 @@ use App\Modules\PointOfSale\Http\Resources\PosWithdrawalCodeResource;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Services\PosWithdrawalCodes;
+use App\Modules\PointOfSale\Services\PosAccess;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * Retrait en point de vente au guichet (V2-H12, spec § 2.5) : le caissier saisit le code dicté par le client et voit
@@ -16,7 +20,31 @@ use App\Modules\PointOfSale\Services\PosWithdrawalCodes;
  */
 class PosWithdrawalController extends Controller
 {
-    public function __construct(private readonly PosWithdrawalCodes $codes) {}
+    public function __construct(
+        private readonly PosWithdrawalCodes $codes,
+        private readonly PosAccess $access,
+    ) {}
+
+    /**
+     * Levée du blocage de la saisie des codes sur une caisse, par l'Admin de ce PDV seulement (un caissier : 403), avec
+     * un code MFA courant et un motif. 409 si la caisse n'est pas bloquée, 403 sur son propre blocage, 429 au-delà de
+     * pos.withdrawal_codes.max_unlocks_per_day.
+     */
+    public function unlock(Request $request, PosOutlet $outlet, PosRegister $register): JsonResponse
+    {
+        if (! $this->access->isOutletAdmin($request->user(), $outlet)) {
+            throw new AuthorizationException;
+        }
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'regex:/^\d{6}$/'],
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+
+        $entry = $this->codes->unlock($request->user(), $register, $data['code'], trim($data['reason']), $request->session());
+
+        return response()->json(['data' => ['register_id' => (string) $register->id, 'unlocked_at' => $entry->created_at->toIso8601String()]]);
+    }
 
     public function lookup(PosWithdrawalCodeLookupRequest $request, PosOutlet $outlet, PosRegister $register): PosWithdrawalCodeResource
     {

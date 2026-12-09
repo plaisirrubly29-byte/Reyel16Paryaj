@@ -110,3 +110,4 @@
   .pos-user span { display: none; }
   .pos-amount output { font-size: 1.7rem; }
 }
+.pos-unlock { flex-basis: 100%; padding-top: 0.5rem; }

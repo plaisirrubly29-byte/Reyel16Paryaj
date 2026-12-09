@@ -165,6 +165,31 @@ class MfaService
     }
 
     /**
+     * Confirmation d'une action sensible par un code TOTP courant (« reconfirmer son identité »), sans toucher à la
+     * session : même anti-rejeu et même compte des échecs que la régénération des codes de secours. Pas de code de
+     * secours : une session volée ne suffit pas. Utilisée par le déblocage de la saisie des codes de retrait par l'Admin
+     * PDV (spec § 2.5, décidé le 09/12).
+     *
+     * @throws ApiException invalid_mfa_code, mfa_too_many_failures, mfa_setup_required
+     */
+    public function confirmCode(User $user, string $code, Session $session): void
+    {
+        if (! $this->isEnabled($user)) {
+            throw new ApiException('mfa_setup_required', __('Commencez par configurer la double authentification.'), 409);
+        }
+
+        try {
+            $this->consumeTotp($user, $code);
+        } catch (ApiException $e) {
+            $this->recordFailure($user, 'totp', $session);
+
+            throw $e;
+        }
+
+        RateLimiter::clear($this->failuresKey($user));
+    }
+
+    /**
      * Réinitialise le MFA d'un autre compte (appareil perdu) et ferme toutes ses sessions ouvertes (V2-H05) : celui qui
      * aurait trouvé l'appareil perd aussi une session déjà validée. Audité.
      */

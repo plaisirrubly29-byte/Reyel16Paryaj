@@ -125,6 +125,8 @@ enum AuditAction: string
     case PosWithdrawalCodeChecked = 'pos.withdrawal_code_checked';
     case PosWithdrawalCodeRefused = 'pos.withdrawal_code_refused';
     case PosWithdrawalCodesLocked = 'pos.withdrawal_codes_locked';
+    // Levée du blocage par l'Admin du PDV, avec son code MFA et un motif (décidé le 09/12).
+    case PosWithdrawalCodesUnlocked = 'pos.withdrawal_codes_unlocked';
     // Compte de point de vente déconnecté par le serveur après inactivité (spec § 14.3, POS partagé).
     case PosIdleLogout = 'pos.idle_logout';
 

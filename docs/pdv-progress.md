@@ -264,3 +264,11 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   « Statistiques » du Super Admin (`/admin/pos/statistics`, sous-menu Points de vente) : parc (PDV par état, caisses,
   caissiers), refus et écarts, catégories, une ligne par PDV avec un lien vers sa fiche ; module éteint dit clairement.
   Styles des statistiques déplacés dans `features/pos/components/stats.css`, partagés avec l'onglet de l'Admin PDV.
+- **09/12** — Levée du blocage de la saisie des codes par l'Admin PDV (branche `feature/pdv-deblocage-codes`, partie de
+  `feature/pdv-statistiques`), décidée par Benginio après l'essai réel du blocage (option A : code MFA, motif, 3 par
+  caisse et par jour, jamais sur ses propres saisies ; à valider par Rubly). `POST /pos/outlets/{outlet}/registers/
+  {register}/withdrawal-codes/unlock`, audit `pos.withdrawal_codes_unlocked`, bouton « Débloquer maintenant » dans les
+  alertes. Ajout additif dans `MfaService` : `confirmCode()` (code TOTP courant, mêmes anti-rejeu et compte des
+  échecs que la régénération des codes de secours ; à signaler à Rubly). Correction : les codes faux d'une série
+  étaient comptés par l'heure ; le 5e code et son blocage tombant dans la même seconde, ce code comptait encore pour la
+  série suivante. Comptés maintenant par l'ordre du journal.

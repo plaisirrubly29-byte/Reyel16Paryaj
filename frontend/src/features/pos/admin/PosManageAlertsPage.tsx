@@ -1,10 +1,13 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { dateTime } from '../../../admin/api/events';
+import { ReasonForm } from '../../../admin/components/ReasonForm';
+import { ApiError } from '../../../shared/api/client';
 import { Alert } from '../../../shared/components/Alert';
 import { ErrorAlert } from '../../../shared/components/ErrorAlert';
 import { Spinner } from '../../../shared/components/Spinner';
 import { formatMoney } from '../../../shared/format/money';
-import { useOutletAlerts } from './api';
+import { useOutletAlerts, useUnlockWithdrawalCodes, type OutletAlerts } from './api';
 import { useManagedOutlet } from './useManagedOutlet';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -54,16 +57,7 @@ export function PosManageAlertsPage() {
           <h2>Codes de retrait bloqués</h2>
           <p className="muted">Trop de codes faux saisis à la même caisse : la saisie y est bloquée un moment.</p>
           <ul className="pos-alerts-list">
-            {data.code_locks.map((l) => (
-              <li key={l.id}>
-                <strong>Caisse {l.register.code}</strong>
-                <span>bloquée le {dateTime(l.locked_at)}</span>
-                {l.active
-                  ? <span className="pos-tag is-off">Encore bloquée jusqu’à {time(l.until)}</span>
-                  : <span className="pos-tag is-ok">Débloquée à {time(l.until)}</span>}
-                <Link to={`${base}/audit`}>Voir le journal</Link>
-              </li>
-            ))}
+            {data.code_locks.map((l) => <CodeLock key={l.id} lock={l} outletId={outlet.id} auditLink={`${base}/audit`} />)}
           </ul>
         </section>
       )}
@@ -85,6 +79,73 @@ export function PosManageAlertsPage() {
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+type CodeLockAlert = OutletAlerts['code_locks'][number];
+
+/** Un blocage de la saisie des codes : en cours (avec la levée par l'Admin si possible), levé, ou terminé. */
+function CodeLock({ lock, outletId, auditLink }: { lock: CodeLockAlert; outletId: string; auditLink: string }) {
+  const [open, setOpen] = useState(false);
+
+  let state;
+  if (lock.unlocked) state = <span className="pos-tag is-ok">Débloquée par {lock.unlocked.by} à {time(lock.unlocked.at)}</span>;
+  else if (lock.active) state = <span className="pos-tag is-off">Encore bloquée jusqu’à {time(lock.until)}</span>;
+  else state = <span className="pos-tag is-ok">Débloquée à {time(lock.until)}</span>;
+
+  return (
+    <li>
+      <strong>Caisse {lock.register.code}</strong>
+      <span>bloquée le {dateTime(lock.locked_at)}{lock.locked_by.name ? ` (codes saisis par ${lock.locked_by.name})` : ''}</span>
+      {state}
+      <Link to={auditLink}>Voir le journal</Link>
+      {lock.active && lock.can_unlock && !open && (
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)}>Débloquer maintenant</button>
+      )}
+      {lock.active && !lock.can_unlock && (
+        <span className="muted small">Déblocage impossible ici (vos propres saisies, ou 3 déblocages déjà faits aujourd’hui) : attendez la fin du blocage.</span>
+      )}
+      {lock.active && lock.can_unlock && open && <UnlockForm lock={lock} outletId={outletId} />}
+    </li>
+  );
+}
+
+/** Code MFA du moment (pas celui de la connexion) et motif : le serveur vérifie tout et trace la levée. */
+function UnlockForm({ lock, outletId }: { lock: CodeLockAlert; outletId: string }) {
+  const unlock = useUnlockWithdrawalCodes(outletId);
+  const [code, setCode] = useState('');
+  const id = `pos-unlock-${lock.id}`;
+  const codeError = unlock.error instanceof ApiError ? unlock.error.fieldErrors.code : undefined;
+
+  return (
+    <div className="pos-unlock">
+      <ReasonForm
+        id={id}
+        title={`Débloquer la caisse ${lock.register.code}`}
+        description="Le caissier pourra de nouveau saisir des codes tout de suite. Au plus 3 déblocages par caisse et par jour."
+        submitLabel="Débloquer"
+        incomplete={!/^\d{6}$/.test(code)}
+        successMessage="Caisse débloquée."
+        onSubmit={async (reason, idempotencyKey) => {
+          await unlock.mutateAsync({ registerId: lock.register.id, code, reason, idempotencyKey });
+          setCode('');
+        }}
+      >
+        <div className={['field', codeError && 'field-invalid'].filter(Boolean).join(' ')}>
+          <label htmlFor={`${id}-code`}>Code de votre application d’authentification</label>
+          <input
+            id={`${id}-code`}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+            placeholder="6 chiffres"
+          />
+          <small className="muted">Un nouveau code, affiché maintenant dans l’application (pas celui de la connexion).</small>
+        </div>
+      </ReasonForm>
     </div>
   );
 }

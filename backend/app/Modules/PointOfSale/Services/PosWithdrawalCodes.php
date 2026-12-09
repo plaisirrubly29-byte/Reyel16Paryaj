@@ -4,10 +4,12 @@ namespace App\Modules\PointOfSale\Services;
 
 use App\Models\User;
 use App\Modules\Audit\Enums\AuditAction;
+use App\Modules\Audit\Models\AuditLog;
 use App\Modules\IdentityAccess\Enums\KycDocumentType;
 use App\Modules\IdentityAccess\Enums\KycStatus;
 use App\Modules\IdentityAccess\Enums\KycSubmissionStatus;
 use App\Modules\IdentityAccess\Models\KycSubmission;
+use App\Modules\IdentityAccess\Services\MfaService;
 use App\Modules\Payments\Enums\PaymentDirection;
 use App\Modules\Payments\Enums\PaymentStatus;
 use App\Modules\Payments\Models\PaymentTransaction;
@@ -18,6 +20,8 @@ use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Models\PosWithdrawalCode;
 use App\Support\Http\ApiException;
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +56,7 @@ class PosWithdrawalCodes
         private readonly PosOperationGate $gate,
         private readonly PosAudit $audit,
         private readonly PosSettings $settings,
+        private readonly MfaService $mfa,
     ) {}
 
     /**
@@ -179,7 +184,7 @@ class PosWithdrawalCodes
             $seconds = max(1, (int) ceil(now()->diffInSeconds($outcome['locked'])));
 
             throw new ApiException('withdrawal_codes_locked',
-                __('Trop de codes faux sur cette caisse : saisie des codes bloquée jusqu\'à :time. L\'Admin du point de vente est prévenu.',
+                __('Trop de codes faux sur cette caisse : saisie des codes bloquée jusqu\'à :time. L\'Admin du point de vente est prévenu et peut lever ce blocage.',
                     ['time' => $outcome['locked']->copy()->timezone('America/Port-au-Prince')->format('H:i')]),
                 429, ['retry_after_seconds' => $seconds], ['Retry-After' => (string) $seconds]);
         }
@@ -203,16 +208,88 @@ class PosWithdrawalCodes
         return $threshold === null || $amountMinor > $threshold;
     }
 
-    /** Fin du blocage de la saisie sur cette caisse, ou null si elle n'est pas bloquée. */
+    /** Fin du blocage de la saisie sur cette caisse, ou null si elle n'est pas bloquée (ou débloquée par l'Admin PDV). */
     public function lockedUntil(PosRegister $register): ?Carbon
     {
-        $minutes = (int) config('pos.withdrawal_codes.lock_minutes');
-        $lockedAt = PosAuditEntry::where('outlet_id', $register->outlet_id)->where('register_id', $register->id)
-            ->where('action', AuditAction::PosWithdrawalCodesLocked->value)
-            ->where('created_at', '>', now()->subMinutes($minutes))
-            ->max('created_at');
+        $lock = $this->activeLock($register);
 
-        return $lockedAt === null ? null : Carbon::parse($lockedAt)->addMinutes($minutes);
+        return $lock === null ? null : $lock->created_at->copy()->addMinutes((int) config('pos.withdrawal_codes.lock_minutes'));
+    }
+
+    /**
+     * Blocage en cours sur cette caisse : le dernier de la fenêtre lock_minutes, s'il n'a pas été levé depuis par l'Admin
+     * PDV. L'ordre des lignes du journal (id) départage les événements de la même seconde.
+     */
+    public function activeLock(PosRegister $register): ?PosAuditEntry
+    {
+        $lock = $this->entries($register, AuditAction::PosWithdrawalCodesLocked)
+            ->where('created_at', '>', now()->subMinutes((int) config('pos.withdrawal_codes.lock_minutes')))
+            ->orderByDesc('id')
+            ->first();
+
+        if ($lock === null || $this->entries($register, AuditAction::PosWithdrawalCodesUnlocked)->where('id', '>', $lock->id)->exists()) {
+            return null;
+        }
+
+        return $lock;
+    }
+
+    /**
+     * Levée du blocage par l'Admin du PDV (spec § 2.5, décidé le 09/12) : code MFA courant (anti-rejeu, échecs comptés),
+     * motif, jamais sur un blocage causé par ses propres saisies, pos.withdrawal_codes.max_unlocks_per_day par caisse et
+     * par journée d'Haïti. Tracé (pos.withdrawal_codes_unlocked) ; la saisie reprend avec une série d'essais complète.
+     *
+     * @throws ApiException withdrawal_codes_not_locked | withdrawal_unlock_own | withdrawal_unlock_limit | invalid_mfa_code
+     */
+    public function unlock(User $admin, PosRegister $register, string $mfaCode, string $reason, Session $session): AuditLog
+    {
+        // Contrôles avant le code MFA : un code n'est consommé que pour un déblocage possible.
+        $this->assertUnlockable($admin, $register);
+
+        // Hors transaction : un échec du code reste tracé (et compté) même si la demande s'arrête là.
+        $this->mfa->confirmCode($admin, $mfaCode, $session);
+
+        $outlet = PosOutlet::findOrFail($register->outlet_id);
+
+        return DB::transaction(function () use ($admin, $register, $outlet, $reason) {
+            PosRegister::whereKey($register->id)->lockForUpdate()->first();
+            $lock = $this->assertUnlockable($admin, $register);
+
+            return $this->audit->record(AuditAction::PosWithdrawalCodesUnlocked, $outlet, $register, reason: $reason, actor: $admin,
+                metadata: ['locked_at' => $lock->created_at->toIso8601String(), 'lock_entry_id' => $lock->id]);
+        });
+    }
+
+    /** Nombre de déblocages de cette caisse depuis minuit (heure d'Haïti). */
+    public function unlocksToday(PosRegister $register): int
+    {
+        $midnight = Carbon::now((string) config('app.display_timezone', 'UTC'))->startOfDay()->utc();
+
+        return $this->entries($register, AuditAction::PosWithdrawalCodesUnlocked)->where('created_at', '>=', $midnight)->count();
+    }
+
+    private function assertUnlockable(User $admin, PosRegister $register): PosAuditEntry
+    {
+        $lock = $this->activeLock($register)
+            ?? throw new ApiException('withdrawal_codes_not_locked', __('La saisie des codes n\'est pas bloquée sur cette caisse.'), 409);
+
+        if ((int) $lock->actor_id === (int) $admin->id) {
+            throw new ApiException('withdrawal_unlock_own', __('Vous ne pouvez pas lever un blocage causé par vos propres saisies.'), 403);
+        }
+
+        $max = (int) config('pos.withdrawal_codes.max_unlocks_per_day');
+        if ($this->unlocksToday($register) >= $max) {
+            throw new ApiException('withdrawal_unlock_limit',
+                __('Déjà :max déblocages aujourd\'hui sur cette caisse : attendez la fin du blocage.', ['max' => $max]), 429);
+        }
+
+        return $lock;
+    }
+
+    /** @return Builder<PosAuditEntry> */
+    private function entries(PosRegister $register, AuditAction $action): Builder
+    {
+        return PosAuditEntry::where('outlet_id', $register->outlet_id)->where('register_id', $register->id)->where('action', $action->value);
     }
 
     /** « 123 456 7890 » : lisible à voix haute et au clavier du POS. */
@@ -221,19 +298,20 @@ class PosWithdrawalCodes
         return substr($code, 0, 3).' '.substr($code, 3, 3).' '.substr($code, 6);
     }
 
-    /** Codes faux sur cette caisse dans la fenêtre, depuis la fin du dernier blocage. */
+    /**
+     * Codes faux sur cette caisse dans la fenêtre, après le dernier blocage ou déblocage. Comparé par l'ordre du journal
+     * (id), pas par l'heure : le 5e code faux et son blocage tombent dans la même seconde, et ce code ne doit pas
+     * compter pour la série suivante.
+     */
     private function recentFailures(PosRegister $register): int
     {
-        $since = now()->subMinutes((int) config('pos.withdrawal_codes.lock_minutes'));
-        $lastLock = PosAuditEntry::where('outlet_id', $register->outlet_id)->where('register_id', $register->id)
-            ->where('action', AuditAction::PosWithdrawalCodesLocked->value)->max('created_at');
-        if ($lastLock !== null && Carbon::parse($lastLock)->greaterThan($since)) {
-            $since = Carbon::parse($lastLock);
-        }
+        $marker = PosAuditEntry::where('outlet_id', $register->outlet_id)->where('register_id', $register->id)
+            ->whereIn('action', [AuditAction::PosWithdrawalCodesLocked->value, AuditAction::PosWithdrawalCodesUnlocked->value])
+            ->max('id');
 
-        return PosAuditEntry::where('outlet_id', $register->outlet_id)->where('register_id', $register->id)
-            ->where('action', AuditAction::PosWithdrawalCodeRefused->value)
-            ->where('created_at', '>=', $since)
+        return $this->entries($register, AuditAction::PosWithdrawalCodeRefused)
+            ->where('created_at', '>=', now()->subMinutes((int) config('pos.withdrawal_codes.lock_minutes')))
+            ->when($marker !== null, fn ($q) => $q->where('id', '>', $marker))
             ->count();
     }
 
