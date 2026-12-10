@@ -14,6 +14,7 @@ use App\Modules\PointOfSale\Models\PosStaff;
 use App\Modules\PointOfSale\Services\PosCashSessionService;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -104,11 +105,11 @@ class PosOperationApiTest extends TestCase
     {
         // Journées d'Haïti (DayRange, 09/12) : heures données à Port-au-Prince.
         config(['app.display_timezone' => 'America/Port-au-Prince']);
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-04 10:00:00', 'America/Port-au-Prince'));
+        $this->travelTo(Carbon::parse('2026-12-04 10:00:00', 'America/Port-au-Prince'));
         $before = $this->operation($this->cashier, $this->register, 1_000_00);
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-05 23:59:00', 'America/Port-au-Prince'));
+        $this->travelTo(Carbon::parse('2026-12-05 23:59:00', 'America/Port-au-Prince'));
         $lastMinute = $this->operation($this->cashier, $this->register, 1_000_00);
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-06 00:00:01', 'America/Port-au-Prince'));
+        $this->travelTo(Carbon::parse('2026-12-06 00:00:01', 'America/Port-au-Prince'));
         $this->operation($this->cashier, $this->register, 1_000_00);
 
         $this->assertReferences('operations?from=2026-12-05&to=2026-12-05', [$lastMinute]);
