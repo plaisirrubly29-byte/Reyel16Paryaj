@@ -527,7 +527,7 @@ describe('statistiques de tous les PDV (V2-H19, 1re partie b)', () => {
     });
   });
 
-  it('exporte en CSV avec la période affichée, et montre un refus du serveur', async () => {
+  it('exporte en Excel avec la période affichée, et montre un refus du serveur', async () => {
     const createObjectURL = vi.fn(() => 'blob:export');
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
     let refuse = false;
@@ -538,13 +538,13 @@ describe('statistiques de tous les PDV (V2-H19, 1re partie b)', () => {
     renderApp('/admin/pos/statistics?period=month');
     await screen.findByRole('table', { name: 'Par point de vente' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Exporter (CSV)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Exporter (Excel)' }));
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
     const post = fetchMock.mock.calls.find(([u, init]) => String(u).endsWith('/admin/pos/statistics/export') && init?.method === 'POST');
     expect(JSON.parse(String(post![1]!.body))).toEqual({ period: 'month' });
 
     refuse = true;
-    await userEvent.click(screen.getByRole('button', { name: 'Exporter (CSV)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Exporter (Excel)' }));
     expect(await screen.findByText('Accès refusé.')).toBeInTheDocument();
   });
 

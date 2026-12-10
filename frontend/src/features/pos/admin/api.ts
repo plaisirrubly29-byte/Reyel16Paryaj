@@ -130,7 +130,7 @@ export type OutletStatistics = {
   rows: { register: { id: string; code: string; name: string; status: string }; totals: PosStatTotals; refused: number; discrepancies: number }[];
 };
 
-/** Export CSV des statistiques du PDV (Admin de ce PDV), même période que l'écran ; tracé par le serveur. */
+/** Export Excel (.xlsx) des statistiques du PDV (Admin de ce PDV), même période que l'écran ; tracé par le serveur. */
 export function exportOutletStatistics(outletId: string, period: PeriodQuery) {
   return downloadFile(`${outletPath(outletId)}/statistics/export`, period);
 }

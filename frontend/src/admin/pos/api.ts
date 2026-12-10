@@ -249,7 +249,7 @@ export type GlobalPosStatistics = {
   rows: { outlet: { id: string; code: string; name: string; status: OutletStatus }; totals: PosStatTotals; refused: number; discrepancies: number }[];
 };
 
-/** Export CSV des statistiques de tous les PDV (pos.view), même période que l'écran ; tracé par le serveur. */
+/** Export Excel (.xlsx) des statistiques de tous les PDV (pos.view), même période que l'écran ; tracé par le serveur. */
 export function exportPosStatistics(period: PeriodQuery) {
   return downloadFile('/admin/pos/statistics/export', period);
 }

@@ -303,3 +303,9 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   ligne par caisse ou par PDV et par devise, puis le total ; pour Excel en français (BOM, « ; », virgule décimale).
   Injection de formule : apostrophe devant un texte qui commence par =, +, -, @ ; jamais devant un nombre. Audit
   `pos.statistics_exported` (journal général et journal du PDV). Bouton « Exporter (CSV) » sur les deux pages.
+- **10/12** — Export des statistiques : **classeur Excel (.xlsx) au lieu du CSV**, après l'essai réel (Excel réglé en
+  anglais, en-US : séparateur « , » et point décimal ; le CSV « ; » et virgule décimale tombait dans une seule colonne).
+  Un CSV dépend des réglages régionaux de Windows ; un .xlsx s'ouvre partout. Écrit avec l'extension zip de PHP (présente
+  en dev et dans l'image de Production), sans bibliothèque : montants en vrais nombres à 2 décimales, textes en chaînes
+  (aucune formule, donc aucune injection possible). Bouton « Exporter (Excel) ». Même constat pour l'export CSV du journal
+  d'audit (code commun) : à signaler à Rubly.

@@ -593,14 +593,14 @@ describe('statistiques du PDV (V2-H19)', { timeout: 15_000 }, () => {
     expect(cells(within(byRegister).getByRole('row', { name: /C2/ }))).toEqual(['C2 Entrée', '0', '0,00 HTG', '0', '0']);
   });
 
-  it('exporte en CSV avec la période affichée', async () => {
+  it('exporte en Excel avec la période affichée', async () => {
     const createObjectURL = vi.fn(() => 'blob:export');
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
     const fetchMock = mockApi({ ...base(), [`GET ${O}/statistics`]: stats('7d'), [`POST ${O}/statistics/export`]: { status: 200 } });
     renderApp('/pos/outlets/1/manage/statistics?period=7d');
     await screen.findByRole('table', { name: 'Opérations réussies au guichet' }, { timeout: 8000 });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Exporter (CSV)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Exporter (Excel)' }));
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
     const [post] = calls(fetchMock, 'POST', '/statistics/export');
     expect(body(post)).toEqual({ period: '7d' });
