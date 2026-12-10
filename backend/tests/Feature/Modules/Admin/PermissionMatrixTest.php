@@ -177,7 +177,7 @@ class PermissionMatrixTest extends TestCase
         // V2-H20 (D-22) : journal des opérations au guichet, lecture seule.
         'Points de vente — opérations au guichet : consulter' => ['GET api/v1/admin/pos/operations'],
         // V2-H19 (D-22) : statistiques de tous les PDV, lecture seule.
-        'Points de vente — statistiques : consulter' => ['GET api/v1/admin/pos/statistics'],
+        'Points de vente — statistiques : consulter' => ['GET api/v1/admin/pos/statistics', 'POST api/v1/admin/pos/statistics/export'],
         // Alertes de tous les PDV, lecture seule (décidé le 10/12).
         'Points de vente — alertes : consulter' => ['GET api/v1/admin/pos/alerts'],
         'Limites jeu responsable' => ['GET api/v1/admin/users/{user}/responsible-gaming', 'POST api/v1/admin/users/{user}/responsible-gaming/reopen'],
@@ -559,6 +559,8 @@ class PermissionMatrixTest extends TestCase
         config(['pos.enabled' => true]);
 
         $this->assertAccess('GET', 'pos/statistics', [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK]);
+        // Période invalide : un rôle autorisé reçoit 422 (pas de fichier), les autres 403.
+        $this->assertAccess('POST', 'pos/statistics/export', [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK], ['period' => 'invalide']);
     }
 
     /** Alertes de tous les PDV : lecture seule pour le Super Admin, la Conformité et Risk & Fraud. */

@@ -40,7 +40,7 @@ Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · �
 | Points de vente — blocages de caisse : historique / bloquer la caisse entière ou une opération, lever (motif ; V2-H07 ; l'Admin PDV voit les blocages en cours sans le motif) | ✅ | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Points de vente — sessions de caisse : consulter, écarts / forcer la fermeture d'une session laissée ouverte (motif ; V2-H09 ; l'Admin PDV le fait aussi pour son PDV) | ✅ | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Points de vente — opérations au guichet : consulter le journal (lecture seule ; V2-H20 ; opérations réussies seulement, les refus sont dans l'Audit Log) | 👁 | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
-| Points de vente — statistiques : consulter (lecture seule ; V2-H19 ; tous les PDV, par catégorie, journées d'Haïti) | 👁 | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
+| Points de vente — statistiques : consulter et exporter en CSV (lecture seule ; V2-H19 ; tous les PDV, par catégorie, journées d'Haïti ; export tracé) | 👁 | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Points de vente — alertes : consulter (lecture seule ; tous les PDV qui ont une alerte, sans l'identité des clients) | 👁 | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Limites jeu responsable | 👁 | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Alertes AML — consulter / classer ou signaler (motif) | 👁 | ❌ | 👁 | ❌ | ✅ | ✅ | ❌ |

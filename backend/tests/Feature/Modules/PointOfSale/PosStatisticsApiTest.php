@@ -4,8 +4,10 @@ namespace Tests\Feature\Modules\PointOfSale;
 
 use App\Models\User;
 use App\Modules\Audit\Enums\AuditAction;
+use App\Modules\Audit\Models\AuditLog;
 use App\Modules\IdentityAccess\Enums\AccountType;
 use App\Modules\IdentityAccess\Enums\RoleSlug;
+use App\Modules\PointOfSale\Models\PosAuditEntry;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Models\PosStaff;
@@ -178,6 +180,73 @@ class PosStatisticsApiTest extends TestCase
         $this->outletGet('statistics?period=custom&from=2026-12-06&to=2026-12-05')->assertUnprocessable();
     }
 
+    public function test_the_outlet_admin_exports_the_numbers_of_the_screen_as_csv(): void
+    {
+        $this->operation($this->c1, 'deposit', 1_000_00, '2026-12-10 11:00:00');
+        $this->operation($this->c1, 'deposit', 500_00, '2026-12-10 11:30:00');
+        app(PosAudit::class)->record(AuditAction::PosOperationRefused, $this->outlet, $this->c1, actor: $this->cashier, result: 'refused');
+
+        $response = $this->outletPost('statistics/export', ['period' => 'today'])->assertOk();
+        $this->assertStringStartsWith('text/csv', (string) $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('statistiques-PDV-0001-20261210-20261210.csv', (string) $response->headers->get('Content-Disposition'));
+
+        $csv = $response->streamedContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
+        $lines = array_map(fn ($l) => str_getcsv($l, ';', '"', ''), preg_split('/\r?\n/', trim(substr($csv, 3))));
+        $this->assertSame(['Période', 'du 10/12/2026 au 10/12/2026 (heure d\'Haïti)'], $lines[0]);
+        $this->assertSame(['Caisse', 'Nom', 'État', 'Devise', 'Dépôts (nombre)', 'Dépôts (montant)'], array_slice($lines[3], 0, 6));
+        $this->assertSame(['Opérations refusées', 'Écarts de caisse'], array_slice($lines[3], -2));
+        // C1 : 2 dépôts, 1 500,00 HTG, 1 refus. C2 : rien. Puis le total.
+        $this->assertSame(['C1', 'Caisse 1', 'Active', 'HTG', '2', '1500,00'], array_slice($lines[4], 0, 6));
+        $this->assertSame('1', $lines[4][count($lines[4]) - 2]);
+        $this->assertSame(['C2', 'Caisse 2', 'Inactive', 'HTG', '0', '0,00'], array_slice($lines[5], 0, 6));
+        $this->assertSame(['Total', '', '', 'HTG', '2', '1500,00'], array_slice($lines[6], 0, 6));
+        $this->assertCount(7, $lines);
+
+        $log = AuditLog::where('action', AuditAction::PosStatisticsExported)->sole();
+        $this->assertSame([$this->admin->id, 'outlet', 'today'], [$log->actor_id, $log->metadata['scope'], $log->metadata['period']['preset']]);
+        $this->assertSame(1, PosAuditEntry::where('action', AuditAction::PosStatisticsExported->value)->where('outlet_id', $this->outlet->id)->count());
+    }
+
+    public function test_the_super_admin_exports_every_outlet(): void
+    {
+        $this->operation($this->c1, 'deposit', 1_000_00, '2026-12-10 11:00:00');
+        $this->operation($this->otherRegister, 'deposit', 2_000_00, '2026-12-10 11:00:00');
+
+        $response = $this->forget()->actingAsVerifiedAdmin($this->superAdmin)->postJson('/api/v1/admin/pos/statistics/export', ['period' => 'today'])->assertOk();
+        $this->assertStringContainsString('statistiques-tous-les-pdv-20261210-20261210.csv', (string) $response->headers->get('Content-Disposition'));
+        $lines = array_map(fn ($l) => str_getcsv($l, ';', '"', ''), preg_split('/\r?\n/', trim(substr($response->streamedContent(), 3))));
+
+        $this->assertSame('Point de vente', $lines[3][0]);
+        $this->assertSame(['PDV-0001', 'Delmas', 'Ouvert', 'HTG', '1', '1000,00'], array_slice($lines[4], 0, 6));
+        $this->assertSame(['PDV-0002', 'Pétion-Ville', 'Suspendu', 'HTG', '1', '2000,00'], array_slice($lines[5], 0, 6));
+        $this->assertSame(['Total', '', '', 'HTG', '2', '3000,00'], array_slice($lines[6], 0, 6));
+        $this->assertSame('all', AuditLog::where('action', AuditAction::PosStatisticsExported)->sole()->metadata['scope']);
+    }
+
+    public function test_a_name_that_looks_like_a_formula_is_exported_as_text(): void
+    {
+        $this->c1->update(['name' => '=HYPERLINK("http://exemple.test","clic")']);
+        $this->c2->update(['name' => '-1+1']);
+
+        $csv = $this->outletPost('statistics/export', ['period' => 'today'])->assertOk()->streamedContent();
+        $lines = array_map(fn ($l) => str_getcsv($l, ';', '"', ''), preg_split('/\r?\n/', trim(substr($csv, 3))));
+
+        $this->assertSame("'=HYPERLINK(\"http://exemple.test\",\"clic\")", $lines[4][1]);
+        $this->assertSame("'-1+1", $lines[5][1]);
+        // Les nombres restent des nombres (jamais d'apostrophe).
+        $this->assertSame('0,00', $lines[5][5]);
+    }
+
+    public function test_the_export_follows_the_same_access_and_period_rules(): void
+    {
+        $this->outletPost('statistics/export', ['period' => 'today'], $this->cashier)->assertForbidden();
+        $this->outletPost('statistics/export', ['period' => 'today'], $this->otherAdmin)->assertNotFound();
+        $this->forget()->actingAsVerifiedAdmin($this->admin)->postJson('/api/v1/admin/pos/statistics/export', ['period' => 'today'])->assertForbidden();
+        $this->outletPost('statistics/export', ['period' => 'week'])->assertUnprocessable();
+        $this->assertSame(0, AuditLog::where('action', AuditAction::PosStatisticsExported)->count());
+    }
+
     // ---------------------------------------------------------------- Aides
 
     private function global(string $query, ?User $user = null): TestResponse
@@ -194,10 +263,18 @@ class PosStatisticsApiTest extends TestCase
         return $this->actingAsVerifiedAdmin($user ?? $this->admin)->getJson("/api/v1/pos/outlets/{$this->outlet->id}/{$uri}");
     }
 
-    private function forget(): void
+    private function forget(): static
     {
         $this->app['auth']->forgetGuards();
         $this->flushSession();
+
+        return $this;
+    }
+
+    /** @param array<string, mixed> $body */
+    private function outletPost(string $uri, array $body, ?User $user = null): TestResponse
+    {
+        return $this->forget()->actingAsVerifiedAdmin($user ?? $this->admin)->postJson("/api/v1/pos/outlets/{$this->outlet->id}/{$uri}", $body);
     }
 
     /** Opération réussie au guichet, à une heure UTC donnée. */

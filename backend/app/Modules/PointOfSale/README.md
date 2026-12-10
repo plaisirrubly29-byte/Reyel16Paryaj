@@ -38,6 +38,7 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
 - V2-H19 (1re partie) : statistiques (`PosStatistics`, `PosStatisticsController`) : `GET /admin/pos/statistics`
   (`pos.view`) et `GET /pos/outlets/{outlet}/statistics` (Admin de ce PDV), périodes `ReportingPeriod` (journées
   d'Haïti), catégories distinctes, une devise par total, refus et écarts à part.
+  Export CSV des mêmes chiffres (`PosStatisticsExport`, `POST …/statistics/export`), tracé (`pos.statistics_exported`).
 - Spec § 2.4, § 2.5 et § 8 : alertes, calcul commun `PosAlerts` ; Super Admin : `GET /admin/pos/alerts` (`pos.view`, tous
   les PDV, lecture seule, sans l'identité des clients). Admin PDV (`GET /pos/outlets/{outlet}/alerts`) : saisie des
   codes bloquée, écarts de caisse et sessions laissées ouvertes, calculés à partir du journal et des sessions

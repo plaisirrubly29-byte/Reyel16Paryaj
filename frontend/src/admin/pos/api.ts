@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type Envelope, type Paginated } from '../../shared/api/client';
+import { api, downloadFile, type Envelope, type Paginated } from '../../shared/api/client';
 import type { PosOperation } from '../../features/pos/api/pos';
 import type { OutletAlerts, PosStatPeriod, PosStatTotals } from '../../features/pos/admin/api';
 import { POLL } from '../../features/pos/api/pos';
@@ -248,6 +248,11 @@ export type GlobalPosStatistics = {
   discrepancies: number;
   rows: { outlet: { id: string; code: string; name: string; status: OutletStatus }; totals: PosStatTotals; refused: number; discrepancies: number }[];
 };
+
+/** Export CSV des statistiques de tous les PDV (pos.view), même période que l'écran ; tracé par le serveur. */
+export function exportPosStatistics(period: PeriodQuery) {
+  return downloadFile('/admin/pos/statistics/export', period);
+}
 
 export function usePosStatistics(period: PeriodQuery) {
   return useQuery({

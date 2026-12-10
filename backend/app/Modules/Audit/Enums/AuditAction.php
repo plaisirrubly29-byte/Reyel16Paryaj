@@ -132,6 +132,8 @@ enum AuditAction: string
     case PosWithdrawalApprovalRequested = 'pos.withdrawal_approval_requested';
     case PosWithdrawalApprovalApproved = 'pos.withdrawal_approval_approved';
     case PosWithdrawalApprovalRefused = 'pos.withdrawal_approval_refused';
+    // Export CSV des statistiques des PDV (décidé le 10/12) : totaux sans données personnelles, sans motif.
+    case PosStatisticsExported = 'pos.statistics_exported';
     // Compte de point de vente déconnecté par le serveur après inactivité (spec § 14.3, POS partagé).
     case PosIdleLogout = 'pos.idle_logout';
 
@@ -169,7 +171,9 @@ enum AuditAction: string
             // Déconnexion automatique après inactivité (spec § 14.3) : décision du serveur, sans motif.
             self::PosIdleLogout,
             // Demande de validation d'un retrait par le caissier : travail courant, sans motif.
-            self::PosWithdrawalApprovalRequested => false,
+            self::PosWithdrawalApprovalRequested,
+            // Export des statistiques (totaux, aucune donnée personnelle) : tracé, sans motif.
+            self::PosStatisticsExported => false,
             default => true,
         };
     }

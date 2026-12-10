@@ -74,6 +74,7 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->p
     // Journal des opérations au guichet de tous les PDV (V2-H20) : lecture seule, opérations réussies seulement.
     Route::get('/operations', [AdminPosOperationController::class, 'index'])->middleware('permission:pos.view');
     Route::get('/statistics', [PosStatisticsController::class, 'global'])->middleware('permission:pos.view'); // V2-H19
+    Route::post('/statistics/export', [PosStatisticsController::class, 'exportGlobal'])->middleware('permission:pos.view'); // CSV, tracé
     Route::get('/alerts', [PosAlertController::class, 'global'])->middleware('permission:pos.view'); // alertes de tous les PDV, lecture seule
 });
 
@@ -91,6 +92,7 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
         Route::post('/withdrawal-approvals/{approval}/approve', [PosWithdrawalApprovalController::class, 'approve'])->whereNumber('approval')->middleware(['throttle:pos-operations', 'idempotent']);
         Route::post('/withdrawal-approvals/{approval}/refuse', [PosWithdrawalApprovalController::class, 'refuse'])->whereNumber('approval')->middleware(['throttle:pos-operations', 'idempotent']);
         Route::get('/statistics', [PosStatisticsController::class, 'outlet']); // V2-H19 : Admin de ce PDV
+        Route::post('/statistics/export', [PosStatisticsController::class, 'exportOutlet']); // CSV, Admin de ce PDV, tracé
 
         // Caisses, caissiers et attributions (V2-H06) : Admin de ce PDV seulement ; « mes caisses » pour tout compte.
         Route::get('/my-registers', [PosRegisterController::class, 'mine']);

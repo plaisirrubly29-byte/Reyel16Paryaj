@@ -296,3 +296,10 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   action proposée. Page « Alertes » du Super Admin avec compteur dans le sous-menu, rafraîchie chaque minute
   (`?poll=1`). Styles du compteur et des listes d'alertes déplacés dans `features/pos/components/alerts.css`.
   Agir à la place de l'Admin PDV (valider un retrait, lever un blocage) : règle à décider avec Rubly.
+- **10/12** — Export CSV des statistiques (branche `feature/pdv-export-statistiques`, partie de
+  `feature/pdv-alertes-super-admin`), validé par Benginio (option A : sans motif, tracé) : `PosStatisticsExport`,
+  `POST /admin/pos/statistics/export` (`pos.view`, ajouté à la ligne « statistiques » de la matrice) et
+  `POST /pos/outlets/{outlet}/statistics/export` (Admin de ce PDV) ; mêmes chiffres et même période que l'écran, une
+  ligne par caisse ou par PDV et par devise, puis le total ; pour Excel en français (BOM, « ; », virgule décimale).
+  Injection de formule : apostrophe devant un texte qui commence par =, +, -, @ ; jamais devant un nombre. Audit
+  `pos.statistics_exported` (journal général et journal du PDV). Bouton « Exporter (CSV) » sur les deux pages.

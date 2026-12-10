@@ -5,7 +5,8 @@ import { PosStatAmount, PosStatRange, PosStatTotalsTable } from '../../features/
 import { statCount } from '../../features/pos/components/posStats';
 import { usePosPeriod } from '../../features/pos/components/usePosPeriod';
 import { PageHeader } from '../components/PageHeader';
-import { usePosStatistics } from './api';
+import { PosExportButton } from '../../features/pos/components/PosExportButton';
+import { exportPosStatistics, usePosStatistics } from './api';
 import { OutletStatusBadge, PosAdminNav, PosErrorState } from './components';
 
 /**
@@ -26,7 +27,10 @@ export function PosStatisticsPage() {
       />
       <PosAdminNav />
       <div className="admin-card stack">
-        <PosPeriodPicker key={period.period} value={period} onChange={setPeriod} />
+        <div className="pos-stat-toolbar">
+          <PosPeriodPicker key={period.period} value={period} onChange={setPeriod} />
+          <PosExportButton onExport={() => exportPosStatistics(period)} />
+        </div>
         {stats.isPending && <Spinner />}
         {stats.error && <PosErrorState error={stats.error} onRetry={() => stats.refetch()} list />}
         {data && (
