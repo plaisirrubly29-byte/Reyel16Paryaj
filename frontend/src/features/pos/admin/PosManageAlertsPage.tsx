@@ -7,7 +7,7 @@ import { Alert } from '../../../shared/components/Alert';
 import { ErrorAlert } from '../../../shared/components/ErrorAlert';
 import { Spinner } from '../../../shared/components/Spinner';
 import { formatMoney } from '../../../shared/format/money';
-import { useOutletAlerts, useUnlockWithdrawalCodes, type OutletAlerts } from './api';
+import { useDecideWithdrawal, useOutletAlerts, useUnlockWithdrawalCodes, type OutletAlerts } from './api';
 import { useManagedOutlet } from './useManagedOutlet';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -26,7 +26,8 @@ export function PosManageAlertsPage() {
   if (alerts.isError) return <ErrorAlert error={alerts.error} onRetry={() => alerts.refetch()} />;
 
   const { data, meta } = alerts.data;
-  const nothing = data.code_locks.length === 0 && data.discrepancies.length === 0 && data.stale_sessions.length === 0;
+  const nothing = data.code_locks.length === 0 && data.discrepancies.length === 0 && data.stale_sessions.length === 0
+    && data.withdrawal_approvals.length === 0;
 
   return (
     <div className="stack">
@@ -36,6 +37,16 @@ export function PosManageAlertsPage() {
       </p>
 
       {nothing && <Alert tone="success" title="Rien à signaler">Aucune alerte pour le moment.</Alert>}
+
+      {data.withdrawal_approvals.length > 0 && (
+        <section className="stack" aria-label="Retraits à valider">
+          <h2>Retraits à valider</h2>
+          <p className="muted">Comparez la fiche avec ce que le caissier vous dit de la pièce présentée, puis décidez.</p>
+          <ul className="pos-alerts-list">
+            {data.withdrawal_approvals.map((a) => <WithdrawalToApprove key={a.id} approval={a} outletId={outlet.id} />)}
+          </ul>
+        </section>
+      )}
 
       {data.stale_sessions.length > 0 && (
         <section className="stack" aria-label="Sessions laissées ouvertes">
@@ -146,6 +157,85 @@ function UnlockForm({ lock, outletId }: { lock: CodeLockAlert; outletId: string 
           <small className="muted">Un nouveau code, affiché maintenant dans l’application (pas celui de la connexion).</small>
         </div>
       </ReasonForm>
+    </div>
+  );
+}
+
+type ApprovalAlert = OutletAlerts['withdrawal_approvals'][number];
+
+/** « 1990-01-31 » → « 31/01/1990 », sans fuseau horaire (une date de naissance n'a pas d'heure). */
+const birth = (value: string | null) => {
+  const m = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : 'non renseignée';
+};
+
+/** Un retrait à valider : la fiche, puis « Valider » (code MFA + motif) ou « Refuser » (motif). */
+function WithdrawalToApprove({ approval, outletId }: { approval: ApprovalAlert; outletId: string }) {
+  const [open, setOpen] = useState<'approve' | 'refuse' | null>(null);
+
+  return (
+    <li>
+      <strong>{formatMoney({ minor: approval.amount_minor, currency: approval.currency })}</strong>
+      <span>Caisse {approval.register.code} · demandé par {approval.requested_by.name} à {time(approval.requested_at)}</span>
+      <dl className="pos-approval-card">
+        <dt>Nom complet</dt><dd>{approval.customer.full_name}</dd>
+        <dt>Date de naissance</dt><dd>{birth(approval.customer.birth_date)}</dd>
+        <dt>Pièce validée</dt><dd>{approval.document ?? '—'}</dd>
+        {approval.reference && <><dt>Référence</dt><dd><code>{approval.reference}</code></dd></>}
+      </dl>
+      {!approval.can_decide && (
+        <span className="muted small">C’est votre propre demande : un autre Admin ou le Super Admin doit en décider.</span>
+      )}
+      {approval.can_decide && open === null && (
+        <span className="pos-actions-inline">
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen('approve')}>Valider</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen('refuse')}>Refuser</button>
+        </span>
+      )}
+      {approval.can_decide && open !== null && <DecisionForm approval={approval} outletId={outletId} decision={open} onCancel={() => setOpen(null)} />}
+    </li>
+  );
+}
+
+function DecisionForm({ approval, outletId, decision, onCancel }: {
+  approval: ApprovalAlert; outletId: string; decision: 'approve' | 'refuse'; onCancel: () => void;
+}) {
+  const decide = useDecideWithdrawal(outletId);
+  const [code, setCode] = useState('');
+  const id = `pos-approval-${approval.id}-${decision}`;
+  const codeError = decide.error instanceof ApiError ? decide.error.fieldErrors.code : undefined;
+  const approve = decision === 'approve';
+
+  return (
+    <div className="pos-unlock">
+      <ReasonForm
+        id={id}
+        title={approve ? 'Valider ce retrait' : 'Refuser ce retrait'}
+        description={approve
+          ? 'Le caissier verra la validation tout de suite. Elle ne vaut que pour ce retrait.'
+          : 'Le caissier verra le motif et pourra redemander après vérification.'}
+        submitLabel={approve ? 'Valider' : 'Refuser'}
+        variant={approve ? 'primary' : 'danger'}
+        incomplete={approve && !/^\d{6}$/.test(code)}
+        onSubmit={(reason, idempotencyKey) => decide.mutateAsync({ approvalId: approval.id, decision, code: approve ? code : undefined, reason, idempotencyKey })}
+      >
+        {approve && (
+          <div className={['field', codeError && 'field-invalid'].filter(Boolean).join(' ')}>
+            <label htmlFor={`${id}-code`}>Code de votre application d’authentification</label>
+            <input
+              id={`${id}-code`}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              placeholder="6 chiffres"
+            />
+            <small className="muted">Un nouveau code, affiché maintenant dans l’application (pas celui de la connexion).</small>
+          </div>
+        )}
+      </ReasonForm>
+      <button type="button" className="btn btn-link btn-sm" onClick={onCancel}>Annuler</button>
     </div>
   );
 }

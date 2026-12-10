@@ -111,3 +111,7 @@
   .pos-amount output { font-size: 1.7rem; }
 }
 .pos-unlock { flex-basis: 100%; padding-top: 0.5rem; }
+.pos-approval-card { flex-basis: 100%; display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 0.8rem; margin: 0.3rem 0; }
+.pos-approval-card dt { color: var(--muted); }
+.pos-approval-card dd { margin: 0; font-weight: 600; }
+.pos-actions-inline { display: inline-flex; gap: 0.5rem; }

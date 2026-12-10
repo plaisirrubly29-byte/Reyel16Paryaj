@@ -273,6 +273,48 @@ class PosWithdrawalApprovalTest extends TestCase
         $this->assertThrows(fn () => DB::transaction(fn () => DB::table('pos_withdrawal_approvals')->insert($row)), QueryException::class);
     }
 
+    public function test_the_cashier_follows_the_decision_without_writing_anything(): void
+    {
+        $id = $this->ask($this->issue(1_500_00))->json('data.id');
+        $before = AuditLog::count();
+
+        $this->state($id)->assertOk()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.decided_by', null);
+        $this->decide($id, 'approve')->assertOk();
+        $after = AuditLog::count();
+
+        $state = $this->state($id, poll: true)->assertOk()->assertJsonPath('data.status', 'approved')->json('data');
+        $this->assertSame('Paul Admin', $state['decided_by']);
+        // Seulement l'état : ni le client, ni le code, ni la référence.
+        $this->assertSame(['id', 'status', 'amount_minor', 'currency', 'requested_at', 'decided_by', 'decided_at', 'reason'], array_keys($state));
+        // Lire l'état n'écrit rien dans le journal.
+        $this->assertSame($after, AuditLog::count());
+        $this->assertGreaterThan($before, $after);
+    }
+
+    public function test_the_state_stays_on_its_register_and_needs_the_withdrawal_permission(): void
+    {
+        $id = $this->ask($this->issue(1_500_00))->json('data.id');
+
+        // Autre caisse du même PDV : comme une demande inexistante.
+        $colleague = User::factory()->create(['account_type' => AccountType::Cashier]);
+        PosStaff::create(['user_id' => $colleague->id, 'outlet_id' => $this->outlet->id, 'created_by' => $this->superAdmin->id]);
+        $c2 = $this->registerFor($colleague, 'C2');
+        $this->state($id, register: $c2, by: $colleague)->assertNotFound();
+        $this->state('999999')->assertNotFound();
+
+        // Attribué à la caisse mais sans la permission « Retrait » : refusé et tracé.
+        $viewer = User::factory()->create(['account_type' => AccountType::Cashier]);
+        PosStaff::create(['user_id' => $viewer->id, 'outlet_id' => $this->outlet->id, 'created_by' => $this->superAdmin->id]);
+        $assignment = PosRegisterAssignment::create(['register_id' => $this->register->id, 'user_id' => $viewer->id, 'assigned_by' => $this->superAdmin->id]);
+        PosAssignmentPermission::create(['assignment_id' => $assignment->id, 'operation' => PosOperation::View, 'granted_by' => $this->superAdmin->id]);
+        $this->state($id, by: $viewer)->assertForbidden()->assertJsonPath('error.code', 'operation_not_permitted');
+
+        // Admin d'un autre PDV : introuvable.
+        $this->forget();
+        $this->actingAsVerifiedAdmin($this->otherAdmin)
+            ->getJson("/api/v1/pos/outlets/{$this->outlet->id}/registers/{$this->register->id}/withdrawal-approvals/{$id}")->assertNotFound();
+    }
+
     // ---------------------------------------------------------------- Aides
 
     private function posAdmin(string $name, string $secret): User
@@ -319,6 +361,15 @@ class PosWithdrawalApprovalTest extends TestCase
         return $this->actingAsVerifiedAdmin($by ?? $this->cashier)->postJson(
             "/api/v1/pos/outlets/{$this->outlet->id}/registers/{$register->id}/withdrawal-approvals", ['code' => $code],
             ['Idempotency-Key' => (string) Str::uuid()]);
+    }
+
+    private function state(string $id, bool $poll = false, ?PosRegister $register = null, ?User $by = null): TestResponse
+    {
+        $this->forget();
+        $register ??= $this->register;
+
+        return $this->actingAsVerifiedAdmin($by ?? $this->cashier)
+            ->getJson("/api/v1/pos/outlets/{$this->outlet->id}/registers/{$register->id}/withdrawal-approvals/{$id}".($poll ? '?poll=1' : ''));
     }
 
     private function decide(string $id, string $decision, ?string $mfa = null, ?string $reason = null, ?User $user = null, ?PosOutlet $outlet = null): TestResponse

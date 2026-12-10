@@ -426,7 +426,7 @@ describe('retrait au guichet (lecture du code)', () => {
     reference: 'wd_abc123', amount_minor: 150_000, currency: 'HTG',
     customer: { full_name: 'Marie Dupont', birth_date: '1990-01-31' },
     document: { type: 'cin', label: 'Carte d’identification nationale (CIN)' },
-    expires_at: '2026-12-09T14:00:00+00:00', approval_required: false, ...extra,
+    expires_at: '2026-12-09T14:00:00+00:00', approval_required: false, approval: null, ...extra,
   });
 
   async function readCode(digits = '0123456789') {
@@ -474,6 +474,63 @@ describe('retrait au guichet (lecture du code)', () => {
     renderApp(`${R}/withdrawal`);
     await readCode();
     expect(await screen.findByText('Validation de l’Admin PDV nécessaire')).toBeInTheDocument();
+  });
+
+  it('demande la validation, puis l’écran suit la décision tout seul', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let status = 'pending';
+    const state = () => ({ id: '21', status, amount_minor: 150_000, currency: 'HTG', requested_at: '2026-12-10T13:00:00+00:00',
+      decided_by: status === 'pending' ? null : 'Paul Admin', decided_at: status === 'pending' ? null : '2026-12-10T13:05:00+00:00',
+      reason: status === 'pending' ? null : 'Pièce et visage vérifiés' });
+    const fetchMock = mockApi({
+      ...base({ register: withdrawalRegister() }),
+      [`POST ${R}/withdrawal-codes/lookup`]: { status: 200, body: { data: check({ approval_required: true }) } },
+      [`POST ${R}/withdrawal-approvals`]: () => ({ status: 201, body: { data: state() } }),
+      [`GET ${R}/withdrawal-approvals/21`]: () => ({ status: 200, body: { data: state() } }),
+    });
+    renderApp(`${R}/withdrawal`);
+    await readCode('0123456789');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Demander la validation' }));
+    expect(await screen.findByText('En attente de l’Admin du point de vente')).toBeInTheDocument();
+    const [post] = posts(fetchMock, '/withdrawal-approvals');
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ code: '0123456789' });
+    expect((post[1]!.headers as Record<string, string>)['Idempotency-Key']).toBeTruthy();
+    // Relecture automatique marquée « poll » : elle ne compte pas comme une activité du caissier.
+    const reads = () => fetchMock.mock.calls.filter(([u]) => new URL(String(u)).pathname.endsWith('/withdrawal-approvals/21'));
+    expect(new URL(String(reads()[0][0])).searchParams.get('poll')).toBe('1');
+
+    status = 'approved';
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_500); });
+    expect(await screen.findByText(/Validé par Paul Admin/)).toBeInTheDocument();
+    expect(screen.getByText('Motif : Pièce et visage vérifiés')).toBeInTheDocument();
+    // Plus de relecture après la décision.
+    const count = reads().length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(31_000); });
+    expect(reads()).toHaveLength(count);
+    // Le paiement reste désactivé jusqu'au circuit de paiement.
+    expect(screen.getByRole('button', { name: 'Payer le retrait' })).toBeDisabled();
+    vi.useRealTimers();
+  });
+
+  it('un refus montre le motif et permet de redemander', async () => {
+    const refused = { id: '20', status: 'refused', amount_minor: 150_000, currency: 'HTG', requested_at: '2026-12-10T12:00:00+00:00',
+      decided_by: 'Paul Admin', decided_at: '2026-12-10T12:05:00+00:00', reason: 'Visage différent de la photo' };
+    const fetchMock = mockApi({
+      ...base({ register: withdrawalRegister() }),
+      [`POST ${R}/withdrawal-codes/lookup`]: { status: 200, body: { data: check({ approval_required: true, approval: refused }) } },
+      [`GET ${R}/withdrawal-approvals/20`]: { status: 200, body: { data: refused } },
+      [`POST ${R}/withdrawal-approvals`]: { status: 201, body: { data: { ...refused, id: '22', status: 'pending', decided_by: null, decided_at: null, reason: null } } },
+      [`GET ${R}/withdrawal-approvals/22`]: { status: 200, body: { data: { ...refused, id: '22', status: 'pending', decided_by: null, decided_at: null, reason: null } } },
+    });
+    renderApp(`${R}/withdrawal`);
+    await readCode();
+
+    expect(await screen.findByText('Refusé par Paul Admin')).toBeInTheDocument();
+    expect(screen.getByText('Motif : Visage différent de la photo')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Redemander la validation' }));
+    expect(await screen.findByText('En attente de l’Admin du point de vente')).toBeInTheDocument();
+    expect(posts(fetchMock, '/withdrawal-approvals')).toHaveLength(1);
   });
 
   it('« Lire un autre code » repart d’un code vide', async () => {

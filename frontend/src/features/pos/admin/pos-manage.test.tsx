@@ -394,7 +394,7 @@ describe('alertes du PDV (spec § 2.5 et § 8)', { timeout: 15_000 }, () => {
   const alerts = (data: Record<string, unknown[]> = {}, count = 0) => ({
     status: 200,
     body: {
-      data: { code_locks: [], discrepancies: [], stale_sessions: [], ...data },
+      data: { code_locks: [], discrepancies: [], stale_sessions: [], withdrawal_approvals: [], ...data },
       meta: { count, days: 7, stale_session_hours: 12 },
     },
   });
@@ -481,6 +481,65 @@ describe('alertes du PDV (spec § 2.5 et § 8)', { timeout: 15_000 }, () => {
     const locks = await screen.findByRole('region', { name: 'Codes de retrait bloqués' }, { timeout: 8000 });
     expect(within(locks).queryByRole('button', { name: 'Débloquer maintenant' })).toBeNull();
     expect(locks).toHaveTextContent('attendez la fin du blocage');
+  });
+
+  it('retrait à valider : la fiche, puis validation avec le code MFA et un motif', async () => {
+    const approval = {
+      id: '21', register: { id: '10', code: 'C1' }, requested_by: { id: '15', name: 'Jean Caissier' }, requested_at: '2026-12-10T13:00:00+00:00',
+      amount_minor: 150_000, currency: 'HTG', reference: 'wd_abc', customer: { full_name: 'Marie Dupont', birth_date: '1990-01-31' },
+      document: 'Carte d’identification nationale (CIN)', expires_at: '2026-12-11T13:00:00+00:00', can_decide: true,
+    };
+    let decided = false;
+    const fetchMock = mockApi({
+      ...base(),
+      [`GET ${O}/alerts`]: () => alerts({ withdrawal_approvals: decided ? [] : [approval] }, decided ? 0 : 1),
+      [`POST ${O}/withdrawal-approvals/21/approve`]: () => { decided = true; return { status: 200, body: { data: { id: '21', status: 'approved' } } }; },
+    });
+    renderApp('/pos/outlets/1/manage/alerts');
+
+    const section = await screen.findByRole('region', { name: 'Retraits à valider' }, { timeout: 8000 });
+    expect(section.textContent?.replace(/\s/g, ' ')).toContain('1 500,00 HTG');
+    for (const part of ['Marie Dupont', '31/01/1990', 'Carte d’identification nationale (CIN)', 'Caisse C1', 'Jean Caissier']) {
+      expect(section).toHaveTextContent(part);
+    }
+
+    await userEvent.click(within(section).getByRole('button', { name: 'Valider' }));
+    const submit = within(section).getByRole('button', { name: 'Valider' });
+    await userEvent.type(within(section).getByLabelText('Code de votre application d’authentification'), '654321');
+    expect(submit).toBeDisabled(); // motif manquant
+    await userEvent.type(within(section).getByLabelText('Motif (obligatoire)'), 'Pièce et visage vérifiés');
+    await userEvent.click(submit);
+
+    const [post] = calls(fetchMock, 'POST', '/withdrawal-approvals/21/approve');
+    expect(body(post)).toEqual({ code: '654321', reason: 'Pièce et visage vérifiés' });
+    expect(header(post, 'Idempotency-Key')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Retraits à valider' })).toBeNull());
+  });
+
+  it('retrait à valider : refus avec motif seulement ; sa propre demande ne se décide pas', async () => {
+    const approval = (id: string, extra: Record<string, unknown> = {}) => ({
+      id, register: { id: '10', code: 'C1' }, requested_by: { id: '15', name: 'Jean Caissier' }, requested_at: '2026-12-10T13:00:00+00:00',
+      amount_minor: 150_000, currency: 'HTG', reference: null, customer: { full_name: 'Marie Dupont', birth_date: null },
+      document: null, expires_at: null, can_decide: true, ...extra,
+    });
+    const fetchMock = mockApi({
+      ...base(),
+      [`GET ${O}/alerts`]: alerts({ withdrawal_approvals: [approval('21'), approval('22', { requested_by: { id: '14', name: 'Paul Admin' }, can_decide: false })] }, 2),
+      [`POST ${O}/withdrawal-approvals/21/refuse`]: { status: 200, body: { data: { id: '21', status: 'refused' } } },
+    });
+    renderApp('/pos/outlets/1/manage/alerts');
+
+    const section = await screen.findByRole('region', { name: 'Retraits à valider' }, { timeout: 8000 });
+    expect(section).toHaveTextContent('C’est votre propre demande');
+    expect(within(section).getAllByRole('button', { name: 'Valider' })).toHaveLength(1);
+
+    await userEvent.click(within(section).getByRole('button', { name: 'Refuser' }));
+    expect(within(section).queryByLabelText('Code de votre application d’authentification')).toBeNull();
+    await userEvent.type(within(section).getByLabelText('Motif (obligatoire)'), 'Visage différent de la photo');
+    await userEvent.click(within(section).getByRole('button', { name: 'Refuser' }));
+
+    const [post] = calls(fetchMock, 'POST', '/withdrawal-approvals/21/refuse');
+    expect(body(post)).toEqual({ reason: 'Visage différent de la photo' });
   });
 
   it('un caissier ne demande jamais les alertes', async () => {

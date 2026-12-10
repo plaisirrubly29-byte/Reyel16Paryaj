@@ -280,3 +280,11 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   `POST …/registers/{register}/withdrawal-approvals` (caissier) et `…/withdrawal-approvals/{approval}/approve|refuse`
   (Admin de ce PDV), état de la demande dans la lecture du code, section « Retraits à valider » des alertes. Demandes
   rattachées au PDV : un nouvel Admin reçoit les demandes en attente. Écrans : 1re partie b. Pint passé sur le lot.
+- **10/12** — V2-H12, validation des retraits par l'Admin PDV, 1re partie b (écrans, même branche), validée par Benginio
+  (option A) : écran Retrait du caissier (« Demander la validation », état suivi toutes les 15 s tant qu'il attend,
+  `?poll=1`, « Validé par … » ou « Refusé : motif » avec « Redemander »), section « Retraits à valider » des alertes de
+  l'Admin PDV (fiche, « Valider » avec code MFA + motif, « Refuser » avec motif ; sa propre demande ne se décide pas),
+  libellés du journal. Écart signalé et accepté : une adresse serveur en lecture seule,
+  `GET …/registers/{register}/withdrawal-approvals/{approval}` (permission « Retrait » sur cette caisse, rien n'est
+  écrit sauf un refus), pour que la relecture automatique ne passe ni par la lecture du code (journal, anti-essais) ni
+  par une nouvelle demande. « Payer le retrait » reste désactivé jusqu'au circuit de paiement (V2-H12, 1re partie).

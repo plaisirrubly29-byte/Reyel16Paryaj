@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { newIdempotencyKey } from '../../../shared/api/client';
 import { Alert } from '../../../shared/components/Alert';
 import { Button } from '../../../shared/components/Button';
 import { Spinner } from '../../../shared/components/Spinner';
 import { formatMoney } from '../../../shared/format/money';
 import {
-  canOperate, useCurrentSession, useWithdrawalCodeLookup,
-  type PosMyRegister, type PosOutlet, type PosWithdrawalCheck,
+  canOperate, useCurrentSession, useRequestWithdrawalApproval, useWithdrawalApprovalState, useWithdrawalCodeLookup,
+  type PosMyRegister, type PosOutlet, type PosWithdrawalApprovalState, type PosWithdrawalCheck,
 } from '../api/pos';
 import { NumericKeypad } from '../components/NumericKeypad';
 import { PosErrorAlert } from '../components/PosErrorAlert';
@@ -120,14 +121,68 @@ function WithdrawalFlow({ outlet, register, back }: { outlet: PosOutlet; registe
         <p>La pièce présentée doit être une « {check.document.label} », au même nom et à la même date de naissance, et la photo doit correspondre à la personne. Sinon, ne payez pas.</p>
       </Alert>
       {check.approval_required && (
-        <Alert tone="warning" title="Validation de l’Admin PDV nécessaire">
-          <p>Ce montant dépasse le seuil fixé par le Super Admin : l’Admin du point de vente devra valider le paiement.</p>
-        </Alert>
+        <ApprovalPanel outletId={outlet.id} registerId={register.id} code={code} initial={check.approval} />
       )}
       <Button className="pos-big" block disabled aria-describedby="pos-withdrawal-soon">Payer le retrait</Button>
       <p id="pos-withdrawal-soon" className="muted small">Disponible prochainement : le paiement au guichet arrive avec la suite du retrait en point de vente.</p>
       <Button variant="secondary" className="pos-big" block onClick={restart}>Lire un autre code</Button>
       <Link to={back} className="pos-back">Retour à la caisse</Link>
     </section>
+  );
+}
+
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+/**
+ * Validation de l'Admin du PDV (V2-H12, spec § 2.4) : le caissier demande, puis l'écran suit la décision tout seul
+ * (toutes les 15 s tant qu'elle attend). Le serveur décide de tout ; le paiement revérifiera la validation.
+ */
+function ApprovalPanel({ outletId, registerId, code, initial }: {
+  outletId: string; registerId: string; code: string; initial: PosWithdrawalApprovalState | null;
+}) {
+  const request = useRequestWithdrawalApproval(outletId, registerId);
+  const [approvalId, setApprovalId] = useState<string | null>(initial?.id ?? null);
+  const state = useWithdrawalApprovalState(outletId, registerId, approvalId);
+  // Une clé par intention : gardée après une coupure réseau, renouvelée après une réponse du serveur.
+  const key = useRef(newIdempotencyKey());
+  const current = state.data ?? (request.data?.id === approvalId ? request.data : null) ?? (initial?.id === approvalId ? initial : null);
+
+  function ask() {
+    if (request.isPending) return;
+    request.mutate({ code, idempotencyKey: key.current }, {
+      onSuccess: (approval) => { key.current = newIdempotencyKey(); setApprovalId(approval.id); },
+    });
+  }
+
+  const askButton = (label: string) => (
+    <Button className="pos-big" block loading={request.isPending} onClick={ask}>{label}</Button>
+  );
+
+  return (
+    <div className="stack" aria-live="polite">
+      {!current && (
+        <Alert tone="warning" title="Validation de l’Admin PDV nécessaire">
+          <p>Ce montant dépasse le seuil fixé par le Super Admin : demandez la validation à l’Admin du point de vente avant de payer.</p>
+        </Alert>
+      )}
+      {current?.status === 'pending' && (
+        <Alert tone="info" title="En attente de l’Admin du point de vente">
+          <p>Demande envoyée à {clock(current.requested_at)}. La réponse s’affichera ici toute seule.</p>
+        </Alert>
+      )}
+      {current?.status === 'approved' && (
+        <Alert tone="success" title={`Validé par ${current.decided_by ?? 'l’Admin'} à ${clock(current.decided_at!)}`}>
+          {current.reason && <p>Motif : {current.reason}</p>}
+        </Alert>
+      )}
+      {current?.status === 'refused' && (
+        <Alert tone="error" title={`Refusé par ${current.decided_by ?? 'l’Admin'}`}>
+          <p>Motif : {current.reason}</p>
+        </Alert>
+      )}
+      <PosErrorAlert error={request.error} messages={WITHDRAWAL_MESSAGES} />
+      {!current && askButton('Demander la validation')}
+      {current?.status === 'refused' && askButton('Redemander la validation')}
+    </div>
   );
 }

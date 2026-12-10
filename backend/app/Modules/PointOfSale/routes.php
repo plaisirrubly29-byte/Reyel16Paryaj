@@ -118,6 +118,8 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
             Route::post('/registers/{register}/withdrawal-codes/unlock', [PosWithdrawalController::class, 'unlock'])->middleware(['throttle:pos-operations', 'idempotent']);
             // Validation d'un retrait par l'Admin PDV (spec § 2.4, décidé le 10/12) : demande du caissier.
             Route::post('/registers/{register}/withdrawal-approvals', [PosWithdrawalApprovalController::class, 'store'])->middleware(['throttle:pos-operations', 'idempotent']);
+            // État d'une demande, lecture seule (écran du caissier qui attend la décision).
+            Route::get('/registers/{register}/withdrawal-approvals/{approval}', [PosWithdrawalApprovalController::class, 'show'])->whereNumber('approval');
         });
 
         // Journal des opérations au guichet de ce PDV, pour son Admin (V2-H21) : lecture seule, opérations réussies.

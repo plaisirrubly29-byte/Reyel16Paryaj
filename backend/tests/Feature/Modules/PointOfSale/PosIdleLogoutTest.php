@@ -42,6 +42,8 @@ class PosIdleLogoutTest extends TestCase
 
         $this->seed(PermissionSeeder::class);
         config(['pos.enabled' => true]);
+        // Heure figée dès le départ : les délais se comptent à la seconde près, même sur une base lente (PostgreSQL).
+        $this->freezeSecond();
 
         $this->superAdmin = User::factory()->withRole(RoleSlug::SuperAdmin)->create();
         $this->admin = User::factory()->create(['account_type' => AccountType::PosAdmin]);
