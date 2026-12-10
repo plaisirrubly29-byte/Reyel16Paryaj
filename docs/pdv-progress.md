@@ -288,3 +288,11 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   `GET …/registers/{register}/withdrawal-approvals/{approval}` (permission « Retrait » sur cette caisse, rien n'est
   écrit sauf un refus), pour que la relecture automatique ne passe ni par la lecture du code (journal, anti-essais) ni
   par une nouvelle demande. « Payer le retrait » reste désactivé jusqu'au circuit de paiement (V2-H12, 1re partie).
+- **10/12** — Alertes de tous les PDV pour le Super Admin (branche `feature/pdv-alertes-super-admin`, partie de
+  `feature/pdv-validation-retraits`), validées par Benginio (option A, lecture seule) : calcul des alertes sorti dans le
+  service `PosAlerts` (une seule règle pour l'Admin PDV et le Super Admin), `GET /admin/pos/alerts` (`pos.view`, ligne
+  ajoutée à la matrice des permissions) : les PDV qui ont au moins une alerte, les plus chargés d'abord, **sans
+  l'identité des clients** (nom, date de naissance, pièce : réservés à l'Admin du PDV qui compare la pièce) et sans
+  action proposée. Page « Alertes » du Super Admin avec compteur dans le sous-menu, rafraîchie chaque minute
+  (`?poll=1`). Styles du compteur et des listes d'alertes déplacés dans `features/pos/components/alerts.css`.
+  Agir à la place de l'Admin PDV (valider un retrait, lever un blocage) : règle à décider avec Rubly.

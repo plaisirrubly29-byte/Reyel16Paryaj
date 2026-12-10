@@ -2,13 +2,15 @@ import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '../../shared/api/client';
 import { Alert } from '../../shared/components/Alert';
 import { ErrorAlert } from '../../shared/components/ErrorAlert';
-import { OUTLET_STATUS_LABELS, OUTLET_STATUS_TONES, type OutletStatus } from './api';
+import { OUTLET_STATUS_LABELS, OUTLET_STATUS_TONES, usePosAlertsGlobal, type OutletStatus } from './api';
+import '../../features/pos/components/alerts.css';
 
 const LINKS = [
   { to: '/admin/pos', label: 'Points de vente', match: (p: string) => p === '/admin/pos' || p.startsWith('/admin/pos/outlets') },
   { to: '/admin/pos/sessions', label: 'Sessions de caisse', match: (p: string) => p.startsWith('/admin/pos/sessions') },
   { to: '/admin/pos/operations', label: 'Opérations', match: (p: string) => p.startsWith('/admin/pos/operations') },
   { to: '/admin/pos/statistics', label: 'Statistiques', match: (p: string) => p.startsWith('/admin/pos/statistics') },
+  { to: '/admin/pos/alerts', label: 'Alertes', match: (p: string) => p.startsWith('/admin/pos/alerts') },
   { to: '/admin/pos/accounts', label: 'Comptes PDV', match: (p: string) => p.startsWith('/admin/pos/accounts') },
   { to: '/admin/pos/settings', label: 'Paramètres', match: (p: string) => p.startsWith('/admin/pos/settings') },
 ];
@@ -16,11 +18,18 @@ const LINKS = [
 /** Sous-navigation de la section Points de vente. */
 export function PosAdminNav() {
   const { pathname } = useLocation();
+  const alerts = usePosAlertsGlobal();
+  const count = alerts.data?.meta.count ?? 0;
   return (
     <nav className="subnav" aria-label="Points de vente">
       {LINKS.map((l) => {
         const active = l.match(pathname);
-        return <Link key={l.to} to={l.to} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined}>{l.label}</Link>;
+        return (
+          <Link key={l.to} to={l.to} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined}>
+            {l.label}
+            {l.to === '/admin/pos/alerts' && count > 0 && <span className="pos-count" aria-label={`${count} à surveiller`}>{count}</span>}
+          </Link>
+        );
       })}
     </nav>
   );

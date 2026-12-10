@@ -1,7 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Envelope, type Paginated } from '../../shared/api/client';
 import type { PosOperation } from '../../features/pos/api/pos';
-import type { PosStatPeriod, PosStatTotals } from '../../features/pos/admin/api';
+import type { OutletAlerts, PosStatPeriod, PosStatTotals } from '../../features/pos/admin/api';
+import { POLL } from '../../features/pos/api/pos';
 import type { PeriodQuery } from '../api/dashboard';
 
 /**
@@ -253,6 +254,21 @@ export function usePosStatistics(period: PeriodQuery) {
     queryKey: [...KEY, 'statistics', period],
     queryFn: async ({ signal }) => (await api<Envelope<GlobalPosStatistics>>('/admin/pos/statistics', { signal, query: period })).data,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Alertes de tous les PDV (GET /admin/pos/alerts, pos.view) : lecture seule, sans l'identité des clients. */
+export type GlobalPosAlerts = {
+  data: { outlet: { id: string; code: string; name: string; status: OutletStatus }; count: number; alerts: OutletAlerts }[];
+  meta: { count: number; outlets: number; days: number; stale_session_hours: number };
+};
+
+/** Rafraîchie chaque minute (compteur du sous-menu), sans compter comme une activité (?poll=1). */
+export function usePosAlertsGlobal() {
+  return useQuery({
+    queryKey: [...KEY, 'alerts'],
+    queryFn: ({ signal }) => api<GlobalPosAlerts>('/admin/pos/alerts', { signal, query: POLL }),
+    refetchInterval: 60_000,
   });
 }
 

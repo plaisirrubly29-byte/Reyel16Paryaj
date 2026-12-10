@@ -163,12 +163,56 @@ class PosAlertsApiTest extends TestCase
         $this->alerts($this->otherAdmin, $this->other)->assertOk()->assertJsonPath('meta.count', 3);
     }
 
+    public function test_the_super_admin_sees_every_outlet_with_alerts_most_loaded_first(): void
+    {
+        // PDV-0001 : 2 alertes (session oubliée + écart). PDV-0002 : 1 alerte (session oubliée).
+        $this->cashSession(0, ['opened_at' => now()->subHours(13)], open: true);
+        $this->cashSession(1, ['opened_at' => now()->subHour(), 'opening_alert' => true, 'opening_difference_minor' => 100_00], open: true);
+        DB::table('pos_cash_sessions')->insert([
+            'outlet_id' => $this->other->id, 'register_id' => $this->otherRegister->id, 'cashier_id' => $this->otherCashier->id,
+            'currency' => 'HTG', 'status' => 'open', 'opening_float_minor' => 0, 'opened_at' => now()->subHours(20),
+        ]);
+
+        $response = $this->forget()->actingAsVerifiedAdmin($this->superAdmin)->getJson('/api/v1/admin/pos/alerts?poll=1')->assertOk()
+            ->assertJsonPath('meta.count', 3)
+            ->assertJsonPath('meta.outlets', 2)
+            ->assertJsonPath('meta.days', 7);
+
+        $this->assertSame(['PDV-0001', 'PDV-0002'], array_column(array_column($response->json('data'), 'outlet'), 'code'));
+        $this->assertSame([2, 1], array_column($response->json('data'), 'count'));
+    }
+
+    public function test_the_global_view_is_read_only_and_never_shows_the_customer(): void
+    {
+        $this->lock($this->registers[0]);
+
+        $lock = $this->forget()->actingAsVerifiedAdmin($this->superAdmin)->getJson('/api/v1/admin/pos/alerts')->assertOk()->json('data.0.alerts.code_locks.0');
+        $this->assertTrue($lock['active']);
+        $this->assertFalse($lock['can_unlock']);
+
+        // Un PDV sans alerte n'apparaît pas.
+        $this->assertCount(1, $this->forget()->actingAsVerifiedAdmin($this->superAdmin)->getJson('/api/v1/admin/pos/alerts')->json('data'));
+    }
+
+    public function test_point_of_sale_accounts_never_reach_the_global_view(): void
+    {
+        $this->forget()->actingAsVerifiedAdmin($this->admin)->getJson('/api/v1/admin/pos/alerts')->assertForbidden();
+        $this->forget()->actingAsVerifiedAdmin($this->cashiers[0])->getJson('/api/v1/admin/pos/alerts')->assertForbidden();
+    }
+
     // ---------------------------------------------------------------- Aides
 
-    private function alerts(?User $user = null, ?PosOutlet $outlet = null): TestResponse
+    private function forget(): static
     {
         $this->app['auth']->forgetGuards();
         $this->flushSession();
+
+        return $this;
+    }
+
+    private function alerts(?User $user = null, ?PosOutlet $outlet = null): TestResponse
+    {
+        $this->forget();
         $outlet ??= $this->outlet;
 
         return $this->actingAsVerifiedAdmin($user ?? $this->admin)->getJson("/api/v1/pos/outlets/{$outlet->id}/alerts");

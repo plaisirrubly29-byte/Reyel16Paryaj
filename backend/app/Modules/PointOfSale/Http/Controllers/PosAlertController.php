@@ -3,41 +3,27 @@
 namespace App\Modules\PointOfSale\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
-use App\Modules\Audit\Enums\AuditAction;
-use App\Modules\PointOfSale\Enums\CashSessionStatus;
-use App\Modules\PointOfSale\Http\Resources\PosWithdrawalCodeResource;
-use App\Modules\PointOfSale\Models\PosAuditEntry;
-use App\Modules\PointOfSale\Models\PosCashSession;
 use App\Modules\PointOfSale\Models\PosOutlet;
-use App\Modules\PointOfSale\Models\PosWithdrawalApproval;
 use App\Modules\PointOfSale\Services\PosAccess;
-use App\Modules\PointOfSale\Services\PosWithdrawalApprovals;
-use App\Modules\PointOfSale\Services\PosWithdrawalCodes;
+use App\Modules\PointOfSale\Services\PosAlerts;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Alertes de l'Admin du PDV (spec § 2.5 et § 8), calculées à partir des données existantes, en lecture seule :
- * - saisie des codes de retrait bloquée sur une caisse (journal du PDV, pos.withdrawal_codes_locked), en cours ou
- *   récente, et sa levée éventuelle par l'Admin PDV (pos.withdrawal_codes_unlocked) ;
- * - écarts de caisse à l'ouverture ou à la fermeture ;
- * - sessions laissées ouvertes depuis plus de pos.alerts.stale_session_hours heures ;
- * - retraits en attente de validation (spec § 2.4), avec la fiche à comparer.
+ * Alertes (spec § 2.4, § 2.5 et § 8), calcul commun dans PosAlerts :
+ * - index : l'Admin de ce PDV (un autre PDV : 404 par ResolvePosOutlet ; un caissier : 403), avec la fiche du client
+ *   des retraits à valider et les actions possibles ;
+ * - global : le Super Admin et les rôles qui voient les PDV (pos.view), tous les PDV qui ont au moins une alerte, les
+ *   plus chargés d'abord, en lecture seule et sans l'identité des clients (V2-H20, décidé le 10/12).
  *
- * Admin de ce PDV seulement (un autre PDV : 404 par ResolvePosOutlet ; un caissier : 403). Pas d'accusé de lecture :
- * une alerte reste visible pendant sa période (pos.alerts.days). Les notifications viendront avec V2-E04.
+ * Pas d'accusé de lecture : une alerte reste visible pendant sa période (pos.alerts.days). Notifications : V2-E04.
  */
 class PosAlertController extends Controller
 {
-    private const LIMIT = 50;
-
     public function __construct(
         private readonly PosAccess $access,
-        private readonly PosWithdrawalCodes $codes,
-        private readonly PosWithdrawalApprovals $approvals,
+        private readonly PosAlerts $alerts,
     ) {}
 
     public function index(Request $request, PosOutlet $outlet): JsonResponse
@@ -46,149 +32,32 @@ class PosAlertController extends Controller
             throw new AuthorizationException;
         }
 
-        $days = (int) config('pos.alerts.days');
-        $staleHours = (int) config('pos.alerts.stale_session_hours');
-        $lockMinutes = (int) config('pos.withdrawal_codes.lock_minutes');
-        $since = now()->subDays($days);
+        $alerts = $this->alerts->forOutlet($outlet, $request->user(), withCustomer: true);
 
-        $lockEntries = PosAuditEntry::query()
-            ->where('outlet_id', $outlet->id)
-            ->where('action', AuditAction::PosWithdrawalCodesLocked->value)
-            ->where('created_at', '>=', $since)
-            ->with(['register:id,code', 'actor:id,name'])
-            ->orderByDesc('id')
-            ->limit(self::LIMIT)
-            ->get();
+        return response()->json(['data' => $alerts['data'], 'meta' => ['count' => $alerts['count']] + self::periods()]);
+    }
 
-        // Levées par l'Admin PDV : chacune appartient au dernier blocage de sa caisse avant elle (ordre du journal).
-        $unlocks = PosAuditEntry::query()
-            ->where('outlet_id', $outlet->id)
-            ->where('action', AuditAction::PosWithdrawalCodesUnlocked->value)
-            ->where('created_at', '>=', $since)
-            ->with('actor:id,name')
-            ->orderBy('id')
-            ->get();
-        $unlockOf = [];
-        foreach ($unlocks as $unlock) {
-            $lock = $lockEntries->where('register_id', $unlock->register_id)->where('id', '<', $unlock->id)->sortByDesc('id')->first();
-            if ($lock !== null && ! isset($unlockOf[$lock->id])) {
-                $unlockOf[$lock->id] = $unlock;
-            }
-        }
-
-        $maxUnlocks = (int) config('pos.withdrawal_codes.max_unlocks_per_day');
-        $locks = $lockEntries->map(function (PosAuditEntry $entry) use ($lockMinutes, $unlockOf, $request, $maxUnlocks) {
-            $until = $entry->created_at->copy()->addMinutes($lockMinutes);
-            $unlock = $unlockOf[$entry->id] ?? null;
-            $active = $unlock === null && $until->isFuture();
-
-            return [
-                'id' => (string) $entry->id,
-                'register' => ['id' => (string) $entry->register_id, 'code' => $entry->register?->code],
-                'locked_by' => ['id' => (string) $entry->actor_id, 'name' => $entry->actor?->name],
-                'locked_at' => $entry->created_at->toIso8601String(),
-                'until' => $until->toIso8601String(),
-                'active' => $active,
-                'unlocked' => $unlock === null ? null : ['at' => $unlock->created_at->toIso8601String(), 'by' => $unlock->actor?->name],
-                // Indication pour l'écran ; le serveur refait tous ces contrôles au déblocage.
-                'can_unlock' => $active && (int) $entry->actor_id !== (int) $request->user()->id
-                    && $this->codes->unlocksToday($entry->register) < $maxUnlocks,
-            ];
-        });
-
-        $discrepancies = $this->sessions($outlet)
-            ->where(fn (Builder $q) => $q
-                ->where(fn (Builder $w) => $w->where('opening_alert', true)->where('opened_at', '>=', $since))
-                ->orWhere(fn (Builder $w) => $w->where('close_alert', true)->where('closed_at', '>=', $since)))
-            ->orderByDesc('id')
-            ->limit(self::LIMIT)
-            ->get()
-            ->flatMap(function (PosCashSession $session) use ($since) {
-                $items = [];
-                if ($session->close_alert && $session->closed_at?->gte($since)) {
-                    $items[] = $this->discrepancy($session, 'closing', (int) $session->difference_minor, $session->closed_at->toIso8601String());
-                }
-                if ($session->opening_alert && $session->opened_at->gte($since)) {
-                    $items[] = $this->discrepancy($session, 'opening', (int) $session->opening_difference_minor, $session->opened_at->toIso8601String());
-                }
-
-                return $items;
-            })
+    public function global(): JsonResponse
+    {
+        $rows = PosOutlet::query()->orderBy('code')->get(['id', 'code', 'name', 'status'])
+            ->map(fn (PosOutlet $outlet) => ['outlet' => $outlet, 'alerts' => $this->alerts->forOutlet($outlet)])
+            ->filter(fn (array $row) => $row['alerts']['count'] > 0)
+            ->sortByDesc(fn (array $row) => $row['alerts']['count'])
             ->values();
 
-        // Retraits à valider (spec § 2.4) : la fiche que l'Admin compare avant de décider ; jamais l'identifiant du joueur,
-        // son téléphone ni son solde.
-        $approvals = $this->approvals->pending($outlet)->map(function (PosWithdrawalApproval $approval) use ($request) {
-            $customer = User::with('profile')->find($approval->code?->transaction?->user_id);
-            $profile = $customer?->profile;
-            $document = $customer === null ? null : PosWithdrawalCodes::validatedDocument($customer);
-
-            return [
-                'id' => (string) $approval->id,
-                'register' => ['id' => (string) $approval->register_id, 'code' => $approval->register?->code],
-                'requested_by' => ['id' => (string) $approval->requested_by, 'name' => $approval->requester?->name],
-                'requested_at' => $approval->created_at->toIso8601String(),
-                'amount_minor' => $approval->amount_minor,
-                'currency' => $approval->currency,
-                'reference' => $approval->code?->transaction?->reference,
-                'customer' => [
-                    'full_name' => $profile !== null && filled($profile->first_name) ? trim($profile->first_name.' '.$profile->last_name) : $customer?->name,
-                    'birth_date' => $profile?->birth_date?->format('Y-m-d'),
-                ],
-                'document' => $document === null ? null : PosWithdrawalCodeResource::DOCUMENT_LABELS[$document->value] ?? $document->value,
-                'expires_at' => $approval->code?->expires_at?->toIso8601String(),
-                // Indication pour l'écran ; le serveur refait le contrôle à la décision.
-                'can_decide' => (int) $approval->requested_by !== (int) $request->user()->id,
-            ];
-        })->values();
-
-        $stale = $this->sessions($outlet)
-            ->where('status', CashSessionStatus::Open->value)
-            ->where('opened_at', '<=', now()->subHours($staleHours))
-            ->orderBy('opened_at')
-            ->limit(self::LIMIT)
-            ->get()
-            ->map(fn (PosCashSession $session) => [
-                'session_id' => (string) $session->id,
-                'register' => ['id' => (string) $session->register_id, 'code' => $session->register?->code],
-                'cashier' => ['id' => (string) $session->cashier_id, 'name' => $session->cashier?->name],
-                'opened_at' => $session->opened_at->toIso8601String(),
-                'hours_open' => (int) $session->opened_at->diffInHours(now(), true),
-            ]);
-
         return response()->json([
-            'data' => [
-                'code_locks' => $locks,
-                'discrepancies' => $discrepancies,
-                'stale_sessions' => $stale,
-                'withdrawal_approvals' => $approvals,
-            ],
-            'meta' => [
-                // Le compteur de l'onglet : blocages en cours, écarts de la période, sessions oubliées.
-                'count' => $locks->where('active', true)->count() + $discrepancies->count() + $stale->count() + $approvals->count(),
-                'days' => $days,
-                'stale_session_hours' => $staleHours,
-            ],
+            'data' => $rows->map(fn (array $row) => [
+                'outlet' => ['id' => (string) $row['outlet']->id, 'code' => $row['outlet']->code, 'name' => $row['outlet']->name, 'status' => $row['outlet']->status->value],
+                'count' => $row['alerts']['count'],
+                'alerts' => $row['alerts']['data'],
+            ])->all(),
+            'meta' => ['count' => $rows->sum(fn (array $row) => $row['alerts']['count']), 'outlets' => $rows->count()] + self::periods(),
         ]);
     }
 
-    /** @return Builder<PosCashSession> */
-    private function sessions(PosOutlet $outlet): Builder
+    /** @return array{days: int, stale_session_hours: int} */
+    private static function periods(): array
     {
-        return $outlet->sessions()->getQuery()->with(['register:id,code', 'cashier:id,name']);
-    }
-
-    /** @return array<string, mixed> */
-    private function discrepancy(PosCashSession $session, string $moment, int $difference, string $at): array
-    {
-        return [
-            'session_id' => (string) $session->id,
-            'moment' => $moment,
-            'register' => ['id' => (string) $session->register_id, 'code' => $session->register?->code],
-            'cashier' => ['id' => (string) $session->cashier_id, 'name' => $session->cashier?->name],
-            'difference_minor' => $difference,
-            'currency' => $session->currency,
-            'at' => $at,
-        ];
+        return ['days' => (int) config('pos.alerts.days'), 'stale_session_hours' => (int) config('pos.alerts.stale_session_hours')];
     }
 }

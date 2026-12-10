@@ -1,0 +1,4 @@
+/* Alertes des PDV : compteur et listes, partagés par l'espace Admin PDV et l'espace Super Admin. */
+.pos-count { display: inline-grid; place-items: center; min-width: 1.3rem; height: 1.3rem; margin-left: 0.35rem; padding: 0 0.35rem; border-radius: 999px; background: var(--brand); color: #fff; font-size: 0.75rem; font-weight: 700; }
+.pos-alerts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.pos-alerts-list li { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: baseline; padding: 0.6rem 0.75rem; border: 1px solid var(--border); border-radius: 10px; }

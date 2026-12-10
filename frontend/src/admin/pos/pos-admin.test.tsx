@@ -533,3 +533,54 @@ describe('statistiques de tous les PDV (V2-H19, 1re partie b)', () => {
     expect(await screen.findByText('Module Points de vente éteint')).toBeInTheDocument();
   });
 });
+
+describe('alertes de tous les PDV (lecture seule)', () => {
+  const empty = { code_locks: [], discrepancies: [], stale_sessions: [], withdrawal_approvals: [] };
+  const global = (data: unknown[], count: number) => ({
+    status: 200, body: { data, meta: { count, outlets: data.length, days: 7, stale_session_hours: 12 } },
+  });
+  const row = {
+    outlet: { id: '1', code: 'PDV-0001', name: 'PDV Essai Delmas', status: 'active' },
+    count: 3,
+    alerts: {
+      ...empty,
+      withdrawal_approvals: [{ id: '21', register: { id: '10', code: 'C1' }, requested_by: { id: '15', name: 'Caissier Essai' }, requested_at: '2026-12-10T13:00:00+00:00', amount_minor: 150_000, currency: 'HTG', expires_at: null, can_decide: false }],
+      code_locks: [{ id: '8', register: { id: '10', code: 'C1' }, locked_by: { id: '15', name: 'Caissier Essai' }, locked_at: '2026-12-10T12:00:00+00:00', until: '2026-12-10T12:15:00+00:00', active: true, unlocked: null, can_unlock: false }],
+      stale_sessions: [{ session_id: '5', register: { id: '10', code: 'C1' }, cashier: { id: '15', name: 'Caissier Essai' }, opened_at: '2026-12-09T20:00:00+00:00', hours_open: 17 }],
+    },
+  };
+
+  it('les PDV avec alertes, le compteur du menu, aucune action proposée', async () => {
+    const fetchMock = mockApi({ 'GET /me': me(VIEW), 'GET /admin/pos/alerts': global([row], 3) });
+    renderApp('/admin/pos/alerts');
+
+    const outlet = await screen.findByRole('region', { name: 'Alertes de PDV-0001' });
+    expect(text(outlet)).toContain('Retrait à valider');
+    expect(text(outlet)).toContain('1 500,00 HTG');
+    expect(text(outlet)).toContain('Codes de retrait bloqués');
+    expect(text(outlet)).toContain('depuis 17 h');
+    expect(within(outlet).getByRole('link', { name: 'PDV-0001' })).toHaveAttribute('href', '/admin/pos/outlets/1');
+    expect(within(outlet).getByRole('link', { name: 'Voir la session' })).toHaveAttribute('href', '/admin/pos/sessions/5');
+    expect(within(outlet).queryByRole('button')).toBeNull();
+    // Jamais l'identité du client dans cette vue.
+    expect(text(outlet)).not.toContain('Marie');
+
+    const nav = screen.getByRole('navigation', { name: 'Points de vente' });
+    expect(within(nav).getByLabelText('3 à surveiller')).toHaveTextContent('3');
+    const call = fetchMock.mock.calls.find(([u]) => new URL(String(u)).pathname.endsWith('/admin/pos/alerts'));
+    expect(new URL(String(call?.[0])).searchParams.get('poll')).toBe('1');
+  });
+
+  it('rien à signaler', async () => {
+    mockApi({ 'GET /me': me(VIEW), 'GET /admin/pos/alerts': global([], 0) });
+    renderApp('/admin/pos/alerts');
+    expect(await screen.findByText('Rien à signaler')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/à surveiller/)).toBeNull();
+  });
+
+  it('module éteint : message clair', async () => {
+    mockApi({ 'GET /me': me(VIEW) });
+    renderApp('/admin/pos/alerts');
+    expect(await screen.findByText('Module Points de vente éteint')).toBeInTheDocument();
+  });
+});

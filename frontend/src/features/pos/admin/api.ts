@@ -71,8 +71,10 @@ export type OutletAlerts = {
   /** Retraits à valider (spec § 2.4) : la fiche que l'Admin compare avant de décider. */
   withdrawal_approvals: {
     id: string; register: OutletAlertRef; requested_by: { id: string; name: string | null }; requested_at: string;
-    amount_minor: number; currency: string; reference: string | null;
-    customer: { full_name: string | null; birth_date: string | null }; document: string | null; expires_at: string | null;
+    amount_minor: number; currency: string; expires_at: string | null;
+    /** Fiche du client : seulement dans les alertes de l'Admin du PDV, jamais dans la vue de tous les PDV. */
+    reference?: string | null;
+    customer?: { full_name: string | null; birth_date: string | null }; document?: string | null;
     /** Indication du serveur : pas sa propre demande. */
     can_decide: boolean;
   }[];
