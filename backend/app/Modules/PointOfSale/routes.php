@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosEnabled;
 use Illuminate\Support\Facades\Route;
 
@@ -11,7 +12,10 @@ use Illuminate\Support\Facades\Route;
 
 // Super Admin : PDV, Admin PDV, caissiers, blocages, paramètres (permissions pos.*, lignes de la matrice).
 Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->prefix('admin/pos')->group(function () {
-    // Routes ajoutées à partir de V2-H05.
+    // Paramètres des points de vente (V2-H08) : modification réservée au Super Admin (settings.update), avec motif.
+    Route::get('/settings', [PosSettingsController::class, 'show'])->middleware('permission:settings.view');
+    Route::get('/settings/versions', [PosSettingsController::class, 'versions'])->middleware('permission:settings.view');
+    Route::put('/settings', [PosSettingsController::class, 'update'])->middleware(['permission:settings.update', 'idempotent']);
 });
 
 // Espaces Admin PDV et Caissier : périmètre limité aux PDV attribués, lu côté serveur.

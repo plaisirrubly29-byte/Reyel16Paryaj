@@ -148,6 +148,8 @@ class PermissionMatrixTest extends TestCase
         'Paramètres' => ['GET api/v1/admin/settings', 'GET api/v1/admin/settings/versions', 'GET api/v1/admin/system'],
         // Même route pour tous les paramètres : risk.manage n'y modifie que le groupe Risque (test de la ligne).
         'Paramètres — plafonds de risque' => ['PUT api/v1/admin/settings'],
+        // V2-H08 (D-22) : provisoire, permissions pos.* dédiées éventuelles en V2-H03.
+        'Points de vente — paramètres' => ['GET api/v1/admin/pos/settings', 'GET api/v1/admin/pos/settings/versions', 'PUT api/v1/admin/pos/settings'],
         'Limites jeu responsable' => ['GET api/v1/admin/users/{user}/responsible-gaming', 'POST api/v1/admin/users/{user}/responsible-gaming/reopen'],
         'Alertes AML — consulter / traiter' => [
             'GET api/v1/admin/aml/alerts', 'GET api/v1/admin/aml/alerts/{alert}', 'POST api/v1/admin/aml/alerts/{alert}/review',
@@ -444,6 +446,20 @@ class PermissionMatrixTest extends TestCase
         // Paramètre hors du groupe Risque. base_version périmée : un rôle autorisé reçoit 409, rien n'est enregistré.
         $this->assertAccess('PUT', 'settings', [self::SUPER_ADMIN], [
             'values' => ['betting' => ['max_stake_minor' => 40_000_00]], 'base_version' => self::MISSING, 'reason' => 'Test de la matrice',
+        ]);
+    }
+
+    /** Paramètres des points de vente (V2-H08, D-22) : lecture comme les paramètres, modification par le Super Admin seul. */
+    public function test_row_pos_settings_are_versioned_by_super_admin_and_read_only_for_compliance_and_risk(): void
+    {
+        config(['pos.enabled' => true]);
+        $readers = [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK];
+
+        $this->assertAccess('GET', 'pos/settings', $readers);
+        $this->assertAccess('GET', 'pos/settings/versions', $readers);
+        // base_version périmée : un rôle autorisé reçoit 409, rien n'est enregistré.
+        $this->assertAccess('PUT', 'pos/settings', [self::SUPER_ADMIN], [
+            'values' => ['cancel_alert_threshold' => 3], 'base_version' => self::MISSING, 'reason' => 'Test de la matrice',
         ]);
     }
 
