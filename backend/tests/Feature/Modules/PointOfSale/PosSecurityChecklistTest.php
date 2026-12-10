@@ -14,6 +14,7 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -95,7 +96,7 @@ class PosSecurityChecklistTest extends TestCase
     }
 
     /** @dataProvider badAmounts */
-    #[\PHPUnit\Framework\Attributes\DataProvider('badAmounts')]
+    #[DataProvider('badAmounts')]
     public function test_a_session_opens_only_with_a_true_amount(mixed $amount): void
     {
         $this->pos($this->cashier, 'POST', "registers/{$this->register->id}/session", ['opening_float_minor' => $amount])
@@ -105,7 +106,7 @@ class PosSecurityChecklistTest extends TestCase
         $this->assertSame(0, PosCashSession::count());
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('badAmounts')]
+    #[DataProvider('badAmounts')]
     public function test_a_session_closes_only_with_a_true_counted_amount(mixed $amount): void
     {
         $this->pos($this->cashier, 'POST', "registers/{$this->register->id}/session", ['opening_float_minor' => 0])->assertCreated();
@@ -117,7 +118,7 @@ class PosSecurityChecklistTest extends TestCase
         $this->assertSame('open', PosCashSession::sole()->status->value);
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('badAmounts')]
+    #[DataProvider('badAmounts')]
     public function test_a_forced_close_needs_a_true_counted_amount(mixed $amount): void
     {
         $this->pos($this->cashier, 'POST', "registers/{$this->register->id}/session", ['opening_float_minor' => 0])->assertCreated();
