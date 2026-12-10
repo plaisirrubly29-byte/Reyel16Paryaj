@@ -332,8 +332,14 @@ class PosWithdrawalCodes
         };
     }
 
+    /** Code encore utilisable dans ce PDV : pas payé, pas expiré, retrait toujours en attente (validation, paiement). */
+    public static function usable(PosWithdrawalCode $code, PosOutlet $outlet): bool
+    {
+        return self::refusal($code, $outlet, 'lu') === null;
+    }
+
     /** Type de la dernière pièce validée au KYC : la seule que le caissier accepte (§ 2.5). */
-    private static function validatedDocument(User $customer): ?KycDocumentType
+    public static function validatedDocument(User $customer): ?KycDocumentType
     {
         return KycSubmission::where('user_id', $customer->id)->where('status', KycSubmissionStatus::Approved->value)
             ->orderByDesc('decided_at')->orderByDesc('id')->first()?->document_type;

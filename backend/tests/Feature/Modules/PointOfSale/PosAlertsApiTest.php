@@ -72,7 +72,7 @@ class PosAlertsApiTest extends TestCase
     {
         $this->alerts()->assertOk()
             ->assertExactJson([
-                'data' => ['code_locks' => [], 'discrepancies' => [], 'stale_sessions' => []],
+                'data' => ['code_locks' => [], 'discrepancies' => [], 'stale_sessions' => [], 'withdrawal_approvals' => []],
                 'meta' => ['count' => 0, 'days' => 7, 'stale_session_hours' => 12],
             ]);
     }

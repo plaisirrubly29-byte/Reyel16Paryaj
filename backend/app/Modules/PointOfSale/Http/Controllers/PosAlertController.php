@@ -3,12 +3,16 @@
 namespace App\Modules\PointOfSale\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\PointOfSale\Enums\CashSessionStatus;
+use App\Modules\PointOfSale\Http\Resources\PosWithdrawalCodeResource;
 use App\Modules\PointOfSale\Models\PosAuditEntry;
 use App\Modules\PointOfSale\Models\PosCashSession;
 use App\Modules\PointOfSale\Models\PosOutlet;
+use App\Modules\PointOfSale\Models\PosWithdrawalApproval;
 use App\Modules\PointOfSale\Services\PosAccess;
+use App\Modules\PointOfSale\Services\PosWithdrawalApprovals;
 use App\Modules\PointOfSale\Services\PosWithdrawalCodes;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -20,7 +24,8 @@ use Illuminate\Http\Request;
  * - saisie des codes de retrait bloquée sur une caisse (journal du PDV, pos.withdrawal_codes_locked), en cours ou
  *   récente, et sa levée éventuelle par l'Admin PDV (pos.withdrawal_codes_unlocked) ;
  * - écarts de caisse à l'ouverture ou à la fermeture ;
- * - sessions laissées ouvertes depuis plus de pos.alerts.stale_session_hours heures.
+ * - sessions laissées ouvertes depuis plus de pos.alerts.stale_session_hours heures ;
+ * - retraits en attente de validation (spec § 2.4), avec la fiche à comparer.
  *
  * Admin de ce PDV seulement (un autre PDV : 404 par ResolvePosOutlet ; un caissier : 403). Pas d'accusé de lecture :
  * une alerte reste visible pendant sa période (pos.alerts.days). Les notifications viendront avec V2-E04.
@@ -32,6 +37,7 @@ class PosAlertController extends Controller
     public function __construct(
         private readonly PosAccess $access,
         private readonly PosWithdrawalCodes $codes,
+        private readonly PosWithdrawalApprovals $approvals,
     ) {}
 
     public function index(Request $request, PosOutlet $outlet): JsonResponse
@@ -110,6 +116,32 @@ class PosAlertController extends Controller
             })
             ->values();
 
+        // Retraits à valider (spec § 2.4) : la fiche que l'Admin compare avant de décider ; jamais l'identifiant du joueur,
+        // son téléphone ni son solde.
+        $approvals = $this->approvals->pending($outlet)->map(function (PosWithdrawalApproval $approval) use ($request) {
+            $customer = User::with('profile')->find($approval->code?->transaction?->user_id);
+            $profile = $customer?->profile;
+            $document = $customer === null ? null : PosWithdrawalCodes::validatedDocument($customer);
+
+            return [
+                'id' => (string) $approval->id,
+                'register' => ['id' => (string) $approval->register_id, 'code' => $approval->register?->code],
+                'requested_by' => ['id' => (string) $approval->requested_by, 'name' => $approval->requester?->name],
+                'requested_at' => $approval->created_at->toIso8601String(),
+                'amount_minor' => $approval->amount_minor,
+                'currency' => $approval->currency,
+                'reference' => $approval->code?->transaction?->reference,
+                'customer' => [
+                    'full_name' => $profile !== null && filled($profile->first_name) ? trim($profile->first_name.' '.$profile->last_name) : $customer?->name,
+                    'birth_date' => $profile?->birth_date?->format('Y-m-d'),
+                ],
+                'document' => $document === null ? null : PosWithdrawalCodeResource::DOCUMENT_LABELS[$document->value] ?? $document->value,
+                'expires_at' => $approval->code?->expires_at?->toIso8601String(),
+                // Indication pour l'écran ; le serveur refait le contrôle à la décision.
+                'can_decide' => (int) $approval->requested_by !== (int) $request->user()->id,
+            ];
+        })->values();
+
         $stale = $this->sessions($outlet)
             ->where('status', CashSessionStatus::Open->value)
             ->where('opened_at', '<=', now()->subHours($staleHours))
@@ -129,10 +161,11 @@ class PosAlertController extends Controller
                 'code_locks' => $locks,
                 'discrepancies' => $discrepancies,
                 'stale_sessions' => $stale,
+                'withdrawal_approvals' => $approvals,
             ],
             'meta' => [
                 // Le compteur de l'onglet : blocages en cours, écarts de la période, sessions oubliées.
-                'count' => $locks->where('active', true)->count() + $discrepancies->count() + $stale->count(),
+                'count' => $locks->where('active', true)->count() + $discrepancies->count() + $stale->count() + $approvals->count(),
                 'days' => $days,
                 'stale_session_hours' => $staleHours,
             ],

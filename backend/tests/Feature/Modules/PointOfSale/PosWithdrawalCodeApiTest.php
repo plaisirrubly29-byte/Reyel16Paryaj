@@ -148,7 +148,9 @@ class PosWithdrawalCodeApiTest extends TestCase
             ->assertJsonPath('data.document.label', 'Carte d’identification nationale (CIN)')
             ->assertJsonPath('data.approval_required', true);
 
-        $this->assertSame(['reference', 'amount_minor', 'currency', 'customer', 'document', 'expires_at', 'approval_required'], array_keys($response->json('data')));
+        $this->assertSame(['reference', 'amount_minor', 'currency', 'customer', 'document', 'expires_at', 'approval_required', 'approval'], array_keys($response->json('data')));
+        // Aucune demande de validation encore (V2-H12, spec § 2.4).
+        $this->assertNull($response->json('data.approval'));
         $body = json_encode($response->json());
         foreach ([$code, '34123456', (string) $this->player->email] as $secret) {
             $this->assertStringNotContainsString($secret, $body);

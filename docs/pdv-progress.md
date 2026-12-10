@@ -272,3 +272,11 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   échecs que la régénération des codes de secours ; à signaler à Rubly). Correction : les codes faux d'une série
   étaient comptés par l'heure ; le 5e code et son blocage tombant dans la même seconde, ce code comptait encore pour la
   série suivante. Comptés maintenant par l'ordre du journal.
+- **10/12** — V2-H12, validation des retraits par l'Admin PDV, 1re partie a (serveur ; branche
+  `feature/pdv-validation-retraits`, partie de `feature/pdv-deblocage-codes`), validée par Benginio (option A, motif
+  obligatoire) : table `pos_withdrawal_approvals` (une décision, jamais supprimée, une demande en attente par code,
+  montant figé ; déclencheurs PostgreSQL), `PosWithdrawalApprovals` (demande après nouvelle lecture du code, validation
+  avec code MFA + motif, refus avec motif, jamais sa propre demande, `isApproved()` pour le futur paiement), adresses
+  `POST …/registers/{register}/withdrawal-approvals` (caissier) et `…/withdrawal-approvals/{approval}/approve|refuse`
+  (Admin de ce PDV), état de la demande dans la lecture du code, section « Retraits à valider » des alertes. Demandes
+  rattachées au PDV : un nouvel Admin reçoit les demandes en attente. Écrans : 1re partie b. Pint passé sur le lot.

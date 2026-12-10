@@ -127,6 +127,11 @@ enum AuditAction: string
     case PosWithdrawalCodesLocked = 'pos.withdrawal_codes_locked';
     // Levée du blocage par l'Admin du PDV, avec son code MFA et un motif (décidé le 09/12).
     case PosWithdrawalCodesUnlocked = 'pos.withdrawal_codes_unlocked';
+    // Validation d'un retrait au guichet par l'Admin du PDV (spec § 2.4, décidé le 10/12) : demande du caissier,
+    // validation (code MFA + motif) ou refus (motif).
+    case PosWithdrawalApprovalRequested = 'pos.withdrawal_approval_requested';
+    case PosWithdrawalApprovalApproved = 'pos.withdrawal_approval_approved';
+    case PosWithdrawalApprovalRefused = 'pos.withdrawal_approval_refused';
     // Compte de point de vente déconnecté par le serveur après inactivité (spec § 14.3, POS partagé).
     case PosIdleLogout = 'pos.idle_logout';
 
@@ -162,7 +167,9 @@ enum AuditAction: string
             // Lecture d'un code de retrait au guichet et blocage automatique de la saisie (V2-H12).
             self::PosWithdrawalCodeChecked, self::PosWithdrawalCodeRefused, self::PosWithdrawalCodesLocked,
             // Déconnexion automatique après inactivité (spec § 14.3) : décision du serveur, sans motif.
-            self::PosIdleLogout => false,
+            self::PosIdleLogout,
+            // Demande de validation d'un retrait par le caissier : travail courant, sans motif.
+            self::PosWithdrawalApprovalRequested => false,
             default => true,
         };
     }

@@ -15,6 +15,7 @@ use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\PosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
 use App\Modules\PointOfSale\Http\Controllers\PosStatisticsController;
+use App\Modules\PointOfSale\Http\Controllers\PosWithdrawalApprovalController;
 use App\Modules\PointOfSale\Http\Controllers\PosWithdrawalController;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosAccount;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosEnabled;
@@ -85,6 +86,9 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
         Route::get('/', [PosOutletController::class, 'show']);
         Route::get('/audit-logs', [PosAuditLogController::class, 'index']);
         Route::get('/alerts', [PosAlertController::class, 'index']); // alertes de l'Admin du PDV (spec § 2.5, § 8)
+        // Décision de l'Admin de ce PDV sur une demande de validation d'un retrait : code MFA + motif, ou motif.
+        Route::post('/withdrawal-approvals/{approval}/approve', [PosWithdrawalApprovalController::class, 'approve'])->whereNumber('approval')->middleware(['throttle:pos-operations', 'idempotent']);
+        Route::post('/withdrawal-approvals/{approval}/refuse', [PosWithdrawalApprovalController::class, 'refuse'])->whereNumber('approval')->middleware(['throttle:pos-operations', 'idempotent']);
         Route::get('/statistics', [PosStatisticsController::class, 'outlet']); // V2-H19 : Admin de ce PDV
 
         // Caisses, caissiers et attributions (V2-H06) : Admin de ce PDV seulement ; « mes caisses » pour tout compte.
@@ -112,6 +116,8 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
             Route::post('/registers/{register}/withdrawal-codes/lookup', [PosWithdrawalController::class, 'lookup'])->middleware('throttle:pos-operations');
             // Levée du blocage de la saisie des codes par l'Admin de ce PDV : code MFA + motif (décidé le 09/12).
             Route::post('/registers/{register}/withdrawal-codes/unlock', [PosWithdrawalController::class, 'unlock'])->middleware(['throttle:pos-operations', 'idempotent']);
+            // Validation d'un retrait par l'Admin PDV (spec § 2.4, décidé le 10/12) : demande du caissier.
+            Route::post('/registers/{register}/withdrawal-approvals', [PosWithdrawalApprovalController::class, 'store'])->middleware(['throttle:pos-operations', 'idempotent']);
         });
 
         // Journal des opérations au guichet de ce PDV, pour son Admin (V2-H21) : lecture seule, opérations réussies.

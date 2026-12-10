@@ -7,8 +7,9 @@ use App\Modules\PointOfSale\Http\Requests\PosWithdrawalCodeLookupRequest;
 use App\Modules\PointOfSale\Http\Resources\PosWithdrawalCodeResource;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
-use App\Modules\PointOfSale\Services\PosWithdrawalCodes;
 use App\Modules\PointOfSale\Services\PosAccess;
+use App\Modules\PointOfSale\Services\PosWithdrawalApprovals;
+use App\Modules\PointOfSale\Services\PosWithdrawalCodes;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class PosWithdrawalController extends Controller
     public function __construct(
         private readonly PosWithdrawalCodes $codes,
         private readonly PosAccess $access,
+        private readonly PosWithdrawalApprovals $approvals,
     ) {}
 
     /**
@@ -48,6 +50,10 @@ class PosWithdrawalController extends Controller
 
     public function lookup(PosWithdrawalCodeLookupRequest $request, PosOutlet $outlet, PosRegister $register): PosWithdrawalCodeResource
     {
-        return new PosWithdrawalCodeResource($this->codes->lookup($request->user(), $register, $request->code()));
+        $read = $this->codes->lookup($request->user(), $register, $request->code());
+        // État de la validation de l'Admin PDV pour ce code (V2-H12, spec § 2.4) : le caissier le voit à chaque lecture.
+        $read['approval'] = $this->approvals->latest($read['code']);
+
+        return new PosWithdrawalCodeResource($read);
     }
 }

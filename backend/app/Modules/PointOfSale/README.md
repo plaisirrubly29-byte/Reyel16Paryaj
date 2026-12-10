@@ -32,6 +32,9 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
 - Retrait par code (§ 2.5) : levée du blocage de la saisie des codes par l'Admin PDV (`PosWithdrawalCodes::unlock`,
   `POST …/withdrawal-codes/unlock`) : code MFA courant (`MfaService::confirmCode`), motif, 3 par caisse et par jour
   (`pos.withdrawal_codes.max_unlocks_per_day`), jamais sur ses propres saisies ; audit `pos.withdrawal_codes_unlocked`.
+- Retrait par code (§ 2.4) : validation par l'Admin PDV (`PosWithdrawalApprovals`, table `pos_withdrawal_approvals`) :
+  demande du caissier, validation (code MFA + motif) ou refus (motif), jamais sa propre demande ; `isApproved()` sera
+  exigé par le paiement (V2-H12, 2e partie b).
 - V2-H19 (1re partie) : statistiques (`PosStatistics`, `PosStatisticsController`) : `GET /admin/pos/statistics`
   (`pos.view`) et `GET /pos/outlets/{outlet}/statistics` (Admin de ce PDV), périodes `ReportingPeriod` (journées
   d'Haïti), catégories distinctes, une devise par total, refus et écarts à part.
