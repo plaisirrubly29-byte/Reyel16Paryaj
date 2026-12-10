@@ -20,6 +20,7 @@ use App\Modules\PointOfSale\Services\PosAudit;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use LogicException;
@@ -220,9 +221,9 @@ class PosIsolationTest extends TestCase
         // Journées d'Haïti (DayRange, 09/12) : heures données à Port-au-Prince.
         config(['app.display_timezone' => 'America/Port-au-Prince']);
         $audit = app(PosAudit::class);
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-05 23:59:00', 'America/Port-au-Prince'));
+        $this->travelTo(Carbon::parse('2026-12-05 23:59:00', 'America/Port-au-Prince'));
         $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'SOIR');
-        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-06 00:00:01', 'America/Port-au-Prince'));
+        $this->travelTo(Carbon::parse('2026-12-06 00:00:01', 'America/Port-au-Prince'));
         $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'LENDEMAIN');
 
         // « Du 05/12 au 05/12 » : toute la journée (V2-H21), pas seulement minuit.
