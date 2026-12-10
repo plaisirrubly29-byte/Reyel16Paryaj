@@ -16,6 +16,7 @@ use App\Modules\PointOfSale\Models\PosStaff;
 use App\Modules\PointOfSale\Services\PosSettings;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -146,7 +147,7 @@ class PosIdleLogoutTest extends TestCase
     {
         foreach ([4, 61] as $minutes) {
             $this->actingAsVerifiedAdmin($this->superAdmin)
-                ->putJson('/api/v1/admin/pos/settings', ['values' => ['idle_logout_minutes' => $minutes], 'base_version' => 0, 'reason' => 'Essai hors bornes'], ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()])
+                ->putJson('/api/v1/admin/pos/settings', ['values' => ['idle_logout_minutes' => $minutes], 'base_version' => 0, 'reason' => 'Essai hors bornes'], ['Idempotency-Key' => (string) Str::uuid()])
                 ->assertUnprocessable();
         }
         $this->assertSame(15, app(PosSettings::class)->value('idle_logout_minutes'));
