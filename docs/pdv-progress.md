@@ -43,8 +43,8 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 |---|---|---|---|---|
 | V2-H01 | Interrupteur `PDV_ENABLED`, squelette du module, note de conception | — | `feature/pdv-h01-interrupteur` | ✅ Commitée (3cc3465) |
 | V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | `feature/pdv-h02-modele-donnees` | ✅ Commitée (8343d0e) |
-| V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02 (#383 lu, pas attendu) | `feature/pdv-h03-comptes` | 🔄 En cours |
-| V2-H04 | Isolation par PDV, audit `pos.*` | H03 | | ⏳ |
+| V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02 (#383 lu, pas attendu) | `feature/pdv-h03-comptes` | ✅ Commitée (ddf10d2) |
+| V2-H04 | Isolation par PDV, audit `pos.*` | H03 | `feature/pdv-h04-isolation` | 🔄 En cours |
 | V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | | ⏳ |
 | V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | | ⏳ |
 | V2-H07 | Blocages : caisse entière et par opération | H06 | | ⏳ |
@@ -93,3 +93,13 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   les sessions ouvertes lors d'une réinitialisation du MFA (V2-H05).
 - **04/12** — Rappel V2-H17 : test « copie de vérification au comptoir = aucun paiement » et `counter_payment` de la
   copie de vérification (branche `feature/admin-copie-verification-ticket`) à remplir.
+- **04/12** — I1 et I2 validés par Benginio. Début de V2-H04 (branche partie de `feature/pdv-h03-comptes`) :
+  `PosAccess` (périmètre relu en base à chaque requête : Admin PDV = ses PDV, caissier = son PDV si actif) ;
+  espace `/pos` réservé aux comptes PDV (`EnsurePosAccount`, 404 sinon) ; PDV dans l'adresse
+  (`/pos/outlets/{outlet}/…`, I2) vérifié par `ResolvePosOutlet` avant la résolution des modèles : hors périmètre,
+  404 identique à un PDV inexistant et `pos.access_denied` dans l'Audit Log ; sous-ressources par `scopeBindings()`.
+  `PosAudit` écrit l'Audit Log central (métadonnées `pos` : PDV, caisse, rôle tenu, résultat, référence) et
+  `pos_audit_entries` (I1, en ajout seul) ; routes `GET /pos/outlets`, `/pos/outlets/{outlet}`,
+  `/pos/outlets/{outlet}/audit-logs` (Admin du PDV, lecture seule, `pos.audit_viewed` réservé au Super Admin).
+  Permission dédiée de l'audit de l'Admin PDV en V2-H06. Piège évité : un second `$middleware->alias()` dans
+  `bootstrap/app.php` remplacerait tous les alias ; les middlewares PDV sont déclarés par leur nom de classe.

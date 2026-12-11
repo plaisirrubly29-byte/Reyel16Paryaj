@@ -12,6 +12,7 @@ use App\Modules\IdentityAccess\Http\Middleware\RequirePermission;
 use App\Modules\Monitoring\Http\Middleware\CountApiResponses;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosAccountScope;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosEnabled;
+use App\Modules\PointOfSale\Http\Middleware\ResolvePosOutlet;
 use App\Support\Http\ApiErrorRenderer;
 use App\Support\Http\ApiException;
 use App\Support\QueryErrorSanitizer;
@@ -95,6 +96,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureAccountIsActive::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, EnsureMfaVerified::class);
         $middleware->prependToPriorityList(SubstituteBindings::class, RequirePermission::class);
+
+        // PDV de l'adresse vérifié dans le périmètre du compte avant la résolution des {modèles} (V2-H04) : hors
+        // périmètre, 404 comme un PDV inexistant ; les caisses se cherchent ensuite dans ce PDV seulement.
+        $middleware->prependToPriorityList(SubstituteBindings::class, ResolvePosOutlet::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

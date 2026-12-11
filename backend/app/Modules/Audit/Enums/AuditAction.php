@@ -86,6 +86,9 @@ enum AuditAction: string
 
     // Points de vente (V2-H08, D-22) : paramètres fixés par le Super Admin
     case PosSettingsUpdated = 'pos.settings_updated';
+    // Points de vente (V2-H04) : accès refusé hors du périmètre (PDV d'un autre ou inexistant), lecture de l'audit d'un PDV.
+    case PosAccessDenied = 'pos.access_denied';
+    case PosAuditViewed = 'pos.audit_viewed';
 
     // Borlette (V2-D09) : boules bloquées et débloquées.
     case LotteryNumberBlocked = 'lottery.number_blocked';
@@ -112,7 +115,9 @@ enum AuditAction: string
             self::ComplaintReplied, self::ComplaintNoteAdded, self::ComplaintAssigned, self::ComplaintAttachmentViewed,
             self::ResponsibleGamingViewed, self::SessionsRevoked, self::LoginSucceeded, self::LoginFailed,
             // Actions du titulaire sur son propre compte, pas des décisions d'administration : sans motif.
-            self::Logout, self::PasswordReset, self::MfaEnabled, self::MfaVerified => false,
+            self::Logout, self::PasswordReset, self::MfaEnabled, self::MfaVerified,
+            // Points de vente (V2-H04) : refus automatique et consultation, comme audit.viewed.
+            self::PosAccessDenied, self::PosAuditViewed => false,
             default => true,
         };
     }
