@@ -47,9 +47,9 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H04 | Isolation par PDV, audit `pos.*` | H03 | `feature/pdv-h04-isolation` | ✅ Commitée (cb623e6) |
 | V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | `feature/pdv-h05-super-admin` | ✅ Commitée (a16c26d, 2f078f8, 56316cd) |
 | V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | `feature/pdv-h06-caisses` | ✅ Commitée (248a72e) |
-| V2-H07 | Blocages : caisse entière et par opération | H06 | `feature/pdv-h07-blocages` | 🔄 Codée, tests verts, à commiter |
+| V2-H07 | Blocages : caisse entière et par opération | H06 | `feature/pdv-h07-blocages` | ✅ Commitée (6cdbe35) |
 | V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Commitée (697aed4) |
-| V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | | ⏳ |
+| V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | `feature/pdv-h09-sessions` | 🔄 Codée, tests verts, à commiter |
 | V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | | ⏳ |
 | V2-H11 | Dépôt au guichet | H10 | | ⏳ |
 | V2-H12 | Retrait en point de vente par code (§ 2.5) | H10 | | ⏳ |
@@ -137,3 +137,13 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   en cours sans motif ; « mes caisses » : champ `blocked`. `PosBlocks::assertOperationAllowed` (pour H10) : refuse
   hors transaction, verrouille la caisse, `register_blocked` / `operation_blocked`, jamais la consultation (L3).
   Test PostgreSQL (déclencheurs, index, verrou `FOR UPDATE`) ignoré sous SQLite : à lancer sur PostgreSQL.
+- **04/12** — M1 à M8 validés par Benginio. V2-H09 (branche partie de `feature/pdv-h07-blocages`) :
+  `pos_cash_sessions` (une session ouverte par caisse et par caissier, index uniques partiels M1 ; fonds déclaré
+  comparé au comptage précédent M2 ; théorique, écart et tolérance figés à la fermeture ; garde PostgreSQL : fermée une
+  seule fois) et `pos_cash_movements` (registre en ajout seul A3, contrainte de signe par type ; H09 n'écrit que le
+  fonds d'ouverture). Caissier : ouvrir, consulter, fermer à l'aveugle (M3). Admin PDV : liste avec filtre « écarts »
+  (M4), fiche avec mouvements et solde, fermeture forcée avec motif (M5) ; Super Admin : `/admin/pos/sessions`.
+  Ouverture : PDV actif, caisse active, attribution ; blocage sans effet (M6). Pas de correction manuelle (M7).
+  M8 : retrait d'une caisse et transfert refusés (`session_open`) tant que la session est ouverte ; désactivation
+  toujours possible. `PosCash` pour H10 et suivantes (`assertSessionOpen`, `record`, `insufficient_cash`). Test
+  PostgreSQL (déclencheurs, contrainte de signe, index) ignoré sous SQLite.

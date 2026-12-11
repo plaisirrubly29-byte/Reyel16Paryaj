@@ -108,6 +108,11 @@ enum AuditAction: string
     // Points de vente (V2-H07) : blocage et levée d'un blocage d'une caisse par le Super Admin, avec motif.
     case PosRegisterBlocked = 'pos.register_blocked';
     case PosRegisterUnblocked = 'pos.register_unblocked';
+    // Points de vente (V2-H09) : sessions de caisse. Ouverture et fermeture par le caissier sans motif (montants avant /
+    // après) ; fermeture forcée par l'Admin PDV ou le Super Admin avec motif.
+    case PosSessionOpened = 'pos.session_opened';
+    case PosSessionClosed = 'pos.session_closed';
+    case PosSessionForceClosed = 'pos.session_force_closed';
 
     // Borlette (V2-D09) : boules bloquées et débloquées.
     case LotteryNumberBlocked = 'lottery.number_blocked';
@@ -141,7 +146,9 @@ enum AuditAction: string
             self::PosOutletCreated, self::PosOutletUpdated, self::PosAccountCreated,
             // Gestion courante des caisses par l'Admin PDV (V2-H06).
             self::PosRegisterCreated, self::PosRegisterUpdated, self::PosRegisterStatusChanged,
-            self::PosAssignmentChanged, self::PosAssignmentRemoved => false,
+            self::PosAssignmentChanged, self::PosAssignmentRemoved,
+            // Travail courant du caissier (V2-H09).
+            self::PosSessionOpened, self::PosSessionClosed => false,
             default => true,
         };
     }
