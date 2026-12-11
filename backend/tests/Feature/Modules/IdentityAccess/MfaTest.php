@@ -431,6 +431,33 @@ class MfaTest extends TestCase
         $this->assertSame($super->id, $log->actor_id);
     }
 
+    /**
+     * Appareil perdu : une session restée ouverte ne doit pas pouvoir enregistrer son propre authentificateur
+     * (mfa/setup ne demande qu'une session). Toutes les sessions du compte ferment, celles des autres restent.
+     */
+    public function test_mfa_reset_closes_the_target_sessions_and_renews_its_remember_token(): void
+    {
+        config(['session.driver' => 'database']);
+        $super = User::factory()->withRole(RoleSlug::SuperAdmin)->create();
+        $this->admin->forceFill(['mfa_secret' => Totp::generateSecret(), 'mfa_confirmed_at' => now(), 'remember_token' => 'ancien-jeton'])->save();
+        DB::table('sessions')->insert([
+            ['id' => 'cible-poste-1', 'user_id' => $this->admin->id, 'payload' => '', 'last_activity' => time()],
+            ['id' => 'cible-poste-2', 'user_id' => $this->admin->id, 'payload' => '', 'last_activity' => time()],
+            ['id' => 'super-admin', 'user_id' => $super->id, 'payload' => '', 'last_activity' => time()],
+            ['id' => 'visiteur', 'user_id' => null, 'payload' => '', 'last_activity' => time()],
+        ]);
+
+        $this->actingAsVerifiedAdmin($super)
+            ->deleteJson("/api/v1/admin/users/{$this->admin->id}/mfa", ['reason' => 'Téléphone perdu'], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertNoContent();
+
+        // La requête de test ouvre elle-même une session : on vérifie celles du compte visé et celles des autres.
+        $this->assertSame(0, DB::table('sessions')->where('user_id', $this->admin->id)->count());
+        $this->assertSame(2, DB::table('sessions')->whereIn('id', ['super-admin', 'visiteur'])->count());
+        $this->assertNotSame('ancien-jeton', $this->admin->fresh()->remember_token);
+        $this->assertSame(2, AuditLog::where('action', AuditAction::MfaReset)->sole()->after['sessions_closed']);
+    }
+
     public function test_admin_cannot_reset_own_mfa(): void
     {
         $super = User::factory()->withRole(RoleSlug::SuperAdmin)->create();

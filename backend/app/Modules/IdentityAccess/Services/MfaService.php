@@ -164,7 +164,13 @@ class MfaService
         });
     }
 
-    /** Réinitialise le MFA d'un autre administrateur (appareil perdu). Audité. */
+    /**
+     * Réinitialise le MFA d'un autre administrateur (appareil perdu). Audité.
+     *
+     * Ferme aussi toutes les sessions du compte et renouvelle son jeton « se souvenir de moi » : sinon, une session
+     * restée ouverte (poste partagé, appareil perdu) pourrait enregistrer son propre authentificateur avant le
+     * titulaire (mfa/setup ne demande qu'une session).
+     */
     public function reset(User $actor, User $target, string $reason): void
     {
         if (! $actor->hasPermission('roles.manage')) {
@@ -183,10 +189,26 @@ class MfaService
                 'mfa_confirmed_at' => null,
                 'mfa_recovery_codes' => null,
                 'mfa_last_used_step' => null,
+                'remember_token' => Str::random(60),
             ])->save();
 
-            $this->audit->record(AuditAction::MfaReset, $target, $before, ['mfa_enabled' => false], $reason, $actor);
+            $closed = $this->closeSessions($target);
+
+            $this->audit->record(AuditAction::MfaReset, $target, $before, ['mfa_enabled' => false, 'sessions_closed' => $closed], $reason, $actor);
         });
+    }
+
+    /** Supprime les sessions en base du compte (SESSION_DRIVER=database, comme en Production) ; renvoie leur nombre. */
+    private function closeSessions(User $user): int
+    {
+        if (config('session.driver') !== 'database') {
+            return 0;
+        }
+
+        return DB::connection(config('session.connection'))
+            ->table(config('session.table', 'sessions'))
+            ->where('user_id', $user->getKey())
+            ->delete();
     }
 
     /**
