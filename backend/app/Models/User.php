@@ -121,7 +121,7 @@ class User extends Authenticatable
         return $this->account_type->isPointOfSale();
     }
 
-    /** MFA obligatoire : compte administratif, agent ou compte de point de vente (V2-H03). */
+    /** MFA obligatoire : compte administratif ou compte de point de vente (V2-H03 ; agents avec V2-G01). */
     public function requiresMfa(): bool
     {
         return $this->isAdmin() || $this->account_type->requiresMfa();

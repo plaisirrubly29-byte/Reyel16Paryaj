@@ -5,6 +5,7 @@ namespace Tests\Feature\Modules\PointOfSale;
 use App\Models\User;
 use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Audit\Models\AuditLog;
+use App\Modules\IdentityAccess\Enums\AccountStatus;
 use App\Modules\IdentityAccess\Enums\AccountType;
 use App\Modules\IdentityAccess\Enums\RoleSlug;
 use App\Modules\IdentityAccess\Http\Middleware\EnforceSessionLifetime;
@@ -107,8 +108,10 @@ class PosAccountsTest extends TestCase
     {
         $cashier = $this->staff(AccountType::Cashier, withMfa: false);
 
+        // Message propre aux points de vente : le caissier n'a pas d'accès à l'administration.
         $this->actingAs($cashier)->withHeader('Origin', config('app.frontend_url'))
-            ->getJson(self::PROBE)->assertForbidden()->assertJsonPath('error.code', 'mfa_setup_required');
+            ->getJson(self::PROBE)->assertForbidden()->assertJsonPath('error.code', 'mfa_setup_required')
+            ->assertJsonPath('error.message', 'Activez la double authentification pour accéder à l\'espace des points de vente.');
 
         $cashier->forceFill(['mfa_secret' => Totp::generateSecret(), 'mfa_confirmed_at' => now()])->save();
 
@@ -139,6 +142,46 @@ class PosAccountsTest extends TestCase
 
         $log = AuditLog::where('action', AuditAction::LoginFailed)->sole();
         $this->assertSame('technical_account', $log->metadata['reason']);
+    }
+
+    /** @return array<string, array{AccountStatus}> */
+    public static function blockedStatuses(): array
+    {
+        return ['suspendu' => [AccountStatus::Suspended], 'exclu' => [AccountStatus::Excluded], 'fermé' => [AccountStatus::Closed]];
+    }
+
+    /** Un statut bloqué ne doit pas trahir l'existence du compte technique : même réponse qu'un mauvais identifiant. */
+    #[DataProvider('blockedStatuses')]
+    public function test_a_blocked_technical_account_still_answers_invalid_credentials(AccountStatus $status): void
+    {
+        $house = User::factory()->create(['password' => 'motdepasse123', 'account_type' => AccountType::PosHouse, 'status' => $status]);
+
+        $this->withHeader('Origin', config('app.frontend_url'))
+            ->postJson('/api/v1/auth/login', ['phone' => $house->phone, 'password' => 'motdepasse123'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'invalid_credentials');
+
+        $this->assertSame('technical_account', AuditLog::where('action', AuditAction::LoginFailed)->sole()->metadata['reason']);
+    }
+
+    /** Agent : MFA obligatoire (D-13 AG-3) seulement avec V2-G01, quand ses routes l'imposeront. */
+    public function test_an_agent_is_not_announced_as_requiring_mfa_before_its_routes_exist(): void
+    {
+        $agent = User::factory()->create(['account_type' => AccountType::Agent])->fresh();
+
+        $this->assertFalse($agent->requiresMfa());
+        $this->assertFalse($agent->isPosAccount());
+    }
+
+    public function test_an_admin_keeps_the_administration_message_when_mfa_is_missing(): void
+    {
+        $admin = User::factory()->withRole(RoleSlug::SuperAdmin)->create();
+
+        $this->actingAs($admin)->withHeader('Origin', config('app.frontend_url'))
+            ->getJson('/api/v1/admin/audit-logs')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'mfa_setup_required')
+            ->assertJsonPath('error.message', 'Activez la double authentification pour accéder à l\'administration.');
     }
 
     /** @return array<string, array{AccountType, int, bool}> */

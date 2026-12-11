@@ -186,4 +186,6 @@ avec la restauration PITR du fournisseur retenu, puis **chaque trimestre** et av
 |---|---|---|---|---|---|---|
 | 2026-10-29 | Local (Docker, PostgreSQL 16) | 10 Mo | 4 s | 6 s | ✅ | Benginio |
 | 2026-11-19 | Local, **hors site chiffré** (§6 ; dossier local à la place de B2) | 49 tables, 393 lignes ; archive 212 Ko | 4 à 8 s (chiffrement et envoi compris) | 12 s (déchiffrement compris) | ✅ | Benginio |
+| 2026-12-03 | Local (Docker, PostgreSQL 16), schéma de `develop` au 03/12 (borlette, paiements, réclamations) | 58 tables, 410 lignes ; dump 232 Ko | 2 s | 6 s | ✅ lignes identiques au manifeste, 4 déclencheurs, ledger cohérent (5 portefeuilles) | Benginio |
 | _à venir_ | Staging | | | | | |
+| _à venir_ | **Serveur de Production** (lancement, G7) : vers une nouvelle base, jamais sur `reyel16` | | | | | |

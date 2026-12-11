@@ -12,6 +12,10 @@
 > limiter sa mise maximale » scindée en deux ; lignes « Paramètres — plafonds de risque », « Agents » et
 > « Commissions des agents » ajoutées. Aucun accès des cinq rôles existants n'est retiré.
 
+> **V2-G04 (#232) :** lignes « Réclamations » validées par Rubly PLAISIR le 2026-11-22 (commentaire de #232) :
+> `complaints.view` et `complaints.manage` ; Finance en lecture seule (réclamations liées à une transaction) ;
+> ni Opérations ni Gestion des agents.
+
 Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · ❌ interdit
 
 | Ressource / action | Super Admin | Opérations | Finance | Support | Conformité | Risk & Fraud | Gestion des agents |
@@ -28,6 +32,7 @@ Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · �
 | Utilisateur — limiter sa mise maximale (motif) | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ❌ |
 | Tickets et exposition — consulter | ✅ | 👁 | 👁 | 👁 | 👁 | 👁 | ❌ |
 | Ticket — annuler (motif ; mise rendue, gain repris) | 2️⃣ | 2️⃣ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Ticket — imprimer une copie de vérification, non encaissable (motif, format) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Ledger / rapprochement / transactions des prestataires de paiement — consulter | 👁 | ❌ | ✅ | ❌ | 👁 | ❌ | ❌ |
 | Correction financière | 2️⃣ | ❌ | 2️⃣ | ❌ | ❌ | ❌ | ❌ |
 | Solde joueur — dépôt / retrait reçu hors plateforme (motif) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -40,6 +45,8 @@ Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · �
 | Alertes AML — consulter / classer ou signaler (motif) | 👁 | ❌ | 👁 | ❌ | ✅ | ✅ | ❌ |
 | KYC — consulter les pièces, valider un dossier (motif) | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
 | KYC — refuser un dossier (motif) | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
+| Réclamations — consulter (file, fiche, pièces jointes ; chaque ouverture de pièce auditée) | ✅ | ❌ | 👁 | ✅ | ✅ | ✅ | ❌ |
+| Réclamations — traiter : répondre ou noter, changer le statut (motif), attribuer | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ❌ |
 | Audit & exports | 👁 | ❌ | 👁 | ❌ | 👁 | 👁 | ❌ |
 | Gérer les rôles des autres | ✅ (jamais les siens) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Agents — consulter / créer, rattacher un joueur, suspendre (motif) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -77,6 +84,9 @@ un test par ligne du tableau. Chaque route de la ligne est appelée par un admin
 - Toute route `/api/v1/admin/*` doit appartenir à une ligne : une nouvelle route sans ligne fait échouer les tests.
 - KYC (V2-C03) : le Support examine et valide les dossiers (pièce d'identité et selfie, chaque ouverture auditée)
   sans avoir `users.view_personal_data` ; seuls la Conformité et le Super Admin refusent un dossier.
+- Réclamations (V2-G04) : la Finance lit la file, les fiches et les pièces jointes sans pouvoir répondre, changer le
+  statut ni attribuer. Une réclamation n'est attribuée qu'à un administrateur qui a `complaints.manage`
+  (`complaint_assignee_invalid`). Détail des règles : `AdminComplaintTest`.
 - 👁 Support (D-07, I2) : email et téléphone masqués, ni profil ni rôles dans la fiche utilisateur ; coordonnées
   complètes pour les rôles qui ont `users.view_personal_data`.
 - 2️⃣ : le demandeur ne valide jamais sa propre demande (`self_approval_forbidden`) ; « jamais les siens » pour les rôles

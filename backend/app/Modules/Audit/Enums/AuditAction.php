@@ -48,6 +48,9 @@ enum AuditAction: string
     case TicketVoidApproved = 'ticket.void_approved';
     case TicketVoidRejected = 'ticket.void_rejected';
 
+    // Admin — copie de vérification d'un ticket, non encaissable (motif et format)
+    case TicketCopyPrinted = 'ticket.copy_printed';
+
     // Cotes fixées à la main, double validation au-delà de 20 % d'écart (V2-D03, D-18)
     case OddsOverrideRequested = 'odds.override_requested';
     case OddsOverrideApproved = 'odds.override_approved';
@@ -100,6 +103,13 @@ enum AuditAction: string
     case LotteryNumberBlocked = 'lottery.number_blocked';
     case LotteryNumberUnblocked = 'lottery.number_unblocked';
 
+    // Réclamations (V2-G04) : actions de l'équipe, et fermeture automatique (sans acteur).
+    case ComplaintReplied = 'complaint.replied'; // réponse visible du joueur
+    case ComplaintNoteAdded = 'complaint.note_added'; // note interne, jamais montrée au joueur
+    case ComplaintStatusChanged = 'complaint.status_changed';
+    case ComplaintAssigned = 'complaint.assigned';
+    case ComplaintAttachmentViewed = 'complaint.attachment_viewed'; // pièce jointe ouverte par un administrateur
+
     // Audit
     case AuditViewed = 'audit.viewed';
     case AuditExported = 'audit.exported';
@@ -110,6 +120,8 @@ enum AuditAction: string
         return match ($this) {
             self::AuditViewed, self::UserPersonalDataViewed, self::MfaFailed, self::MfaRecoveryCodesRegenerated, self::UserSelfExcluded,
             self::KycSubmitted, self::KycDocumentViewed,
+            // Réclamations : le message est lui-même le contenu ; l'attribution n'a pas de motif (contrat).
+            self::ComplaintReplied, self::ComplaintNoteAdded, self::ComplaintAssigned, self::ComplaintAttachmentViewed,
             self::ResponsibleGamingViewed, self::SessionsRevoked, self::LoginSucceeded, self::LoginFailed,
             // Actions du titulaire sur son propre compte, pas des décisions d'administration : sans motif.
             self::Logout, self::PasswordReset, self::MfaEnabled, self::MfaVerified,
