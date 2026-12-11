@@ -56,7 +56,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H13 | Écran joueur « Retrait en point de vente » | H12, décision avec Rubly | | ⏳ |
 | V2-H14 | Adaptation du module des paris (vente au nom d'un PDV) | H10, accord de Rubly | | ⏳ |
 | V2-H15 | Pari au guichet, QR code | H14 | | ⏳ |
-| V2-H16 | Impression navigateur : 80 mm, POS H10 58 mm, A4 | H15 | | ⏳ |
+| V2-H16 | Impression navigateur : 80 mm, POS H10 58 mm, A4 | H15 | `feature/pdv-h16-impression` | 🔄 1re partie : reçu de dépôt et ticket de test ; tickets de pari après H15 |
 | V2-H17 | Paiement des gains au guichet | H16 | | ⏳ |
 | V2-H18 | Annulation au guichet (3 niveaux) | H16 | | ⏳ |
 | V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
@@ -206,3 +206,9 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   même si l'écran change de clé) ; l'écran garde la même clé après une issue inconnue (réseau, « en cours », 408, 5xx)
   et ne propose plus que « Réessayer le dépôt ». Aucune migration. Lots 2 et 3 (points moyens et faibles, décisions de
   Rubly) à suivre.
+- **05/12** — V2-H16, 1re partie (branche partie de `feature/pdv-h21-admin-pdv`, frontend seul) : reçu de dépôt
+  imprimable et ticket de test de l'Admin PDV, au format du profil de la caisse (58 mm, 80 mm, A4), depuis le navigateur ;
+  date à l'heure d'Haïti, jamais le solde ; logo noir et blanc repris à l'identique de #385 (mêmes fichiers, aucun conflit à
+  la fusion). Ticket de test masqué sur un PDV fermé définitivement. Tickets de pari (QR code) après H14 et H15.
+- **05/12** — Reçu de dépôt au choix du client (décision de Benginio) : jamais d'impression automatique, bouton
+  « Imprimer un reçu (si le client le demande) » ; règle ajoutée à la spécification.

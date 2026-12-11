@@ -15,6 +15,9 @@ import { NumericKeypad } from '../components/NumericKeypad';
 import { PosErrorAlert } from '../components/PosErrorAlert';
 import { RegisterBanner } from '../components/RegisterBanner';
 import { needsNewLookup, outcomeUnknown } from '../errors';
+import { DepositReceiptDoc } from '../print/PosPrintDocs';
+import { PrintButton, PrintHint } from '../print/PrintSheet';
+import { paperForProfile } from '../print/printing';
 import { RegisterGate } from './PosRegisterPage';
 
 type Step = 'phone' | 'confirm' | 'amount' | 'review' | 'receipt';
@@ -164,7 +167,9 @@ function DepositFlow({ outlet, register, back }: { outlet: PosOutlet; register: 
           <dt>Client</dt><dd>{receipt.customer.display_name} · {receipt.customer.phone_masked}</dd>
           <dt>Montant</dt><dd className="pos-strong">{formatMoney({ minor: receipt.amount_minor, currency: receipt.currency })}</dd>
         </dl>
-        <p className="muted small">L’impression du reçu arrive avec V2-H16.</p>
+        <PrintButton label="Imprimer un reçu (si le client le demande)" block format={paperForProfile(register.print_profile)}
+          render={() => <DepositReceiptDoc format={paperForProfile(register.print_profile)} receipt={receipt} />} />
+        <PrintHint />
         <Button className="pos-big" block onClick={() => restart()}>Nouveau dépôt</Button>
         <Link to={back} className="pos-back">Retour à la caisse</Link>
       </section>

@@ -195,6 +195,57 @@ describe('dépôt au guichet', () => {
     expect(JSON.parse(String(posts(fetchMock, '/deposits')[0][1]!.body))).toEqual({ customer_token: 'jeton-1', amount_minor: 100_000 });
   });
 
+  // V2-H16 : reçu imprimé au format de la caisse, à l'heure d'Haïti, jamais le solde.
+  it.each([
+    ['h10_58', 'pr-58mm'],
+    ['desktop_80', 'pr-80mm'],
+    ['a4', 'pr-a4'],
+  ])('reçu imprimé : profil %s → feuille %s, mentions complètes, sans solde', async (profile, paperClass) => {
+    let printed: { text: string; classes: string; logo: string | null; printingClass: boolean; page: string } | null = null;
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      const root = document.querySelector('.pos-print-root');
+      printed = {
+        text: root?.textContent ?? '',
+        classes: root?.querySelector('.pr-doc')?.className ?? '',
+        logo: root?.querySelector('img')?.getAttribute('src') ?? null,
+        printingClass: document.body.classList.contains('pos-printing'),
+        page: Array.from(document.head.querySelectorAll('style')).map((s) => s.textContent ?? '').find((t) => t.includes('@page')) ?? '',
+      };
+    });
+    mockApi({
+      ...base({ register: register({ print_profile: profile }) }),
+      [`POST ${R}/customers/lookup`]: { status: 200, body: { data: customer } },
+      [`POST ${R}/deposits`]: { status: 201, body: { data: receipt } },
+    });
+    renderApp(`${R}/deposit`);
+    await upToReview('1000');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+    await screen.findByRole('region', { name: 'Reçu du dépôt' });
+
+    // Reçu papier au choix du client : rien ne s'imprime sans le bouton.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(print).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Imprimer un reçu (si le client le demande)' }));
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
+
+    expect(printed!.printingClass).toBe(true);
+    expect(printed!.classes).toContain(paperClass);
+    expect(printed!.logo).toBeTruthy();
+    // Format de page valide posé pendant l'impression (« 80mm auto » était ignoré : page A4).
+    expect(printed!.page).toMatch(/@page \{ size: (A4 portrait|\d+mm \d+mm);/);
+    expect(printed!.page).not.toContain('auto');
+    for (const part of ['Reçu de dépôt', 'POS-20261205-ABCDEFGHJK', 'Delmas (PDV-0001)', 'C1', 'Jean Caissier', 'Marie D.', '34•• ••56']) {
+      expect(printed!.text).toContain(part);
+    }
+    expect(printed!.text).toMatch(/1\s000,00\sHTG/);
+    // 14:00 UTC = 09:00 à Port-au-Prince (UTC−5 en décembre).
+    expect(printed!.text).toMatch(/05\/12\/2026\D+09:00/);
+    expect(printed!.text.toLowerCase()).not.toContain('solde');
+    // Après l'impression, la feuille disparaît de la page.
+    await waitFor(() => expect(document.querySelector('.pos-print-root')).toBeNull());
+    print.mockRestore();
+  });
+
   it('double clic sur Confirmer : un seul dépôt envoyé', async () => {
     let release: () => void = () => {};
     const slow = new Promise<void>((r) => { release = r; });
