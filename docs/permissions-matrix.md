@@ -38,7 +38,7 @@ Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · �
 | Solde joueur — dépôt / retrait reçu hors plateforme (motif) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Paramètres (limites, règles, fournisseur) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Paramètres — plafonds de risque (perte maximale par match et par marché) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | ✅ (versionné) | ❌ |
-| Points de vente — paramètres (seuils et délais ; D-22, V2-H08, provisoire jusqu'à V2-H03) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
+| Points de vente — paramètres (seuils et délais ; D-22, V2-H08, provisoire jusqu'aux permissions `pos.*` de V2-H05) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Limites jeu responsable | 👁 | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Alertes AML — consulter / classer ou signaler (motif) | 👁 | ❌ | 👁 | ❌ | ✅ | ✅ | ❌ |
 | KYC — consulter les pièces, valider un dossier (motif) | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |
@@ -64,6 +64,12 @@ Gestion des agents (V2-G03, D-13) : agents et commissions en consultation ; ni l
 Conformité (D-13, AG-10).
 Agents et commissions : **pas encore de route** (V2-G01, V2-G02). Comme pour le règlement, le test vérifie que leurs
 permissions sont réservées aux bons rôles ; les routes futures devront s'y rattacher.
+
+Comptes des points de vente (V2-H03, D-22 PV-5, choix A2) : Admin PDV et caissier ne sont **pas des rôles** de cette
+matrice. Ce sont des types de compte (`account_type` : `pos_admin`, `cashier`), sans rôle admin, limités à l'espace
+`/pos` (toute autre route : 403 `pos_account_scope`), MFA obligatoire. Leurs droits par opération sont donnés dans
+leur PDV (V2-H06). Le Super Admin réinitialise le MFA d'un caissier (téléphone perdu) par la route existante
+`DELETE /admin/users/{id}/mfa`, avec motif.
 
 ## Tests API (P6-09)
 

@@ -18,7 +18,7 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->p
     Route::put('/settings', [PosSettingsController::class, 'update'])->middleware(['permission:settings.update', 'idempotent']);
 });
 
-// Espaces Admin PDV et Caissier : périmètre limité aux PDV attribués, lu côté serveur.
-Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active'])->prefix('pos')->group(function () {
+// Espaces Admin PDV et Caissier : périmètre limité aux PDV attribués, lu côté serveur. MFA obligatoire (V2-H03).
+Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->prefix('pos')->group(function () {
     // Routes ajoutées à partir de V2-H06.
 });

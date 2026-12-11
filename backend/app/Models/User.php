@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Modules\IdentityAccess\Enums\AccountStatus;
+use App\Modules\IdentityAccess\Enums\AccountType;
 use App\Modules\IdentityAccess\Enums\KycStatus;
 use App\Modules\IdentityAccess\Enums\RoleSlug;
 use App\Modules\IdentityAccess\Models\Role;
@@ -34,6 +35,7 @@ use Illuminate\Support\Collection;
  * @property int|null $session_reminder_minutes intervalle du rappel de durée de session, null : désactivé (V2-E06)
  * @property KycStatus $kyc_status statut KYC, tenu par KycService (V2-C03)
  * @property Carbon|null $kyc_verified_at
+ * @property AccountType $account_type nature du compte (G6, V2-H03), jamais modifiable par le formulaire
  */
 #[Fillable(['name', 'email', 'phone', 'password'])]
 #[Hidden(['password', 'remember_token', 'mfa_secret', 'mfa_recovery_codes'])]
@@ -50,6 +52,7 @@ class User extends Authenticatable
     protected $attributes = [
         'status' => 'active',
         'kyc_status' => 'none',
+        'account_type' => 'player',
     ];
 
     /**
@@ -73,6 +76,7 @@ class User extends Authenticatable
             'session_reminder_minutes' => 'integer',
             'kyc_status' => KycStatus::class,
             'kyc_verified_at' => 'datetime',
+            'account_type' => AccountType::class,
         ];
     }
 
@@ -109,6 +113,18 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->roles->contains('is_admin', true);
+    }
+
+    /** Compte d'un point de vente (Admin PDV, caissier, compte technique) : jamais un joueur (D-22, choix A2). */
+    public function isPosAccount(): bool
+    {
+        return $this->account_type->isPointOfSale();
+    }
+
+    /** MFA obligatoire : compte administratif ou compte de point de vente (V2-H03 ; agents avec V2-G01). */
+    public function requiresMfa(): bool
+    {
+        return $this->isAdmin() || $this->account_type->requiresMfa();
     }
 
     /**

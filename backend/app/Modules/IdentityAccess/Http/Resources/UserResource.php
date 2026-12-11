@@ -30,11 +30,12 @@ class UserResource extends JsonResource
             // Confort d'affichage uniquement — chaque route reste protégée par le middleware "permission".
             'permissions' => $this->permissionSlugs()->sort()->values(),
             'is_admin' => $this->isAdmin(),
-            // Pour le frontend : rediriger un admin vers l'activation ou la saisie du code MFA.
+            // Pour le frontend : rediriger un admin (ou un compte de point de vente, V2-H03) vers l'activation ou la
+            // saisie du code MFA.
             'mfa' => [
                 'enabled' => $this->mfa_confirmed_at !== null,
                 'verified' => app(MfaService::class)->isVerified($this->resource, $request->hasSession() ? $request->session() : null),
-                'required' => $this->isAdmin(),
+                'required' => $this->requiresMfa(),
             ],
             'profile' => $this->whenLoaded('profile', fn () => [
                 'first_name' => $this->profile?->first_name,

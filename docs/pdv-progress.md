@@ -30,8 +30,12 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 - **G7.** Pas de pari en direct au guichet dans la première version (délai d'acceptation D-20, refus possible après
   impression).
 
-**En attente de décision :** G6 (`account_type`, créé par H03 ou #226, le premier arrivé) et G8 (ligne du runbook
-après la fusion de #382).
+- **G6.** `account_type` créé par V2-H03 (`player`, `agent`, `pos_admin`, `cashier`, `pos_house`), aligné sur le
+  contrat des agents (#383) ; « admin » reste déduit des rôles. Les agents (#226) le réutilisent.
+- **MFA des caissiers (PV-6).** Même MFA par code que les admins, pour les Admins PDV et les caissiers. Téléphone perdu :
+  réinitialisation par le Super Admin seul, avec motif, après vérification de l'identité (spécification § 14.3).
+
+**En attente de décision :** G8 (ligne du runbook après la fusion de #382).
 
 ## Tâches
 
@@ -39,7 +43,7 @@ après la fusion de #382).
 |---|---|---|---|---|
 | V2-H01 | Interrupteur `PDV_ENABLED`, squelette du module, note de conception | — | `feature/pdv-h01-interrupteur` | ✅ Commitée (3cc3465) |
 | V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | `feature/pdv-h02-modele-donnees` | ✅ Commitée (8343d0e) |
-| V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02, #383 | | ⏳ |
+| V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02 (#383 lu, pas attendu) | `feature/pdv-h03-comptes` | 🔄 En cours |
 | V2-H04 | Isolation par PDV, audit `pos.*` | H03 | | ⏳ |
 | V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | | ⏳ |
 | V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | | ⏳ |
@@ -80,3 +84,12 @@ après la fusion de #382).
   1 ignoré ; suite backend 919 réussis, 0 échec, 7 ignorés (tests propres à PostgreSQL) ; Pint OK. Commitée (697aed4).
 - **04/12** — G1, G2, G3 et G7 validés par Benginio. Spécification à adapter (§ 2.1, 2.2, 2.5, 5.2, 5.3) ; à montrer
   à Rubly avec la signature de D-22.
+- **04/12** — G6 et MFA des caissiers validés par Benginio. Début de V2-H03 (branche partie de
+  `feature/pdv-h08-parametres`) : `account_type` (migration, contrainte PostgreSQL), garde central
+  `EnsurePosAccountScope` (un compte PDV n'accède qu'à `/pos`, auth, `/me` et ses appareils ; 403 `pos_account_scope`
+  ailleurs, y compris sur les routes futures), MFA et durée de session admin pour les comptes PDV, compte technique
+  sans connexion. Les contrôles « réservé aux joueurs » des autres modules (`isAdmin`) ne sont pas modifiés : le garde
+  central suffit. À proposer à Rubly : refuser un rôle admin à un compte PDV (`PUT /admin/users/{id}/roles`) et fermer
+  les sessions ouvertes lors d'une réinitialisation du MFA (V2-H05).
+- **04/12** — Rappel V2-H17 : test « copie de vérification au comptoir = aucun paiement » et `counter_payment` de la
+  copie de vérification (branche `feature/admin-copie-verification-ticket`) à remplir.
