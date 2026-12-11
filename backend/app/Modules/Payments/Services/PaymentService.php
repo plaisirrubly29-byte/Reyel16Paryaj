@@ -216,8 +216,8 @@ class PaymentService
         }
     }
 
-    /** Montant des dépôts du joueur ouverts et pas encore confirmés ni expirés. */
-    private function pendingDepositsMinor(User $user): int
+    /** Montant des dépôts du joueur ouverts et pas encore confirmés ni expirés (aussi pour le dépôt au guichet, V2-H11). */
+    public function pendingDepositsMinor(User $user): int
     {
         return (int) PaymentTransaction::where('user_id', $user->id)
             ->where('direction', PaymentDirection::Deposit)

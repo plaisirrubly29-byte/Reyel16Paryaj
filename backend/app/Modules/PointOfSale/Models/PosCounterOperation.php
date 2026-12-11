@@ -53,6 +53,12 @@ class PosCounterOperation extends Model
         static::deleting(fn () => throw new LogicException('Le journal des opérations au guichet est en ajout seul.'));
     }
 
+    /** @return BelongsTo<PosOutlet, $this> */
+    public function outlet(): BelongsTo
+    {
+        return $this->belongsTo(PosOutlet::class, 'outlet_id');
+    }
+
     /** @return BelongsTo<PosRegister, $this> */
     public function register(): BelongsTo
     {

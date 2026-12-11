@@ -19,4 +19,7 @@ return [
         'max_amount_minor' => 10_000_000_000,
     ],
 
+    // Dépôt au guichet (V2-H11, choix O3) : durée de validité du jeton remis par la recherche du compte client.
+    'customer_token_minutes' => 10,
+
 ];

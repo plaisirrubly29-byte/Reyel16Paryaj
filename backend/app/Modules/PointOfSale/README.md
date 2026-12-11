@@ -52,6 +52,10 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
   seul, clé d'idempotence unique par caissier), audit de l'opération ou du refus (`pos.operation_refused`).
   `authorizeConsultation()` pour la consultation. Requêtes : étendre `PosOperationRequest` ; routes : middlewares
   `throttle:pos-operations` et `idempotent`.
+- V2-H11 : dépôt au guichet (spec § 2.6). `POST /pos/outlets/{outlet}/registers/{register}/customers/lookup`
+  (téléphone exact → prénom, initiale, téléphone masqué, jeton) puis `POST …/registers/{register}/deposits`
+  (`customer_token`, `amount_minor`) : espèces + et écriture « dépôt » au ledger (`LedgerService::counterDeposit`),
+  mêmes contrôles que le dépôt en ligne (KYC, limites du joueur, AML). Reçu sans solde.
 
 ## Paramètres
 

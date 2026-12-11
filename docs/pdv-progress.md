@@ -50,8 +50,8 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H07 | Blocages : caisse entière et par opération | H06 | `feature/pdv-h07-blocages` | ✅ Commitée (6cdbe35) |
 | V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Commitée (697aed4) |
 | V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | `feature/pdv-h09-sessions` | ✅ Commitée (bd83a54) |
-| V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | `feature/pdv-h10-autorisation` | 🔄 Codée, tests verts, à commiter |
-| V2-H11 | Dépôt au guichet | H10 | | ⏳ |
+| V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | `feature/pdv-h10-autorisation` | ✅ Commitée (8e940a3) |
+| V2-H11 | Dépôt au guichet | H10 | `feature/pdv-h11-depot` | 🔄 Codée, tests verts, à commiter |
 | V2-H12 | Retrait en point de vente par code (§ 2.5) | H10 | | ⏳ |
 | V2-H13 | Écran joueur « Retrait en point de vente » | H12, décision avec Rubly | | ⏳ |
 | V2-H14 | Adaptation du module des paris (vente au nom d'un PDV) | H10, accord de Rubly | | ⏳ |
@@ -154,3 +154,10 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   `pos-operations` (N7, `AppServiceProvider`), aucune route d'opération réelle : tests par une route d'essai (N8).
   `PosOperationRequest` : montant entier strict, HTG, champs fixés par le serveur refusés. Fichiers de Rubly :
   `AuditAction` (+6), `AppServiceProvider` (+limiteur). Test PostgreSQL ignoré sous SQLite.
+- **04/12** — O1 à O8 validés par Benginio. V2-H11 (branche partie de `feature/pdv-h10-autorisation`) : recherche du
+  compte par téléphone exact (O1), affichage réduit et audit `pos.customer_lookup` (O2), jeton chiffré lié au caissier
+  et à la caisse, 10 minutes (O3), joueur actif au portefeuille non gelé (O4), mêmes contrôles que le dépôt en ligne :
+  KYC, limites du joueur avec dépôts en attente, AML (O5), espèces et ledger dans la même transaction (O6), reçu sans
+  solde (O7), pas d'annulation (O8). `PosOperationGate::assertCanOperate` (conditions 1 à 6 sans opération). Aucune
+  migration. Fichiers de Rubly : `LedgerService` (+`counterDeposit`), `PaymentService` (`pendingDepositsMinor`
+  public), `AuditAction` (+1).

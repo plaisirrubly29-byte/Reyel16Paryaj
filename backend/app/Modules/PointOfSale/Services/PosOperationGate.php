@@ -10,6 +10,7 @@ use App\Modules\PointOfSale\Enums\PosOperation;
 use App\Modules\PointOfSale\Enums\RegisterStatus;
 use App\Modules\PointOfSale\Enums\StaffStatus;
 use App\Modules\PointOfSale\Models\PosAssignmentPermission;
+use App\Modules\PointOfSale\Models\PosCashSession;
 use App\Modules\PointOfSale\Models\PosCounterOperation;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
@@ -120,39 +121,33 @@ class PosOperationGate
         }
     }
 
+    /**
+     * Conditions 1 à 6 sans opération (V2-H11, choix O2) : ce qu'une étape préalable exige, comme la recherche du compte
+     * d'un client avant un dépôt. Rien n'est écrit, sauf un refus.
+     *
+     * @throws ApiException codes des conditions 1 à 6
+     */
+    public function assertCanOperate(User $actor, PosRegister $register, PosOperation $operation): PosRegisterAssignment
+    {
+        if (! $operation->isFinancial()) {
+            throw new LogicException('La consultation passe par authorizeConsultation().');
+        }
+
+        try {
+            return DB::transaction(fn () => $this->conditions($actor, $register, $operation)['assignment']);
+        } catch (ApiException $e) {
+            $this->refused($actor, $register, $operation, null, $e->errorCode, 'refused');
+
+            throw $e;
+        }
+    }
+
     /** @param Closure(PosOperationContext): array<string, mixed> $work */
     private function execute(User $actor, PosRegister $register, PosOperation $operation, int $amountMinor, string $currency,
         string $key, string $fingerprint, Closure $work, ?string $reason): PosCounterOperation
     {
-        // 1. PDV actif — lecture partagée : les caisses d'un même PDV ne s'attendent pas, mais un changement de statut
-        //    du PDV (verrou exclusif) attend la fin des opérations en cours.
-        $outlet = PosOutlet::whereKey($register->outlet_id)->sharedLock()->firstOrFail();
-        if ($outlet->status !== OutletStatus::Active) {
-            throw new ApiException('outlet_not_active', __('Ce point de vente n\'est pas ouvert.'), 409);
-        }
-
-        // 2. Caisse active et non bloquée entièrement (verrou exclusif : comme la pose d'un blocage, § 6.4).
-        $register = PosRegister::whereKey($register->id)->lockForUpdate()->firstOrFail();
-        if ($register->status !== RegisterStatus::Active) {
-            throw new ApiException('register_inactive', __('Cette caisse est désactivée.'), 409);
-        }
-
-        $blocks = PosBlocks::summary(PosRegisterBlock::active()->where('register_id', $register->id)->get());
-        if ($blocks['register']) {
-            throw new ApiException('register_blocked', __('Cette caisse est bloquée par le Super Admin.'), 409);
-        }
-
-        // 3 et 4. Compte attribué et permission, relus sous verrou.
-        $assignment = $this->assignment($actor, $outlet, $register, lock: true);
-        $this->assertPermitted($assignment, $operation, lock: true);
-
-        // 5. Opération non bloquée.
-        if (in_array($operation->value, $blocks['operations'], true)) {
-            throw new ApiException('operation_blocked', __('Cette opération est bloquée sur cette caisse par le Super Admin.'), 409);
-        }
-
-        // 6. Session ouverte (verrouillée jusqu'à la fin).
-        $session = $this->cash->assertSessionOpen($register, $actor);
+        ['outlet' => $outlet, 'register' => $register, 'assignment' => $assignment, 'session' => $session]
+            = $this->conditions($actor, $register, $operation);
 
         // 7. Montant et devise (déjà validés par PosOperationRequest ; revérifiés ici pour tout appel interne).
         if ($amountMinor <= 0 || $amountMinor > (int) config('pos.operations.max_amount_minor')) {
@@ -186,6 +181,46 @@ class PosOperationGate
             reference: $record->reference);
 
         return $record;
+    }
+
+    /**
+     * Conditions 1 à 6, sous verrou, dans la transaction en cours.
+     *
+     * @return array{outlet: PosOutlet, register: PosRegister, assignment: PosRegisterAssignment, session: PosCashSession}
+     */
+    private function conditions(User $actor, PosRegister $register, PosOperation $operation): array
+    {
+        // 1. PDV actif — lecture partagée : les caisses d'un même PDV ne s'attendent pas, mais un changement de statut
+        //    du PDV (verrou exclusif) attend la fin des opérations en cours.
+        $outlet = PosOutlet::whereKey($register->outlet_id)->sharedLock()->firstOrFail();
+        if ($outlet->status !== OutletStatus::Active) {
+            throw new ApiException('outlet_not_active', __('Ce point de vente n\'est pas ouvert.'), 409);
+        }
+
+        // 2. Caisse active et non bloquée entièrement (verrou exclusif : comme la pose d'un blocage, § 6.4).
+        $register = PosRegister::whereKey($register->id)->lockForUpdate()->firstOrFail();
+        if ($register->status !== RegisterStatus::Active) {
+            throw new ApiException('register_inactive', __('Cette caisse est désactivée.'), 409);
+        }
+
+        $blocks = PosBlocks::summary(PosRegisterBlock::active()->where('register_id', $register->id)->get());
+        if ($blocks['register']) {
+            throw new ApiException('register_blocked', __('Cette caisse est bloquée par le Super Admin.'), 409);
+        }
+
+        // 3 et 4. Compte attribué et permission, relus sous verrou.
+        $assignment = $this->assignment($actor, $outlet, $register, lock: true);
+        $this->assertPermitted($assignment, $operation, lock: true);
+
+        // 5. Opération non bloquée.
+        if (in_array($operation->value, $blocks['operations'], true)) {
+            throw new ApiException('operation_blocked', __('Cette opération est bloquée sur cette caisse par le Super Admin.'), 409);
+        }
+
+        // 6. Session ouverte (verrouillée jusqu'à la fin).
+        $session = $this->cash->assertSessionOpen($register, $actor);
+
+        return ['outlet' => $outlet, 'register' => $register, 'assignment' => $assignment, 'session' => $session];
     }
 
     /**

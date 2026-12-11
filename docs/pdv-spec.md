@@ -161,6 +161,16 @@ Le retrait au comptoir est **toujours initié par le joueur** depuis son compte.
 Depuis le 13/11, les retraits en ligne sont versés automatiquement, sans validation de la Finance. Au guichet, seule la validation de l'Admin PDV au-delà du seuil s'applique (§ 2.4).
 **Écran joueur :** l'écran « Retrait en point de vente » se trouve dans l'espace joueur, dont les écrans de retrait sont de Rubly. Qui le réalise est à décider avec lui.
 
+### 2.6. Dépôt au guichet : précisions V2-H11 (décidé)
+- **Recherche du compte** par téléphone exact (normalisé : `3412-3456` = `+509 34 12 34 56`), jamais une partie du numéro. Elle exige les mêmes conditions que le dépôt (§ 5.1, sans le montant) et passe par la limite de débit. Chaque recherche est tracée (`pos.customer_lookup`, téléphone masqué), visible de l'Admin PDV.
+- **Affichage pour la confirmation par le client :** prénom et initiale du nom (« Marie D. »), téléphone masqué (« 34•• ••56 »). Jamais l'identifiant, l'email, le solde ni le statut du compte.
+- **Compte accepté :** un joueur actif, au portefeuille non gelé ; jamais un compte admin ni un compte PDV. Sinon `customer_not_found` (404) ou `customer_unavailable` (422), sans la raison.
+- **Jeton :** la recherche remet un jeton chiffré, lié au caissier et à la caisse, valable 10 minutes. Le dépôt n'accepte que ce jeton, jamais un identifiant de compte (§ 14.2). Un jeton expiré est refusé (`customer_token_expired`), sauf pour le rejeu d'un dépôt déjà fait.
+- **Mêmes contrôles que le dépôt en ligne :** seuil de dépôts sans identité vérifiée (`kyc_required`), limites de dépôt du joueur en comptant ses dépôts en ligne en attente (`deposit_limit_exceeded`, refus journalisé avec le caissier comme auteur), contrôle AML de chaque dépôt.
+- **Écritures, dans une seule transaction :** espèces + dans la caisse, écriture « dépôt » au ledger du joueur (référence `pos:<référence>:deposit`, liée à l'opération, description « Dépôt au point de vente … »), audit `pos.deposit`.
+- **Reçu :** référence, date, PDV, caisse, caissier, client masqué, montant ; jamais le solde.
+- **Pas d'annulation d'un dépôt au guichet** dans cette version : une erreur se corrige par une écriture compensatoire du Super Admin. À revoir avec Rubly.
+
 ## 3. Points de Vente (Super Admin)
 
 Nouvelle catégorie **« Points de vente »** dans la section **Control** de l'espace Super Admin.
