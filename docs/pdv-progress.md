@@ -51,7 +51,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Commitée (697aed4) |
 | V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | `feature/pdv-h09-sessions` | ✅ Commitée (bd83a54) |
 | V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | `feature/pdv-h10-autorisation` | ✅ Commitée (8e940a3) |
-| V2-H11 | Dépôt au guichet | H10 | `feature/pdv-h11-depot` | 🔄 Codée, tests verts, à commiter |
+| V2-H11 | Dépôt au guichet | H10 | `feature/pdv-h11-depot` | ✅ Commitée (313d597) |
 | V2-H12 | Retrait en point de vente par code (§ 2.5) | H10 | | ⏳ |
 | V2-H13 | Écran joueur « Retrait en point de vente » | H12, décision avec Rubly | | ⏳ |
 | V2-H14 | Adaptation du module des paris (vente au nom d'un PDV) | H10, accord de Rubly | | ⏳ |
@@ -62,7 +62,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
 | V2-H20 | Écrans Super Admin | H05, H07, H19 | | ⏳ |
 | V2-H21 | Écrans Admin PDV | H06, H19 | | ⏳ |
-| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | | ⏳ |
+| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; reste retrait, pari, paiement, annulation |
 | V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
 
 ## Journal
@@ -161,3 +161,11 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   solde (O7), pas d'annulation (O8). `PosOperationGate::assertCanOperate` (conditions 1 à 6 sans opération). Aucune
   migration. Fichiers de Rubly : `LedgerService` (+`counterDeposit`), `PaymentService` (`pendingDepositsMinor`
   public), `AuditAction` (+1).
+- **05/12** — V2-H22, 1re partie (branche partie de `feature/pdv-h11-depot`), validée par Benginio : écrans Caissier
+  pour la session et le dépôt, sur ordinateur et terminal tactile H10 (`frontend/src/features/pos`). `/pos/login`
+  (téléphone ou email, puis MFA), choix de la caisse, ouverture de session au pavé numérique, menu des opérations
+  permises et non bloquées, fermeture à l'aveugle, dépôt (téléphone, confirmation du client, montant, récapitulatif,
+  reçu sans solde). Une clé d'idempotence par dépôt, gardée après une coupure réseau ; double clic sans double dépôt.
+  Limites affichées : celles qui existent (limite de dépôt du joueur, KYC, montant, débit) ; aucune limite par PDV
+  n'existe (spec et backend). « Espèces insuffisantes » : message prêt, utile à partir du retrait (H12). Fichier
+  partagé touché : `app/router.tsx` (routes `/pos`, groupées avec le site des joueurs ; `site.test.tsx` inchangé).

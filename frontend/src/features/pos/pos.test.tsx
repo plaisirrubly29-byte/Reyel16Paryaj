@@ -1,0 +1,303 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ApiError } from '../../shared/api/client';
+import { mockApi, player, renderApp } from '../../test/renderApp';
+import { posErrorMessage } from './errors';
+
+afterEach(() => vi.unstubAllGlobals());
+
+const NBSP = new RegExp(`[${String.fromCharCode(0xa0, 0x202f)}]`, 'g');
+const text = (el: Element | null) => (el?.textContent ?? '').replace(NBSP, ' ');
+
+const cashier = { ...player, id: '7', name: 'Jean Caissier', mfa: { enabled: true, verified: true, required: true } };
+const outlet = (status = 'active') => ({ id: '1', code: 'PDV-0001', name: 'Delmas', address: null, status, currency: 'HTG', activated_at: null, role: 'cashier' });
+const register = (extra: Record<string, unknown> = {}) => ({
+  id: '10', code: 'C1', name: 'Caisse 1', status: 'active', print_profile: 'thermal_80',
+  operations: ['deposit', 'view'], blocked: { register: false, operations: [] }, ...extra,
+});
+const session = (extra: Record<string, unknown> = {}) => ({
+  id: '5', register: { id: '10', code: 'C1' }, status: 'open', currency: 'HTG', opened_at: '2026-12-05T13:02:00+00:00',
+  opening_float_minor: 250_000, closed_at: null, ...extra,
+});
+const customer = { display_name: 'Marie D.', phone_masked: '34•• ••56', customer_token: 'jeton-1', expires_in_minutes: 10 };
+const receipt = {
+  reference: 'POS-20261205-ABCDEFGHJK', type: 'deposit', created_at: '2026-12-05T14:00:00+00:00',
+  outlet: { code: 'PDV-0001', name: 'Delmas' }, register: { code: 'C1' }, cashier: { name: 'Jean Caissier' },
+  customer: { display_name: 'Marie D.', phone_masked: '34•• ••56' }, amount_minor: 100_000, currency: 'HTG', replayed: false,
+};
+const refusal = (status: number, code: string) => ({ status, body: { error: { code, message: `Refus ${code}` } } });
+
+const R = '/pos/outlets/1/registers/10';
+function base(over: { outlet?: unknown; register?: unknown; session?: unknown } = {}) {
+  return {
+    'GET /me': { status: 200, body: { data: cashier } },
+    'GET /pos/outlets': { status: 200, body: { data: [over.outlet ?? outlet()] } },
+    'GET /pos/outlets/1/my-registers': { status: 200, body: { data: [over.register ?? register()] } },
+    [`GET ${R}/session`]: { status: 200, body: { data: over.session === undefined ? session() : over.session } },
+  };
+}
+
+/** Saisie au pavé numérique (touches à l'écran, comme au doigt sur le H10). */
+async function keypad(name: string, digits: string) {
+  const pad = await screen.findByRole('group', { name });
+  for (const d of digits) await userEvent.click(within(pad).getByRole('button', { name: d }));
+}
+
+/** Parcours du dépôt jusqu'au récapitulatif. */
+async function upToReview(amount = '1000') {
+  await keypad('Téléphone du client', '34123456');
+  await userEvent.click(screen.getByRole('button', { name: 'Chercher le compte' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Oui, c’est bien son compte' }));
+  await keypad('Montant du dépôt', amount);
+  await userEvent.click(screen.getByRole('button', { name: 'Continuer' }));
+  await screen.findByRole('region', { name: 'Récapitulatif du dépôt' });
+}
+
+const posts = (fetchMock: ReturnType<typeof mockApi>, suffix: string) =>
+  fetchMock.mock.calls.filter(([u, init]) => String(u).endsWith(suffix) && init?.method === 'POST');
+
+describe('accès à l’espace Caissier', () => {
+  it('sans session, renvoie vers la connexion de la caisse', async () => {
+    mockApi({ 'GET /me': { status: 401, body: { error: { code: 'unauthenticated', message: 'Authentification requise.' } } } });
+    renderApp('/pos');
+    expect(await screen.findByRole('heading', { name: 'Connexion caisse' })).toBeInTheDocument();
+  });
+
+  it('demande le code MFA avant toute caisse', async () => {
+    mockApi({ 'GET /me': { status: 200, body: { data: { ...cashier, mfa: { enabled: true, verified: false, required: true } } } } });
+    renderApp('/pos');
+    expect(await screen.findByRole('heading', { name: 'Vérification en deux étapes' })).toBeInTheDocument();
+  });
+
+  it('refuse un compte qui n’est pas un compte de point de vente', async () => {
+    mockApi({ 'GET /me': { status: 200, body: { data: player } } }); // GET /pos/outlets : 404
+    renderApp('/pos');
+    expect(await screen.findByText('Espace réservé aux points de vente')).toBeInTheDocument();
+  });
+
+  it('liste les caisses attribuées avec leur état', async () => {
+    mockApi({ ...base(), 'GET /pos/outlets/1/my-registers': { status: 200, body: { data: [register(), register({ id: '11', code: 'C2', blocked: { register: true, operations: [] } })] } } });
+    renderApp('/pos');
+    const c1 = await screen.findByRole('link', { name: /C1/ });
+    expect(text(c1)).toContain('Disponible');
+    expect(text(screen.getByRole('link', { name: /C2/ }))).toContain('Bloquée');
+  });
+});
+
+describe('affichage selon les permissions et les blocages', () => {
+  it('propose le dépôt seulement s’il est permis', async () => {
+    mockApi(base());
+    renderApp(R);
+    expect(await screen.findByRole('link', { name: 'Dépôt' })).toBeInTheDocument();
+  });
+
+  it('cache le dépôt sans la permission, avec un message clair', async () => {
+    mockApi(base({ register: register({ operations: ['view'] }) }));
+    renderApp(R);
+    expect(await screen.findByText('Opération non autorisée')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Dépôt' })).toBeNull();
+  });
+
+  it('cache le dépôt bloqué par le Super Admin', async () => {
+    mockApi(base({ register: register({ blocked: { register: false, operations: ['deposit'] } }) }));
+    renderApp(R);
+    expect(await screen.findByText('Le dépôt est bloqué sur cette caisse par le Super Admin.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Dépôt' })).toBeNull();
+  });
+
+  it('caisse bloquée entièrement : bandeau et aucune opération', async () => {
+    mockApi(base({ register: register({ blocked: { register: true, operations: [] } }) }));
+    renderApp(R);
+    expect(await screen.findByText('Caisse bloquée')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Dépôt' })).toBeNull();
+  });
+
+  it('point de vente non ouvert : pas d’ouverture de session', async () => {
+    mockApi(base({ outlet: outlet('suspended'), session: null }));
+    renderApp(R);
+    expect(await screen.findByText('Point de vente non ouvert')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ouvrir la session' })).toBeNull();
+  });
+
+  it('la page du dépôt rappelle d’ouvrir la caisse si la session n’est pas ouverte', async () => {
+    mockApi(base({ session: null }));
+    renderApp(`${R}/deposit`);
+    expect(await screen.findByText('Caisse non ouverte')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Téléphone du client' })).toBeNull();
+  });
+});
+
+describe('session de caisse', () => {
+  it('ouvre la session avec le fonds saisi au pavé', async () => {
+    const fetchMock = mockApi({ ...base({ session: null }), [`POST ${R}/session`]: { status: 201, body: { data: session() } } });
+    renderApp(R);
+    await keypad('Fonds d’ouverture', '2500');
+    expect(text(screen.getByLabelText('Fonds d’ouverture', { selector: 'output' }))).toContain('2 500,00');
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir la session' }));
+
+    expect(await screen.findByRole('link', { name: 'Dépôt' })).toBeInTheDocument();
+    const [post] = posts(fetchMock, `${R}/session`);
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ opening_float_minor: 250_000 });
+    expect((post[1]!.headers as Record<string, string>)['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('ferme à l’aveugle : le montant attendu n’apparaît qu’après la fermeture', async () => {
+    const fetchMock = mockApi({
+      ...base(),
+      [`POST ${R}/session/close`]: { status: 200, body: { data: session({ status: 'closed', counted_minor: 240_000, expected_minor: 250_000, difference_minor: -10_000, close_alert: true }) } },
+    });
+    renderApp(R);
+    await userEvent.click(await screen.findByRole('button', { name: 'Fermer la session' }));
+
+    const panel = screen.getByRole('region', { name: 'Fermer la session' });
+    expect(within(panel).queryByText('Montant attendu')).toBeNull();
+    await keypad('Espèces comptées', '2400');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Fermer la session' }));
+
+    const result = await screen.findByRole('region', { name: 'Session fermée' });
+    expect(text(result)).toContain('Montant attendu');
+    expect(text(result)).toContain('-100,00');
+    expect(within(result).getByText('Écart enregistré')).toBeInTheDocument();
+    // Aucune notification n'existe : l'écran ne doit pas promettre qu'elle a été envoyée.
+    expect(text(result)).toContain('sera vérifié par l’Admin du point de vente');
+    expect(text(result)).not.toContain('signalé');
+    expect(JSON.parse(String(posts(fetchMock, '/session/close')[0][1]!.body))).toEqual({ counted_minor: 240_000 });
+  });
+
+  it('montre le refus du serveur à l’ouverture', async () => {
+    mockApi({ ...base({ session: null }), [`POST ${R}/session`]: refusal(409, 'register_session_open') });
+    renderApp(R);
+    await keypad('Fonds d’ouverture', '100');
+    await userEvent.click(screen.getByRole('button', { name: 'Ouvrir la session' }));
+    expect(await screen.findByText('Caisse déjà ouverte')).toBeInTheDocument();
+  });
+});
+
+describe('dépôt au guichet', () => {
+  it('recherche, confirmation du client, montant, reçu sans solde', async () => {
+    const fetchMock = mockApi({
+      ...base(),
+      [`POST ${R}/customers/lookup`]: { status: 200, body: { data: customer } },
+      [`POST ${R}/deposits`]: { status: 201, body: { data: receipt } },
+    });
+    renderApp(`${R}/deposit`);
+    await upToReview('1000');
+    expect(text(screen.getByRole('region', { name: 'Récapitulatif du dépôt' }))).toContain('1 000,00');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+
+    const done = await screen.findByRole('region', { name: 'Reçu du dépôt' });
+    expect(text(done)).toContain('POS-20261205-ABCDEFGHJK');
+    expect(text(done)).toContain('Marie D.');
+    expect(text(done).toLowerCase()).not.toContain('solde');
+
+    expect(JSON.parse(String(posts(fetchMock, '/customers/lookup')[0][1]!.body))).toEqual({ phone: '34123456' });
+    expect(JSON.parse(String(posts(fetchMock, '/deposits')[0][1]!.body))).toEqual({ customer_token: 'jeton-1', amount_minor: 100_000 });
+  });
+
+  it('double clic sur Confirmer : un seul dépôt envoyé', async () => {
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => { release = r; });
+    const fetchMock = mockApi({
+      ...base(),
+      [`POST ${R}/customers/lookup`]: { status: 200, body: { data: customer } },
+    });
+    const inner = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/deposits')) { await slow; return new Response(JSON.stringify({ data: receipt }), { status: 201 }); }
+      return inner(input, init);
+    });
+    renderApp(`${R}/deposit`);
+    await upToReview();
+
+    const confirm = screen.getByRole('button', { name: 'Confirmer le dépôt' });
+    await userEvent.dblClick(confirm);
+    await userEvent.click(confirm);
+    release();
+
+    await screen.findByRole('region', { name: 'Reçu du dépôt' });
+    expect(posts(fetchMock, '/deposits')).toHaveLength(1);
+  });
+
+  it('après une coupure réseau, le renvoi garde la même clé : pas de double dépôt', async () => {
+    let calls = 0;
+    const fetchMock = mockApi({ ...base(), [`POST ${R}/customers/lookup`]: { status: 200, body: { data: customer } } });
+    const inner = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/deposits')) {
+        calls++;
+        if (calls === 1) throw new TypeError('Failed to fetch');
+        return new Response(JSON.stringify({ data: receipt }), { status: 201 });
+      }
+      return inner(input, init);
+    });
+    renderApp(`${R}/deposit`);
+    await upToReview();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+    expect(await screen.findByText('Connexion impossible')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+    await screen.findByRole('region', { name: 'Reçu du dépôt' });
+
+    const keys = posts(fetchMock, '/deposits').map(([, init]) => (init!.headers as Record<string, string>)['Idempotency-Key']);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it.each([
+    ['deposit_limit_exceeded', 422, 'Limite de dépôt atteinte'],
+    ['kyc_required', 422, 'Identité non vérifiée'],
+    ['register_blocked', 409, 'Caisse bloquée'],
+    ['operation_blocked', 409, 'Opération bloquée'],
+    ['session_required', 409, 'Caisse non ouverte'],
+    ['outlet_not_active', 409, 'Point de vente non ouvert'],
+    ['too_many_requests', 429, 'Trop d’opérations'],
+  ])('refus %s : message clair, aucun reçu', async (code, status, title) => {
+    mockApi({ ...base(), [`POST ${R}/customers/lookup`]: { status: 200, body: { data: customer } }, [`POST ${R}/deposits`]: refusal(status, code) });
+    renderApp(`${R}/deposit`);
+    await upToReview();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(text(alert)).toContain(title);
+    expect(screen.queryByRole('region', { name: 'Reçu du dépôt' })).toBeNull();
+  });
+
+  it('recherche expirée : retour à la saisie du téléphone', async () => {
+    mockApi({ ...base(), [`POST ${R}/customers/lookup`]: { status: 200, body: { data: customer } }, [`POST ${R}/deposits`]: refusal(422, 'customer_token_expired') });
+    renderApp(`${R}/deposit`);
+    await upToReview();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le dépôt' }));
+
+    expect(await screen.findByText('Recherche expirée')).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Téléphone du client' })).toBeInTheDocument();
+  });
+
+  it('compte introuvable : message et aucune confirmation', async () => {
+    mockApi({ ...base(), [`POST ${R}/customers/lookup`]: refusal(404, 'customer_not_found') });
+    renderApp(`${R}/deposit`);
+    await keypad('Téléphone du client', '34999999');
+    await userEvent.click(screen.getByRole('button', { name: 'Chercher le compte' }));
+
+    expect(await screen.findByText('Compte introuvable')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Oui, c’est bien son compte' })).toBeNull();
+  });
+});
+
+describe('messages du guichet', () => {
+  it('espèces insuffisantes (retraits et paiements, V2-H12 et suivantes)', () => {
+    expect(posErrorMessage(new ApiError(409, { error: { code: 'insufficient_cash', message: 'x' } })).title).toBe('Espèces insuffisantes');
+  });
+
+  it('un code inconnu garde le message du serveur', () => {
+    expect(posErrorMessage(new ApiError(409, { error: { code: 'autre', message: 'Message du serveur.' } })).text).toBe('Message du serveur.');
+  });
+
+  it('le pavé accepte aussi le clavier physique', async () => {
+    mockApi(base({ session: null }));
+    renderApp(R);
+    await screen.findByRole('group', { name: 'Fonds d’ouverture' });
+    await userEvent.keyboard('75');
+    await waitFor(() => expect(text(screen.getByLabelText('Fonds d’ouverture', { selector: 'output' }))).toContain('75,00'));
+  });
+});
