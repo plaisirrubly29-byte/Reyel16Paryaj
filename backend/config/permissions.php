@@ -62,6 +62,9 @@ return [
         // V2-G04 (#232) : réclamations des joueurs (décision de Rubly du 2026-11-22).
         'complaints.view' => 'Consulter les réclamations (file, fiche, pièces jointes)',
         'complaints.manage' => 'Traiter une réclamation : répondre, changer le statut (motif), attribuer',
+        // V2-H05 (D-22) : points de vente, leurs Admins et leurs caissiers, et leurs paramètres (V2-H08).
+        'pos.view' => 'Consulter les points de vente, leurs Admins, leurs caissiers et leurs paramètres',
+        'pos.manage' => 'Créer et gérer les points de vente, nommer leur Admin, modifier leurs paramètres (motif)',
     ],
 
     'roles' => [
@@ -72,7 +75,7 @@ return [
             'settings.update', 'responsible_gaming.view', 'aml.view', 'audit.view', 'audit.export', 'roles.manage',
             'kyc.view', 'kyc.approve', 'kyc.reject',
             'risk.manage', 'agents.view', 'agents.manage', 'commissions.view', 'commissions.manage',
-            'complaints.view', 'complaints.manage',
+            'complaints.view', 'complaints.manage', 'pos.view', 'pos.manage',
         ],
         'operations' => [
             'dashboard.view', 'events.view', 'markets.suspend', 'events.update', 'odds.override', 'results.enter', 'results.approve',
@@ -92,13 +95,13 @@ return [
             'dashboard.view', 'events.view', 'users.view', 'users.view_personal_data', 'users.suspend',
             'tickets.view', 'ledger.view', 'settings.view', 'responsible_gaming.view',
             'responsible_gaming.manage', 'aml.view', 'aml.review', 'audit.view', 'audit.export',
-            'kyc.view', 'kyc.approve', 'kyc.reject', 'complaints.view', 'complaints.manage',
+            'kyc.view', 'kyc.approve', 'kyc.reject', 'complaints.view', 'complaints.manage', 'pos.view',
         ],
         // V2-G03 : plafonds de risque (paramètres du groupe Risque seulement), exposition, AML, mise maximale d'un
         // joueur, suspension d'un marché ; ni ledger ni corrections financières.
         'risk_fraud' => [
             'dashboard.view', 'events.view', 'markets.suspend', 'users.view', 'tickets.view', 'settings.view',
-            'risk.manage', 'aml.view', 'aml.review', 'audit.view', 'audit.export', 'complaints.view', 'complaints.manage',
+            'risk.manage', 'aml.view', 'aml.review', 'audit.view', 'audit.export', 'complaints.view', 'complaints.manage', 'pos.view',
         ],
         // V2-G03, D-13 : agents et commissions en consultation ; ni ledger global ni taux de commission.
         'agent_manager' => [

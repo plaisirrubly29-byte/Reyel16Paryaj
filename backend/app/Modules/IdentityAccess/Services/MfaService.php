@@ -165,7 +165,7 @@ class MfaService
     }
 
     /**
-     * Réinitialise le MFA d'un autre administrateur (appareil perdu). Audité.
+     * Réinitialise le MFA d'un autre compte, administrateur ou point de vente (appareil perdu). Audité.
      *
      * Ferme aussi toutes les sessions du compte et renouvelle son jeton « se souvenir de moi » : sinon, une session
      * restée ouverte (poste partagé, appareil perdu) pourrait enregistrer son propre authentificateur avant le

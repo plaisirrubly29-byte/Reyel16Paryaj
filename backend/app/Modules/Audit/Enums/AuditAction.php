@@ -89,6 +89,15 @@ enum AuditAction: string
     // Points de vente (V2-H04) : accès refusé hors du périmètre (PDV d'un autre ou inexistant), lecture de l'audit d'un PDV.
     case PosAccessDenied = 'pos.access_denied';
     case PosAuditViewed = 'pos.audit_viewed';
+    // Points de vente (V2-H05) : gestion par le Super Admin. Statut et Admin PDV avec motif.
+    case PosOutletCreated = 'pos.outlet_created';
+    case PosOutletUpdated = 'pos.outlet_updated';
+    case PosOutletStatusChanged = 'pos.outlet_status_changed';
+    case PosOutletAdminChanged = 'pos.outlet_admin_changed';
+    // Points de vente (V2-H05-2) : comptes Admin PDV et caissiers créés par le Super Admin ; transfert et statut avec motif.
+    case PosAccountCreated = 'pos.account_created';
+    case PosCashierTransferred = 'pos.cashier_transferred';
+    case PosStaffStatusChanged = 'pos.staff_status_changed';
 
     // Borlette (V2-D09) : boules bloquées et débloquées.
     case LotteryNumberBlocked = 'lottery.number_blocked';
@@ -117,7 +126,9 @@ enum AuditAction: string
             // Actions du titulaire sur son propre compte, pas des décisions d'administration : sans motif.
             self::Logout, self::PasswordReset, self::MfaEnabled, self::MfaVerified,
             // Points de vente (V2-H04) : refus automatique et consultation, comme audit.viewed.
-            self::PosAccessDenied, self::PosAuditViewed => false,
+            self::PosAccessDenied, self::PosAuditViewed,
+            // Création et changement de nom ou d'adresse d'un PDV : valeurs avant / après, sans motif.
+            self::PosOutletCreated, self::PosOutletUpdated, self::PosAccountCreated => false,
             default => true,
         };
     }

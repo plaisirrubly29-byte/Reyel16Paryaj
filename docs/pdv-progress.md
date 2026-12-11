@@ -44,8 +44,8 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H01 | Interrupteur `PDV_ENABLED`, squelette du module, note de conception | — | `feature/pdv-h01-interrupteur` | ✅ Commitée (3cc3465) |
 | V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | `feature/pdv-h02-modele-donnees` | ✅ Commitée (8343d0e) |
 | V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02 (#383 lu, pas attendu) | `feature/pdv-h03-comptes` | ✅ Commitée (ddf10d2) |
-| V2-H04 | Isolation par PDV, audit `pos.*` | H03 | `feature/pdv-h04-isolation` | 🔄 En cours |
-| V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | | ⏳ |
+| V2-H04 | Isolation par PDV, audit `pos.*` | H03 | `feature/pdv-h04-isolation` | ✅ Commitée (cb623e6) |
+| V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | `feature/pdv-h05-super-admin` | 🔄 H05-1 commitée (a16c26d), H05-2 en cours |
 | V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | | ⏳ |
 | V2-H07 | Blocages : caisse entière et par opération | H06 | | ⏳ |
 | V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Commitée (697aed4) |
@@ -103,3 +103,19 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   `/pos/outlets/{outlet}/audit-logs` (Admin du PDV, lecture seule, `pos.audit_viewed` réservé au Super Admin).
   Permission dédiée de l'audit de l'Admin PDV en V2-H06. Piège évité : un second `$middleware->alias()` dans
   `bootstrap/app.php` remplacerait tous les alias ; les middlewares PDV sont déclarés par leur nom de classe.
+- **04/12** — J1 à J6 validés par Benginio : premier mot de passe par lien email (email obligatoire des comptes PDV) ;
+  `pos.view` (Super Admin, Conformité, Risk & Fraud) et `pos.manage` (Super Admin), qui remplacent `settings.*` sur
+  les paramètres PDV ; compte technique créé avec le ticket au porteur (H14/H15) ; activation : Admin PDV et un
+  caissier actifs (une caisse à partir de H06) ; protections dans le code de Rubly en commit séparé ; H05 en deux
+  livraisons. Le « secours » (§ 1.1) attend les tâches qui créent des demandes (H12, H18).
+- **04/12** — V2-H05-1 : `/admin/pos/outlets` (liste et recherche, fiche, création inactive avec code `PDV-0001`
+  attribué par le serveur, modification, statut avec motif et transitions fermées, fermeture définitive, Admin PDV
+  avec motif réservé au Super Admin dans l'audit). `EnsurePosAccountScope` enregistre désormais ses refus
+  (`pos.access_denied`, § 1.2). Matrice : ligne « Points de vente » et ligne des paramètres définitive.
+- **04/12** — V2-H05-2 : `/admin/pos/accounts` (liste filtrée, fiche, coordonnées masquées sans
+  `users.view_personal_data`) ; création d'un Admin PDV (sans PDV, rattaché par sa nomination) ou d'un caissier
+  (rattaché à son PDV), email obligatoire, mot de passe aléatoire inconnu et lien « mot de passe oublié » envoyé après
+  la transaction (J1) ; email et téléphone normalisés avant la règle d'unicité ; transfert d'un caissier (ses caisses
+  de l'ancien PDV lui sont retirées) et statut dans son PDV, avec motif, réservés au Super Admin dans l'audit.
+  Commit séparé (J5) dans le code de Rubly : `RoleAssignmentService` refuse tout rôle à un compte PDV
+  (`pos_account_no_role`) ; `MfaService::reset` ferme toutes les sessions du compte.
