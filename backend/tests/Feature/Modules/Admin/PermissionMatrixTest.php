@@ -161,6 +161,13 @@ class PermissionMatrixTest extends TestCase
             'GET api/v1/admin/pos/accounts', 'POST api/v1/admin/pos/accounts', 'GET api/v1/admin/pos/accounts/{account}',
             'POST api/v1/admin/pos/accounts/{account}/transfer', 'POST api/v1/admin/pos/accounts/{account}/status',
         ],
+        // V2-H06 (D-22) : les caissiers sont attribués par l'Admin PDV (espace /pos) ; l'Admin PDV lui-même, par le
+        // Super Admin seul (choix K4).
+        "Points de vente — caisses : consulter / attribuer une caisse à l'Admin PDV, la lui retirer (motif)" => [
+            'GET api/v1/admin/pos/outlets/{outlet}/registers',
+            'PUT api/v1/admin/pos/outlets/{outlet}/registers/{register}/assignments/{user}',
+            'DELETE api/v1/admin/pos/outlets/{outlet}/registers/{register}/assignments/{user}',
+        ],
         'Limites jeu responsable' => ['GET api/v1/admin/users/{user}/responsible-gaming', 'POST api/v1/admin/users/{user}/responsible-gaming/reopen'],
         'Alertes AML — consulter / traiter' => [
             'GET api/v1/admin/aml/alerts', 'GET api/v1/admin/aml/alerts/{alert}', 'POST api/v1/admin/aml/alerts/{alert}/review',
@@ -501,6 +508,19 @@ class PermissionMatrixTest extends TestCase
         $this->assertAccess('POST', 'pos/accounts', [self::SUPER_ADMIN]);
         $this->assertAccess('POST', 'pos/accounts/'.self::MISSING.'/transfer', [self::SUPER_ADMIN]);
         $this->assertAccess('POST', 'pos/accounts/'.self::MISSING.'/status', [self::SUPER_ADMIN]);
+    }
+
+    /** Caisses d'un PDV (V2-H06) : l'Admin PDV n'a de caisse que par le Super Admin (K4). */
+    public function test_row_pos_registers_are_read_by_compliance_and_risk_and_assigned_to_the_outlet_admin_by_super_admin_only(): void
+    {
+        config(['pos.enabled' => true]);
+        $readers = [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK];
+        $assignment = 'pos/outlets/'.self::MISSING.'/registers/'.self::MISSING.'/assignments/'.self::MISSING;
+
+        $this->assertAccess('GET', 'pos/outlets/'.self::MISSING.'/registers', $readers);
+        // PDV inexistant : un rôle autorisé reçoit 404, rien n'est enregistré.
+        $this->assertAccess('PUT', $assignment, [self::SUPER_ADMIN]);
+        $this->assertAccess('DELETE', $assignment, [self::SUPER_ADMIN]);
     }
 
     /** risk.manage (Risk & Fraud, V2-G03) : seulement les plafonds du groupe Risque, versionnés et audités comme les autres. */

@@ -178,6 +178,8 @@ Chaque PDV a un identifiant unique et des relations claires avec ses caisses, se
 - Chaque caisse appartient à **un seul** PDV.
 - Attributs : nom, identifiant unique, statut (active ou inactive), caissiers attribués.
 - L'Admin PDV crée plusieurs caisses, attribue les caissiers, active ou désactive, consulte l'activité, les transactions et les totaux.
+- **Précisions V2-H06 (décidé) :** l'identifiant de la caisse est donné par le serveur (`C1`, `C2`… dans chaque PDV, jamais réutilisé) ; une caisse naît **inactive** ; un PDV n'est activé que s'il a une caisse active attribuée à un caissier actif ; un PDV **fermé** ne change plus, un PDV **suspendu** se prépare encore.
+- **Droits de l'Admin PDV (décidé, V2-H06) :** fixes en v1, sans permissions à cocher. Ils découlent du fait d'être l'Admin de ce PDV (`pos_outlets.admin_user_id`), y compris la lecture de l'Audit Log du PDV. Il ne s'attribue jamais une caisse : toute tentative est refusée et enregistrée (§ 1.1).
 
 ---
 
@@ -195,6 +197,8 @@ Permissions **individuelles et extensibles** (pas de profils figés), attribuée
 | Consultation | Oui / Non |
 
 « Consultation uniquement » = Consultation Oui, toutes les opérations financières Non.
+
+Stockage (V2-H06) : une ligne par opération permise (`pos_assignment_permissions`, codes `deposit`, `withdrawal`, `bet`, `payout`, `cancel`, `view`). Ajouter une opération = un nouveau code, sans changer les attributions existantes. L'Admin PDV envoie la liste complète des opérations d'un caissier sur une caisse ; elle remplace la précédente, avant et après dans l'Audit Log.
 
 ### 5.2. Annulation d'un ticket (décidé)
 

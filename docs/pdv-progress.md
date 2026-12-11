@@ -45,8 +45,8 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | `feature/pdv-h02-modele-donnees` | ✅ Commitée (8343d0e) |
 | V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02 (#383 lu, pas attendu) | `feature/pdv-h03-comptes` | ✅ Commitée (ddf10d2) |
 | V2-H04 | Isolation par PDV, audit `pos.*` | H03 | `feature/pdv-h04-isolation` | ✅ Commitée (cb623e6) |
-| V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | `feature/pdv-h05-super-admin` | 🔄 H05-1 commitée (a16c26d), H05-2 en cours |
-| V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | | ⏳ |
+| V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | `feature/pdv-h05-super-admin` | ✅ Commitée (a16c26d, 2f078f8, 56316cd) |
+| V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | `feature/pdv-h06-caisses` | 🔄 Codée, tests verts, à commiter |
 | V2-H07 | Blocages : caisse entière et par opération | H06 | | ⏳ |
 | V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Commitée (697aed4) |
 | V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | | ⏳ |
@@ -119,3 +119,13 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   de l'ancien PDV lui sont retirées) et statut dans son PDV, avec motif, réservés au Super Admin dans l'audit.
   Commit séparé (J5) dans le code de Rubly : `RoleAssignmentService` refuse tout rôle à un compte PDV
   (`pos_account_no_role`) ; `MfaService::reset` ferme toutes les sessions du compte.
+- **04/12** — K1 à K6 validés par Benginio. V2-H06 (branche partie de `feature/pdv-h05-super-admin`) : caisses de
+  l'Admin PDV (`/pos/outlets/{outlet}/registers`, code `C1` attribué par le serveur K2, création inactive K3, nom et
+  profil d'impression, activation), caissiers du PDV (`/staff`), attribution avec opérations permises
+  (`pos_assignment_permissions`, une ligne par opération K1 ; la liste envoyée remplace la précédente), retrait,
+  « mes caisses » (`/my-registers`). Caissier d'un autre PDV : 404 ; caissier désactivé : `cashier_disabled` ;
+  l'Admin PDV qui se vise lui-même : 403 et `pos.access_denied`. Super Admin (K4, `pos.manage`, motif) : attribution
+  d'une caisse à l'Admin du PDV, et consultation des caisses (`pos.view`, ajoutée pour connaître leurs identifiants).
+  K5 : droits de l'Admin PDV fixes en v1, l'audit du PDV revient à son Admin. K6 : PDV fermé → `outlet_closed`,
+  suspendu → encore modifiable. Activation d'un PDV : une caisse active attribuée à un caissier actif (`register`
+  dans `missing`). Transfert d'un caissier : ses permissions partent avec ses caisses.

@@ -9,6 +9,7 @@ use App\Modules\IdentityAccess\Enums\AccountType;
 use App\Modules\IdentityAccess\Services\PasswordResetService;
 use App\Modules\PointOfSale\Enums\OutletStatus;
 use App\Modules\PointOfSale\Enums\StaffStatus;
+use App\Modules\PointOfSale\Models\PosAssignmentPermission;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegisterAssignment;
 use App\Modules\PointOfSale\Models\PosStaff;
@@ -61,7 +62,8 @@ class PosAccountService
     }
 
     /**
-     * Transfère un caissier dans un autre PDV (spec § 1.1) : il perd aussitôt ses caisses de l'ancien PDV.
+     * Transfère un caissier dans un autre PDV (spec § 1.1) : il perd aussitôt ses caisses de l'ancien PDV et leurs
+     * permissions d'opération.
      *
      * @throws ApiException not_a_cashier | no_change | outlet_closed
      */
@@ -76,8 +78,11 @@ class PosAccountService
                 throw new ApiException('no_change', __('Ce caissier appartient déjà à ce point de vente.'), 422);
             }
 
-            $registers = PosRegisterAssignment::where('user_id', $cashier->id)->pluck('register_id')->all();
-            PosRegisterAssignment::where('user_id', $cashier->id)->delete();
+            $assignments = PosRegisterAssignment::where('user_id', $cashier->id);
+            $registers = (clone $assignments)->pluck('register_id')->all();
+            // Les permissions d'opération d'abord (clé étrangère), puis les attributions (V2-H06).
+            PosAssignmentPermission::whereIn('assignment_id', (clone $assignments)->select('id'))->delete();
+            $assignments->delete();
 
             $staff->outlet_id = $to->id;
             $staff->save();

@@ -17,7 +17,8 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 /**
  * Audit Log d'un PDV, lu par son Admin (V2-H04, spec § 10.3) : lecture seule, ce PDV seulement, sans les événements
  * réservés au Super Admin. Filtres : période, caissier, caisse, type d'opération, référence. La consultation est
- * elle-même journalisée, comme audit.viewed. Permission dédiée par PDV en V2-H06 ; d'ici là, Admin du PDV seulement.
+ * elle-même journalisée, comme audit.viewed. Permission dédiée (V2-H06, choix K5) : être l'Admin de ce PDV ; les droits
+ * de l'Admin PDV sont fixes en v1.
  */
 class PosAuditLogController extends Controller
 {

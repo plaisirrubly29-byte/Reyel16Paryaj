@@ -2,8 +2,10 @@
 
 use App\Modules\PointOfSale\Http\Controllers\AdminPosAccountController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosOutletController;
+use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosAuditLogController;
 use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
+use App\Modules\PointOfSale\Http\Controllers\PosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosAccount;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosEnabled;
@@ -38,6 +40,14 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->p
     Route::get('/accounts/{account}', [AdminPosAccountController::class, 'show'])->whereNumber('account')->middleware('permission:pos.view');
     Route::post('/accounts/{account}/transfer', [AdminPosAccountController::class, 'transfer'])->whereNumber('account')->middleware(['permission:pos.manage', 'idempotent']);
     Route::post('/accounts/{account}/status', [AdminPosAccountController::class, 'status'])->whereNumber('account')->middleware(['permission:pos.manage', 'idempotent']);
+
+    // Caisses d'un PDV (V2-H06) : consultation ; attribution d'une caisse à l'Admin de ce PDV, par le Super Admin seul
+    // (K4), avec motif. Caisse cherchée dans ce PDV seulement.
+    Route::get('/outlets/{outlet}/registers', [AdminPosRegisterController::class, 'index'])->whereNumber('outlet')->middleware('permission:pos.view');
+    Route::scopeBindings()->whereNumber(['outlet', 'register', 'user'])->group(function () {
+        Route::put('/outlets/{outlet}/registers/{register}/assignments/{user}', [AdminPosRegisterController::class, 'assign'])->middleware(['permission:pos.manage', 'idempotent']);
+        Route::delete('/outlets/{outlet}/registers/{register}/assignments/{user}', [AdminPosRegisterController::class, 'unassign'])->middleware(['permission:pos.manage', 'idempotent']);
+    });
 });
 
 // Espaces Admin PDV et Caissier : comptes des points de vente seulement (404 pour tout autre compte), MFA obligatoire
@@ -49,5 +59,17 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
     Route::middleware(ResolvePosOutlet::class)->prefix('outlets/{outlet}')->group(function () {
         Route::get('/', [PosOutletController::class, 'show']);
         Route::get('/audit-logs', [PosAuditLogController::class, 'index']);
+
+        // Caisses, caissiers et attributions (V2-H06) : Admin de ce PDV seulement ; « mes caisses » pour tout compte.
+        Route::get('/my-registers', [PosRegisterController::class, 'mine']);
+        Route::get('/staff', [PosRegisterController::class, 'staff']);
+        Route::get('/registers', [PosRegisterController::class, 'index']);
+        Route::post('/registers', [PosRegisterController::class, 'store'])->middleware('idempotent');
+        Route::scopeBindings()->whereNumber(['register', 'user'])->group(function () {
+            Route::patch('/registers/{register}', [PosRegisterController::class, 'update'])->middleware('idempotent');
+            Route::post('/registers/{register}/status', [PosRegisterController::class, 'status'])->middleware('idempotent');
+            Route::put('/registers/{register}/assignments/{user}', [PosRegisterController::class, 'assign'])->middleware('idempotent');
+            Route::delete('/registers/{register}/assignments/{user}', [PosRegisterController::class, 'unassign'])->middleware('idempotent');
+        });
     });
 });

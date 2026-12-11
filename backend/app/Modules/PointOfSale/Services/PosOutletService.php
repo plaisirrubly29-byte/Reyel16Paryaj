@@ -21,7 +21,10 @@ use Illuminate\Validation\ValidationException;
  */
 class PosOutletService
 {
-    public function __construct(private readonly PosAudit $audit) {}
+    public function __construct(
+        private readonly PosAudit $audit,
+        private readonly PosRegisterService $registers,
+    ) {}
 
     public function create(User $actor, string $name, ?string $address): PosOutlet
     {
@@ -124,8 +127,8 @@ class PosOutletService
     }
 
     /**
-     * Prêt à ouvrir (J4) : un Admin PDV actif et au moins un caissier actif. La condition « au moins une caisse
-     * active » s'ajoute avec V2-H06.
+     * Prêt à ouvrir (J4) : un Admin PDV actif, au moins un caissier actif et une caisse active attribuée à un caissier
+     * actif (V2-H06).
      *
      * @throws ApiException outlet_not_ready
      */
@@ -145,8 +148,12 @@ class PosOutletService
             $missing[] = 'cashier';
         }
 
+        if (! $this->registers->hasStaffedActiveRegister($outlet)) {
+            $missing[] = 'register';
+        }
+
         if ($missing !== []) {
-            throw new ApiException('outlet_not_ready', __('Ce point de vente n\'est pas prêt : il lui faut un Admin PDV et au moins un caissier actifs.'), 422, ['missing' => $missing]);
+            throw new ApiException('outlet_not_ready', __('Ce point de vente n\'est pas prêt : il lui faut un Admin PDV, au moins un caissier actif et une caisse active attribuée à un caissier.'), 422, ['missing' => $missing]);
         }
     }
 
