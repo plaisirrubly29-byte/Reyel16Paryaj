@@ -124,6 +124,11 @@ enum AuditAction: string
     // Recherche du compte d'un client au guichet, avant un dépôt (V2-H11, choix O2) : tracée, visible de l'Admin PDV.
     case PosCustomerLookup = 'pos.customer_lookup';
 
+    // Points de vente (V2-H12, D-22) : code de retrait lu au guichet, code refusé, saisie bloquée après trop d'essais
+    case PosWithdrawalCodeChecked = 'pos.withdrawal_code_checked';
+    case PosWithdrawalCodeRefused = 'pos.withdrawal_code_refused';
+    case PosWithdrawalCodesLocked = 'pos.withdrawal_codes_locked';
+
     // Borlette (V2-D09) : boules bloquées et débloquées.
     case LotteryNumberBlocked = 'lottery.number_blocked';
     case LotteryNumberUnblocked = 'lottery.number_unblocked';
@@ -161,7 +166,9 @@ enum AuditAction: string
             self::PosSessionOpened, self::PosSessionClosed,
             // Opérations courantes du guichet et refus automatiques (V2-H10) ; l'annulation garde son motif.
             self::PosDeposit, self::PosWithdrawal, self::PosBet, self::PosPayout, self::PosOperationRefused,
-            self::PosCustomerLookup => false,
+            self::PosCustomerLookup,
+            // Lecture d'un code de retrait au guichet et blocage automatique de la saisie (V2-H12).
+            self::PosWithdrawalCodeChecked, self::PosWithdrawalCodeRefused, self::PosWithdrawalCodesLocked => false,
             default => true,
         };
     }

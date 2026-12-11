@@ -52,7 +52,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | `feature/pdv-h09-sessions` | ✅ Commitée (bd83a54) |
 | V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | `feature/pdv-h10-autorisation` | ✅ Commitée (8e940a3) |
 | V2-H11 | Dépôt au guichet | H10 | `feature/pdv-h11-depot` | ✅ Commitée (313d597) |
-| V2-H12 | Retrait en point de vente par code (§ 2.5) | H10 | | ⏳ |
+| V2-H12 | Retrait en point de vente par code (§ 2.5) | H10 | `feature/pdv-h12-retrait-code` | 🔄 2e partie a (codes, lecture au guichet, anti-essais) ; 1re partie (circuit de Rubly) en attente de son accord, puis 2e partie b (paiement) |
 | V2-H13 | Écran joueur « Retrait en point de vente » | H12, décision avec Rubly | | ⏳ |
 | V2-H14 | Adaptation du module des paris (vente au nom d'un PDV) | H10, accord de Rubly | | ⏳ |
 | V2-H15 | Pari au guichet, QR code | H14 | | ⏳ |
@@ -62,7 +62,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
 | V2-H20 | Écrans Super Admin | H05, H07, H19 | `feature/pdv-h20-super-admin` | 🔄 1re partie sans statistiques commitée : a (b43f256), b (a04e8fa) ; statistiques après H19 |
 | V2-H21 | Écrans Admin PDV | H06, H19 | `feature/pdv-h21-admin-pdv` | 🔄 1re partie sans statistiques : a (6ec5b7e), b (7378c52), bouton « Appliquer les filtres » de l'audit ; statistiques après H19 |
-| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; reste retrait, pari, paiement, annulation |
+| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; écran Retrait, lecture du code (branche `feature/pdv-h12-retrait-code`) ; reste paiement du retrait, pari, paiement des gains, annulation |
 | V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
 
 ## Journal
@@ -212,3 +212,17 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   la fusion). Ticket de test masqué sur un PDV fermé définitivement. Tickets de pari (QR code) après H14 et H15.
 - **05/12** — Reçu de dépôt au choix du client (décision de Benginio) : jamais d'impression automatique, bouton
   « Imprimer un reçu (si le client le demande) » ; règle ajoutée à la spécification.
+- **08/12** — V2-H12, 2e partie a (branche partie de `feature/pdv-h16-impression`), validée par Benginio : tout ce qui
+  vit dans le module PDV, sans toucher au circuit de retrait de Rubly (1re partie, proposition en attente). Code de
+  10 chiffres (dictable, clavier du POS H10), empreinte HMAC-SHA256 avec `POS_CODE_KEY` (G4) ; codes faux comptés dans
+  le journal du PDV (permanent), sous verrou de la caisse ; une seule réponse pour tout code inutilisable. Le test du
+  journal des opérations vide la table avec CASCADE, comme `AppendOnlyTruncateTest` : elle est maintenant référencée.
+  Constat hors PDV : `ESCAPE ''` dans les recherches de l'administration (`UserSearch`, `AdminSupervisionController`,
+  `AdminEventController`) fait échouer la requête sous PostgreSQL (SQLSTATE HY093) ; non couvert par la CI
+  (`PermissionMatrixTest` y tourne sur SQLite). À signaler à Rubly.
+- **08/12** — V2-H22, 2e partie a (même branche que V2-H12, 2e partie a), validée par Benginio : écran « Retrait » du
+  caissier. Bouton « Retrait » sur la caisse si la permission est donnée ; code au pavé (zéros en tête gardés, option
+  `leadingZeros` du pavé, sans effet sur les montants) ; fiche à vérifier : montant, nom complet, date de naissance,
+  pièce validée au KYC, référence, expiration, validation de l'Admin PDV ; messages du retrait (code invalide, saisie
+  bloquée avec l'heure du serveur, retraits suspendus, compte non payable). « Payer le retrait » visible mais
+  désactivé : le paiement attend V2-H12 1re partie (Rubly) puis 2e partie b.

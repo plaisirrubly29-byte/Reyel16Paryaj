@@ -154,6 +154,7 @@ const PosLoginPage = lazyPage(() => import('../features/pos/pages/PosLoginPage')
 const PosHomePage = lazyPage(() => import('../features/pos/pages/PosHomePage'), 'PosHomePage');
 const PosRegisterPage = lazyPage(() => import('../features/pos/pages/PosRegisterPage'), 'PosRegisterPage');
 const PosDepositPage = lazyPage(() => import('../features/pos/pages/PosDepositPage'), 'PosDepositPage');
+const PosWithdrawalPage = lazyPage(() => import('../features/pos/pages/PosWithdrawalPage'), 'PosWithdrawalPage');
 const PosManageLayout = lazyPage(() => import('../features/pos/admin/PosManageLayout'), 'PosManageLayout');
 const PosManageRegistersPage = lazyPage(() => import('../features/pos/admin/PosManageRegistersPage'), 'PosManageRegistersPage');
 const PosManageStaffPage = lazyPage(() => import('../features/pos/admin/PosManageStaffPage'), 'PosManageStaffPage');
@@ -171,6 +172,7 @@ const posRoutes = [
       { index: true, element: page(<PosHomePage />) },
       { path: 'outlets/:outletId/registers/:registerId', element: page(<PosRegisterPage />) },
       { path: 'outlets/:outletId/registers/:registerId/deposit', element: page(<PosDepositPage />) },
+      { path: 'outlets/:outletId/registers/:registerId/withdrawal', element: page(<PosWithdrawalPage />) },
       {
         path: 'outlets/:outletId/manage',
         element: page(<PosManageLayout />),

@@ -107,6 +107,7 @@ function OpenSession({ outlet, register }: { outlet: PosOutlet; register: PosMyR
 function SessionMenu({ outlet, register, session, onClose }: { outlet: PosOutlet; register: PosMyRegister; session: PosSession; onClose: () => void }) {
   const opened = new Date(session.opened_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const depositAllowed = canOperate(register, 'deposit') && outlet.status === 'active';
+  const withdrawalAllowed = canOperate(register, 'withdrawal') && outlet.status === 'active';
 
   return (
     <section className="pos-panel stack" aria-label="Session ouverte">
@@ -116,16 +117,17 @@ function SessionMenu({ outlet, register, session, onClose }: { outlet: PosOutlet
 
       <nav className="pos-actions" aria-label="Opérations">
         {depositAllowed && <Link to="deposit" className="pos-action">Dépôt</Link>}
+        {withdrawalAllowed && <Link to="withdrawal" className="pos-action">Retrait</Link>}
       </nav>
 
-      {!depositAllowed && <OperationUnavailable register={register} outlet={outlet} />}
+      {!depositAllowed && !withdrawalAllowed && <OperationUnavailable register={register} outlet={outlet} />}
 
       <Button variant="secondary" className="pos-big" block onClick={onClose}>Fermer la session</Button>
     </section>
   );
 }
 
-/** Pourquoi le dépôt n'est pas proposé (seule opération de cette version de l'écran). */
+/** Pourquoi aucune opération n'est proposée : la raison du dépôt, opération de base du guichet. */
 function OperationUnavailable({ register, outlet }: { register: PosMyRegister; outlet: PosOutlet }) {
   if (outlet.status !== 'active' || register.status !== 'active' || register.blocked.register) return null; // déjà dans le bandeau
   if (!register.operations.includes('deposit')) {

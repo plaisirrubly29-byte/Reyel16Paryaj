@@ -22,4 +22,14 @@ return [
     // Dépôt au guichet (V2-H11, choix O3) : durée de validité du jeton remis par la recherche du compte client.
     'customer_token_minutes' => 10,
 
+    // Retrait en point de vente (V2-H12, spec § 2.5, G4) : codes hachés en HMAC-SHA256 avec cette clé dédiée (sans
+    // elle, aucun code n'est créé ni lu). Après max_failures codes faux en lock_minutes sur une caisse, la saisie des
+    // codes y est bloquée lock_minutes et une alerte part dans le journal du PDV. Durée de validité et seuil de
+    // validation : paramètres du Super Admin (PosSettings).
+    'withdrawal_codes' => [
+        'key' => env('POS_CODE_KEY'),
+        'max_failures' => 5,
+        'lock_minutes' => 15,
+    ],
+
 ];

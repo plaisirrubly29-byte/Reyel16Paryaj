@@ -24,7 +24,13 @@ export function PosLayout() {
               type="button"
               className="pos-logout"
               disabled={logout.isPending}
-              onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/pos/login', { replace: true }) })}
+              onClick={() => {
+                // D'abord la connexion neutre, puis la déconnexion : sinon la garde de l'espace voit la session vidée et
+                // renvoie vers /pos/login?redirect=<page quittée>, et la personne suivante (un caissier) atterrit sur la
+                // page de l'utilisateur précédent (par exemple la gestion réservée à l'Admin PDV).
+                navigate('/pos/login', { replace: true });
+                logout.mutate();
+              }}
             >
               Déconnexion
             </button>
