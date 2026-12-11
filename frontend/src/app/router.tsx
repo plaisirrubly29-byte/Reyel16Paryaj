@@ -85,6 +85,15 @@ const TicketsPage = lazyPage(() => import('../admin/pages/TicketsPage'), 'Ticket
 const RiskPage = lazyPage(() => import('../admin/pages/RiskPage'), 'RiskPage');
 const SystemPage = lazyPage(() => import('../admin/pages/SystemPage'), 'SystemPage');
 const UsersPage = lazyPage(() => import('../admin/pages/UsersPage'), 'UsersPage');
+// Points de vente, Super Admin (V2-H20, D-22).
+const PosOutletsPage = lazyPage(() => import('../admin/pos/PosOutletsPage'), 'PosOutletsPage');
+const PosOutletPage = lazyPage(() => import('../admin/pos/PosOutletPage'), 'PosOutletPage');
+const PosSessionsPage = lazyPage(() => import('../admin/pos/PosSessionsPage'), 'PosSessionsPage');
+const PosSessionPage = lazyPage(() => import('../admin/pos/PosSessionsPage'), 'PosSessionPage');
+const PosOperationsPage = lazyPage(() => import('../admin/pos/PosOperationsPage'), 'PosOperationsPage');
+const PosAccountsPage = lazyPage(() => import('../admin/pos/PosAccountsPage'), 'PosAccountsPage');
+const PosAccountPage = lazyPage(() => import('../admin/pos/PosAccountsPage'), 'PosAccountPage');
+const PosSettingsPage = lazyPage(() => import('../admin/pos/PosSettingsPage'), 'PosSettingsPage');
 
 /** Écran d'une section admin, protégé par la permission déclarée dans admin/navigation.ts. */
 function section(path: string, element: ReactNode, sectionPath = path.split('/')[0]) {
@@ -192,6 +201,14 @@ const adminRoutes = [
       section('finance/corrections/:id', <FinanceCorrectionDetailPage />),
       section('system', <SystemPage />),
       section('settings', <SettingsPage />),
+      section('pos', <PosOutletsPage />),
+      section('pos/outlets/:id', <PosOutletPage />),
+      section('pos/sessions', <PosSessionsPage />),
+      section('pos/sessions/:id', <PosSessionPage />),
+      section('pos/operations', <PosOperationsPage />),
+      section('pos/accounts', <PosAccountsPage />),
+      section('pos/accounts/:id', <PosAccountPage />),
+      section('pos/settings', <PosSettingsPage />),
       section('audit', <AuditPage />),
     ],
   },

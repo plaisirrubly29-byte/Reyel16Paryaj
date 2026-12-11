@@ -56,6 +56,10 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
   (téléphone exact → prénom, initiale, téléphone masqué, jeton) puis `POST …/registers/{register}/deposits`
   (`customer_token`, `amount_minor`) : espèces + et écriture « dépôt » au ledger (`LedgerService::counterDeposit`),
   mêmes contrôles que le dépôt en ligne (KYC, limites du joueur, AML). Reçu sans solde.
+- V2-H20 : journal des opérations au guichet pour le Super Admin, `GET /admin/pos/operations` (`pos.view`, lecture
+  seule ; filtres PDV, caisse, caissier, type, référence, dates incluses) : opérations réussies seulement, sans clé
+  d'idempotence ni empreinte ; les refus restent dans l'Audit Log. Écrans : `frontend/src/admin/pos/` (section
+  « Points de vente » de l'administration).
 
 ## Paramètres
 

@@ -179,6 +179,8 @@ class PermissionMatrixTest extends TestCase
             'GET api/v1/admin/pos/sessions', 'GET api/v1/admin/pos/sessions/{session}',
             'POST api/v1/admin/pos/sessions/{session}/force-close',
         ],
+        // V2-H20 (D-22) : journal des opérations au guichet, lecture seule.
+        'Points de vente — opérations au guichet : consulter' => ['GET api/v1/admin/pos/operations'],
         'Limites jeu responsable' => ['GET api/v1/admin/users/{user}/responsible-gaming', 'POST api/v1/admin/users/{user}/responsible-gaming/reopen'],
         'Alertes AML — consulter / traiter' => [
             'GET api/v1/admin/aml/alerts', 'GET api/v1/admin/aml/alerts/{alert}', 'POST api/v1/admin/aml/alerts/{alert}/review',
@@ -556,6 +558,14 @@ class PermissionMatrixTest extends TestCase
         $this->assertAccess('GET', 'pos/sessions/'.self::MISSING, $readers);
         // Session inexistante : un rôle autorisé reçoit 404, rien n'est enregistré.
         $this->assertAccess('POST', 'pos/sessions/'.self::MISSING.'/force-close', [self::SUPER_ADMIN]);
+    }
+
+    /** Opérations au guichet (V2-H20) : journal en lecture seule pour le Super Admin, la Conformité et Risk & Fraud. */
+    public function test_row_pos_counter_operations_are_read_only_for_super_admin_compliance_and_risk(): void
+    {
+        config(['pos.enabled' => true]);
+
+        $this->assertAccess('GET', 'pos/operations', [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK]);
     }
 
     /** risk.manage (Risk & Fraud, V2-G03) : seulement les plafonds du groupe Risque, versionnés et audités comme les autres. */

@@ -2,6 +2,7 @@
 
 use App\Modules\PointOfSale\Http\Controllers\AdminPosAccountController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosCashSessionController;
+use App\Modules\PointOfSale\Http\Controllers\AdminPosOperationController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterBlockController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterController;
@@ -64,6 +65,9 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->p
     Route::get('/sessions', [AdminPosCashSessionController::class, 'index'])->middleware('permission:pos.view');
     Route::get('/sessions/{session}', [AdminPosCashSessionController::class, 'show'])->whereNumber('session')->middleware('permission:pos.view');
     Route::post('/sessions/{session}/force-close', [AdminPosCashSessionController::class, 'forceClose'])->whereNumber('session')->middleware(['permission:pos.manage', 'idempotent']);
+
+    // Journal des opérations au guichet de tous les PDV (V2-H20) : lecture seule, opérations réussies seulement.
+    Route::get('/operations', [AdminPosOperationController::class, 'index'])->middleware('permission:pos.view');
 });
 
 // Espaces Admin PDV et Caissier : comptes des points de vente seulement (404 pour tout autre compte), MFA obligatoire

@@ -60,7 +60,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H17 | Paiement des gains au guichet | H16 | | ⏳ |
 | V2-H18 | Annulation au guichet (3 niveaux) | H16 | | ⏳ |
 | V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
-| V2-H20 | Écrans Super Admin | H05, H07, H19 | | ⏳ |
+| V2-H20 | Écrans Super Admin | H05, H07, H19 | `feature/pdv-h20-super-admin` | 🔄 1re partie sans statistiques : a commitée (b43f256), b en cours ; statistiques après H19 |
 | V2-H21 | Écrans Admin PDV | H06, H19 | | ⏳ |
 | V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; reste retrait, pari, paiement, annulation |
 | V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
@@ -169,3 +169,12 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   Limites affichées : celles qui existent (limite de dépôt du joueur, KYC, montant, débit) ; aucune limite par PDV
   n'existe (spec et backend). « Espèces insuffisantes » : message prêt, utile à partir du retrait (H12). Fichier
   partagé touché : `app/router.tsx` (routes `/pos`, groupées avec le site des joueurs ; `site.test.tsx` inchangé).
+- **05/12** — Essai réel des écrans Caissier en local (données d'essai, module allumé sur la machine de Benginio
+  seulement) : session, dépôt de 10 000 HTG, fermeture avec écart signalé, tout vérifié en base. Texte de fermeture
+  corrigé (261565e) : l'écart est enregistré, aucune notification n'est envoyée.
+- **05/12** — V2-H20, 1re partie sans statistiques, option B (deux livraisons). a (b43f256) : section « Points de
+  vente » de l'administration (`pos.view`, actions avec `pos.manage`) : PDV, fiche, caisses, blocages, caisse de
+  l'Admin PDV, sessions et fermeture forcée. b : endpoint `GET /admin/pos/operations` (journal en lecture seule, ligne
+  de la matrice des permissions), écrans des comptes PDV, des paramètres et du journal. Section dans le groupe
+  « Contrôle » (spec § 3). Fichiers partagés : `admin/navigation.ts`, `app/router.tsx`, `PermissionMatrixTest`,
+  `docs/permissions-matrix.md` (ajouts). Statistiques : après H19.
