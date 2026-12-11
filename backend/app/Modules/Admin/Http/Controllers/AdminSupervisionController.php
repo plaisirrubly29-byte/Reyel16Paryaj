@@ -63,8 +63,8 @@ class AdminSupervisionController extends Controller
             $results['events'] = Event::query()
                 ->with(['homeTeam:id,name', 'awayTeam:id,name'])
                 ->where(fn ($query) => $query
-                    ->whereHas('homeTeam', fn ($t) => $t->whereRaw("LOWER(name) LIKE ? ESCAPE '\\'", [$like]))
-                    ->orWhereHas('awayTeam', fn ($t) => $t->whereRaw("LOWER(name) LIKE ? ESCAPE '\\'", [$like])))
+                    ->whereHas('homeTeam', fn ($t) => $t->whereRaw('LOWER(name) LIKE ? ESCAPE ?', [$like, '\\']))
+                    ->orWhereHas('awayTeam', fn ($t) => $t->whereRaw('LOWER(name) LIKE ? ESCAPE ?', [$like, '\\'])))
                 ->orderByDesc('starts_at')
                 ->limit(self::SEARCH_LIMIT)
                 ->get()
