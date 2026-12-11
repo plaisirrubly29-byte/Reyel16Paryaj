@@ -316,6 +316,27 @@ Une opération est acceptée **uniquement si toutes** ces conditions sont vraies
 
 Le frontend sert seulement à l'affichage. Il n'est jamais un mécanisme de sécurité.
 
+### 5.4. Précisions V2-H10 (décidé)
+- Toute opération au guichet passe par `PosOperationGate` (N1), dans une seule transaction, et dans cet ordre (N2) :
+
+  | Ordre | Vérification | Code de refus |
+  |---|---|---|
+  | 1 | PDV actif | `outlet_not_active` (409) |
+  | 2 | caisse active, non bloquée entièrement | `register_inactive`, `register_blocked` (409) |
+  | 3 | compte actif dans le PDV et attribué à la caisse | `not_assigned` (403) |
+  | 4 | permission de l'opération | `operation_not_permitted` (403) |
+  | 5 | opération non bloquée | `operation_blocked` (409) |
+  | 6 | session ouverte par ce compte sur cette caisse | `session_required` (409) |
+  | 7 | montant et devise | refusés par la requête (422), puis revérifiés (`amount_invalid`, `currency_not_supported`) |
+
+- Verrous toujours dans le même ordre (N3) : PDV en lecture partagée, caisse, session, puis portefeuille ou ticket. Le compte, l'attribution et la permission sont relus sous verrou : une désactivation ou un retrait simultané l'emporte.
+- Double idempotence (N4) : middleware `idempotent` sur la requête, et clé unique par caissier dans `pos_counter_operations` (journal en ajout seul). Un rejeu renvoie l'opération déjà faite ; la même clé pour une autre requête donne 409 `idempotency_key_reused`.
+- Chaque opération reçoit une référence `POS-AAAAMMJJ-XXXXXXXXXX` (date d'Haïti), reprise sur les mouvements d'espèces, reçus et audits.
+- Consultation (N5) : attribution et permission « consultation » seulement ; ni session, ni blocage ; possible quand le PDV est suspendu ; aucune ligne d'opération.
+- Refus (N6) : la transaction est annulée, puis `pos.operation_refused` est écrit (code, opération, montant, caisse), visible de l'Admin PDV ; une erreur inattendue est tracée avec le résultat `failed`.
+- Limite de débit (N7) : `pos-operations`, par compte, 30 par minute par défaut (`config/pos.php`).
+- Le corps d'une requête ne choisit jamais le PDV, la caisse, le caissier, la session, le rôle, le statut ni la référence : ces champs sont refusés (§ 14.2).
+
 ---
 
 ## 6. Blocages (Super Admin)

@@ -113,6 +113,14 @@ enum AuditAction: string
     case PosSessionOpened = 'pos.session_opened';
     case PosSessionClosed = 'pos.session_closed';
     case PosSessionForceClosed = 'pos.session_force_closed';
+    // Points de vente (V2-H10) : opérations au guichet, écrites par PosOperationGate (référence de l'opération) ;
+    // l'annulation exige un motif (spec § 5.2). Tout refus est tracé après l'annulation de la transaction (§ 14.6).
+    case PosDeposit = 'pos.deposit';
+    case PosWithdrawal = 'pos.withdrawal';
+    case PosBet = 'pos.bet';
+    case PosPayout = 'pos.payout';
+    case PosCancel = 'pos.cancel';
+    case PosOperationRefused = 'pos.operation_refused';
 
     // Borlette (V2-D09) : boules bloquées et débloquées.
     case LotteryNumberBlocked = 'lottery.number_blocked';
@@ -148,7 +156,9 @@ enum AuditAction: string
             self::PosRegisterCreated, self::PosRegisterUpdated, self::PosRegisterStatusChanged,
             self::PosAssignmentChanged, self::PosAssignmentRemoved,
             // Travail courant du caissier (V2-H09).
-            self::PosSessionOpened, self::PosSessionClosed => false,
+            self::PosSessionOpened, self::PosSessionClosed,
+            // Opérations courantes du guichet et refus automatiques (V2-H10) ; l'annulation garde son motif.
+            self::PosDeposit, self::PosWithdrawal, self::PosBet, self::PosPayout, self::PosOperationRefused => false,
             default => true,
         };
     }

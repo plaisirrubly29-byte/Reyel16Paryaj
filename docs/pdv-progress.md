@@ -49,8 +49,8 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | `feature/pdv-h06-caisses` | ✅ Commitée (248a72e) |
 | V2-H07 | Blocages : caisse entière et par opération | H06 | `feature/pdv-h07-blocages` | ✅ Commitée (6cdbe35) |
 | V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Commitée (697aed4) |
-| V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | `feature/pdv-h09-sessions` | 🔄 Codée, tests verts, à commiter |
-| V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | | ⏳ |
+| V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | `feature/pdv-h09-sessions` | ✅ Commitée (bd83a54) |
+| V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | `feature/pdv-h10-autorisation` | 🔄 Codée, tests verts, à commiter |
 | V2-H11 | Dépôt au guichet | H10 | | ⏳ |
 | V2-H12 | Retrait en point de vente par code (§ 2.5) | H10 | | ⏳ |
 | V2-H13 | Écran joueur « Retrait en point de vente » | H12, décision avec Rubly | | ⏳ |
@@ -147,3 +147,10 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   M8 : retrait d'une caisse et transfert refusés (`session_open`) tant que la session est ouverte ; désactivation
   toujours possible. `PosCash` pour H10 et suivantes (`assertSessionOpen`, `record`, `insufficient_cash`). Test
   PostgreSQL (déclencheurs, contrainte de signe, index) ignoré sous SQLite.
+- **04/12** — N1 à N8 validés par Benginio. V2-H10 (branche partie de `feature/pdv-h09-sessions`) :
+  `PosOperationGate` (N1), sept conditions dans l'ordre avec leurs codes (N2), verrous PDV partagé, caisse, session
+  (N3), double idempotence et journal `pos_counter_operations` en ajout seul (N4), consultation sans session ni blocage
+  (N5), refus tracés après annulation (`pos.operation_refused`, visible de l'Admin PDV, N6), limiteur
+  `pos-operations` (N7, `AppServiceProvider`), aucune route d'opération réelle : tests par une route d'essai (N8).
+  `PosOperationRequest` : montant entier strict, HTG, champs fixés par le serveur refusés. Fichiers de Rubly :
+  `AuditAction` (+6), `AppServiceProvider` (+limiteur). Test PostgreSQL ignoré sous SQLite.
