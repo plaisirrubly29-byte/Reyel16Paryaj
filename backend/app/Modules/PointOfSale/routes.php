@@ -95,9 +95,10 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
             Route::delete('/registers/{register}/assignments/{user}', [PosRegisterController::class, 'unassign'])->middleware('idempotent');
 
             // Session de caisse du compte connecté sur cette caisse (V2-H09) : ouvrir, consulter, fermer.
+            // Ouvrir, fermer et forcer la fermeture déplacent des espèces : même limite que les opérations (spec § 14.5).
             Route::get('/registers/{register}/session', [PosCashSessionController::class, 'current']);
-            Route::post('/registers/{register}/session', [PosCashSessionController::class, 'open'])->middleware('idempotent');
-            Route::post('/registers/{register}/session/close', [PosCashSessionController::class, 'close'])->middleware('idempotent');
+            Route::post('/registers/{register}/session', [PosCashSessionController::class, 'open'])->middleware(['throttle:pos-operations', 'idempotent']);
+            Route::post('/registers/{register}/session/close', [PosCashSessionController::class, 'close'])->middleware(['throttle:pos-operations', 'idempotent']);
             // Dépôt au guichet (V2-H11) : recherche du compte par téléphone (jeton), puis dépôt. Limite de débit par compte.
             Route::post('/registers/{register}/customers/lookup', [PosDepositController::class, 'lookup'])->middleware('throttle:pos-operations');
             Route::post('/registers/{register}/deposits', [PosDepositController::class, 'store'])->middleware(['throttle:pos-operations', 'idempotent']);
@@ -113,7 +114,7 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
         Route::get('/sessions', [PosCashSessionController::class, 'index']);
         Route::scopeBindings()->whereNumber('session')->group(function () {
             Route::get('/sessions/{session}', [PosCashSessionController::class, 'show']);
-            Route::post('/sessions/{session}/force-close', [PosCashSessionController::class, 'forceClose'])->middleware('idempotent');
+            Route::post('/sessions/{session}/force-close', [PosCashSessionController::class, 'forceClose'])->middleware(['throttle:pos-operations', 'idempotent']);
         });
     });
 });

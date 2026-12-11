@@ -1,14 +1,15 @@
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { BRAND_LOGO_SMALL_URL } from '../../../app/layouts/BrandLogo';
-import { useLogout, useMe } from '../../auth/api/auth';
+import { useMe } from '../../auth/api/auth';
+import { PosIdleGuard } from './PosIdleGuard';
 import { RequirePosAccount } from './RequirePosAccount';
+import { usePosSignOut } from './usePosSignOut';
 import '../pos.css';
 
 /** Habillage de l'espace Caissier : en-tête compact (lisible sur le H10), compte connecté, déconnexion. */
 export function PosLayout() {
   const { data: user } = useMe();
-  const logout = useLogout();
-  const navigate = useNavigate();
+  const signOut = usePosSignOut();
 
   return (
     <div className="pos-shell">
@@ -20,18 +21,8 @@ export function PosLayout() {
         {user && (
           <div className="pos-user">
             <span>{user.name}</span>
-            <button
-              type="button"
-              className="pos-logout"
-              disabled={logout.isPending}
-              onClick={() => {
-                // D'abord la connexion neutre, puis la déconnexion : sinon la garde de l'espace voit la session vidée et
-                // renvoie vers /pos/login?redirect=<page quittée>, et la personne suivante (un caissier) atterrit sur la
-                // page de l'utilisateur précédent (par exemple la gestion réservée à l'Admin PDV).
-                navigate('/pos/login', { replace: true });
-                logout.mutate();
-              }}
-            >
+            {/* Connexion neutre d'abord, puis fin de session (usePosSignOut) : la personne suivante n'hérite pas de la page. */}
+            <button type="button" className="pos-logout" onClick={() => signOut()}>
               Déconnexion
             </button>
           </div>
@@ -41,6 +32,7 @@ export function PosLayout() {
         <RequirePosAccount>
           <Outlet />
         </RequirePosAccount>
+        <PosIdleGuard />
       </main>
     </div>
   );

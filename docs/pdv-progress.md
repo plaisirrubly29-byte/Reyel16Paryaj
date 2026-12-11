@@ -62,7 +62,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
 | V2-H20 | Écrans Super Admin | H05, H07, H19 | `feature/pdv-h20-super-admin` | 🔄 1re partie sans statistiques commitée : a (b43f256), b (a04e8fa) ; statistiques après H19 |
 | V2-H21 | Écrans Admin PDV | H06, H19 | `feature/pdv-h21-admin-pdv` | 🔄 1re partie sans statistiques : a (6ec5b7e), b (7378c52), bouton « Appliquer les filtres » de l'audit ; statistiques après H19 |
-| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; écran Retrait, lecture du code (branche `feature/pdv-h12-retrait-code`) ; reste paiement du retrait, pari, paiement des gains, annulation |
+| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; écran Retrait, lecture du code (branche `feature/pdv-h12-retrait-code`) ; déconnexion après inactivité, § 14.3 (branche `feature/pdv-h22-inactivite`) ; reste paiement du retrait, pari, paiement des gains, annulation |
 | V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
 
 ## Journal
@@ -226,3 +226,22 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   pièce validée au KYC, référence, expiration, validation de l'Admin PDV ; messages du retrait (code invalide, saisie
   bloquée avec l'heure du serveur, retraits suspendus, compte non payable). « Payer le retrait » visible mais
   désactivé : le paiement attend V2-H12 1re partie (Rubly) puis 2e partie b.
+- **08/12** — Spec § 14.3, déconnexion après inactivité (branche partie de `feature/pdv-h12-retrait-code`), validée par
+  Benginio (option A1, 15 min) : paramètre PDV `idle_logout_minutes` (15 min, de 5 à 60) ; `EnsurePosActivity` sur le
+  groupe `api`, avant l'authentification et le MFA (sinon, après 30 min, le code MFA était redemandé au lieu de
+  déconnecter) : session fermée, 401 `session_idle`, audit `pos.idle_logout`. Les rafraîchissements automatiques de
+  l'écran portent `?poll=1` et ne repoussent pas l'échéance ; l'écran envoie un signe de vie (au plus un par minute)
+  quand le caissier touche la caisse. Avertissement « Toujours là ? » une minute avant, puis connexion neutre avec le
+  message « Caisse déconnectée ». Correction au passage de la déconnexion du 08/12 (85e97b8) : le routeur change de
+  page en arrière-plan et la page de connexion se charge à la demande, donc la session pouvait se vider avant le
+  changement de page ; c'est maintenant la page de connexion qui termine la session, une fois affichée
+  (`usePosSignOut`).
+- **09/12** — Passe de sécurité § 14 sur l'existant (branche `feature/pdv-securite-s14`, partie de
+  `feature/pdv-h22-inactivite`), validée par Benginio (option A), en avance sur V2-H23. Inventaire des 44 adresses du
+  module, puis tests (`PosSecurityChecklistTest`, tests de l'écran). Trou corrigé : l'ouverture, la fermeture et la
+  fermeture forcée d'une session acceptaient un montant en texte (« 2500 ») ou en booléen (règle `integer` au lieu de
+  `integer:strict`). Ajout : limite `pos-operations` sur ces trois actions d'espèces (§ 14.5). Prouvé sans
+  changement : champs fixés par le serveur ignorés sur la gestion des caisses et l'ouverture de session ; filtres des
+  sessions et de l'audit de l'Admin PDV limités à son PDV ; code malveillant rendu comme du texte (API en JSON avec
+  `nosniff` et `default-src 'none'`, écran et reçu imprimé en texte). Déjà couvert avant : deux sessions ouvertes
+  refusées par l'index unique de la base, verrous du dépôt, heure du serveur, accès retiré immédiatement.

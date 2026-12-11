@@ -64,6 +64,7 @@ class PosSettingsApiTest extends TestCase
             'withdrawal_code_ttl_hours' => 24,
             'cancel_level1_minutes' => 10,
             'cancel_alert_threshold' => 5,
+            'idle_logout_minutes' => 15,
         ], app(PosSettings::class)->values());
         $this->assertNull(app(PosSettings::class)->money('bearer_max_stake_minor'));
     }

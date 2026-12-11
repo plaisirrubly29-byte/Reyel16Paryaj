@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Http\Middleware\RequireHumanVerification;
 use App\Modules\IdentityAccess\Http\Middleware\RequirePermission;
 use App\Modules\Monitoring\Http\Middleware\CountApiResponses;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosAccountScope;
+use App\Modules\PointOfSale\Http\Middleware\EnsurePosActivity;
 use App\Modules\PointOfSale\Http\Middleware\EnsurePosEnabled;
 use App\Modules\PointOfSale\Http\Middleware\ResolvePosOutlet;
 use App\Support\Http\ApiErrorRenderer;
@@ -79,6 +80,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Comptes des points de vente limités à l'espace /pos (V2-H03) : ni joueurs ni admins, sur toutes les routes.
         $middleware->appendToGroup('api', EnsurePosAccountScope::class);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, EnsurePosAccountScope::class);
+
+        // Compte de point de vente inactif (spec § 14.3, POS partagé) : session fermée, comme la durée maximale ci-dessus,
+        // avant l'authentification et donc avant le MFA (sinon le code serait redemandé au lieu de déconnecter).
+        $middleware->appendToGroup('api', EnsurePosActivity::class);
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, EnsurePosActivity::class);
 
         // L'API ne redirige jamais : un invité reçoit 401 "unauthenticated".
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
