@@ -9,6 +9,7 @@ use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosAuditLogController;
 use App\Modules\PointOfSale\Http\Controllers\PosCashSessionController;
 use App\Modules\PointOfSale\Http\Controllers\PosDepositController;
+use App\Modules\PointOfSale\Http\Controllers\PosOperationController;
 use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
 use App\Modules\PointOfSale\Http\Controllers\PosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
@@ -100,6 +101,9 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
             Route::post('/registers/{register}/customers/lookup', [PosDepositController::class, 'lookup'])->middleware('throttle:pos-operations');
             Route::post('/registers/{register}/deposits', [PosDepositController::class, 'store'])->middleware(['throttle:pos-operations', 'idempotent']);
         });
+
+        // Journal des opérations au guichet de ce PDV, pour son Admin (V2-H21) : lecture seule, opérations réussies.
+        Route::get('/operations', [PosOperationController::class, 'index']);
 
         // Sessions du PDV, pour son Admin (V2-H09) : liste, fiche avec mouvements, fermeture forcée avec motif.
         Route::get('/sessions', [PosCashSessionController::class, 'index']);

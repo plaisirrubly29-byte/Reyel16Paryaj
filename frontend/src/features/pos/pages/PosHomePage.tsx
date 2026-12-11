@@ -26,6 +26,9 @@ function OutletRegisters({ outlet }: { outlet: PosOutlet }) {
   return (
     <section className="pos-outlet" aria-label={outlet.name}>
       <h2>{outlet.name} <span className="muted">({outlet.code})</span></h2>
+      {outlet.role === 'pos_admin' && (
+        <Link to={`/pos/outlets/${outlet.id}/manage`} className="pos-manage-link">Gérer ce point de vente</Link>
+      )}
       {outlet.status !== 'active' && <Alert tone="warning" title="Point de vente non ouvert">Aucune opération n’est possible pour le moment.</Alert>}
       {registers.isPending && <Spinner />}
       {registers.isError && <ErrorAlert error={registers.error} onRetry={() => registers.refetch()} />}

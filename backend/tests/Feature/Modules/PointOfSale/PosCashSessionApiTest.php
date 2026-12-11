@@ -239,6 +239,20 @@ class PosCashSessionApiTest extends TestCase
         $this->pos($this->cashier, 'GET', "sessions/{$open->id}")->assertForbidden();
     }
 
+    public function test_session_date_filters_include_the_whole_last_day(): void
+    {
+        $this->travelTo('2026-12-05 23:59:00');
+        $this->open($this->cashier, $this->register, 10_000);
+        $this->travelTo('2026-12-06 00:00:01');
+        $this->open($this->colleague, $this->register2, 10_000);
+
+        // « Du 05/12 au 05/12 » : toute la journée (V2-H21), pas seulement minuit.
+        $this->pos($this->admin, 'GET', 'sessions?from=2026-12-05&to=2026-12-05')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.cashier.id', (string) $this->cashier->id);
+        $this->superAdmin('GET', 'sessions?to=2026-12-05')->assertOk()->assertJsonCount(1, 'data');
+        $this->pos($this->admin, 'GET', 'sessions?from=2026-12-06')->assertOk()->assertJsonCount(1, 'data');
+    }
+
     public function test_a_session_of_another_outlet_is_not_found(): void
     {
         $other = PosOutlet::create(['code' => 'PDV-0002', 'name' => 'Autre', 'status' => 'active', 'admin_user_id' => $this->admin->id, 'created_by' => $this->superAdmin->id]);
@@ -276,6 +290,35 @@ class PosCashSessionApiTest extends TestCase
 
         $this->pos($this->admin, 'POST', "sessions/{$session->id}/force-close", ['counted_minor' => 0, 'reason' => 'Ma propre session'])->assertForbidden();
         $this->pos($this->admin, 'POST', "{$this->sessionUri()}/close", ['counted_minor' => 0])->assertOk();
+    }
+
+    public function test_an_outlet_admin_who_holds_a_register_counts_his_own_session_blind(): void
+    {
+        PosRegisterAssignment::create(['register_id' => $this->register->id, 'user_id' => $this->admin->id, 'assigned_by' => $this->superAdmin->id]);
+        $own = $this->open($this->admin, $this->register, 20_000);
+        $other = $this->open($this->colleague, $this->register2, 30_000);
+
+        // Sa session ouverte : ni solde théorique ni mouvements, dans la fiche comme dans la liste (revue de sécurité, lot 2).
+        $this->pos($this->admin, 'GET', "sessions/{$own->id}")
+            ->assertOk()
+            ->assertJsonPath('data.balance_hidden', true)
+            ->assertJsonMissingPath('data.balance_minor')
+            ->assertJsonMissingPath('data.movements')
+            ->assertJsonPath('data.expected_minor', null);
+        $this->pos($this->admin, 'GET', "sessions?register_id={$this->register->id}")->assertJsonPath('data.0.balance_hidden', true);
+
+        // Celle d'un autre caissier reste lisible.
+        $this->pos($this->admin, 'GET', "sessions/{$other->id}")
+            ->assertJsonPath('data.balance_hidden', false)
+            ->assertJsonPath('data.balance_minor', 30_000);
+
+        // Une fois fermée, il voit le résultat de son comptage, comme le caissier.
+        $this->close($this->admin, 19_000);
+        $this->pos($this->admin, 'GET', "sessions/{$own->id}")
+            ->assertJsonPath('data.balance_hidden', false)
+            ->assertJsonPath('data.expected_minor', 20_000)
+            ->assertJsonPath('data.difference_minor', -1_000)
+            ->assertJsonPath('data.movements.0.type', 'opening_float');
     }
 
     public function test_the_super_admin_reads_all_sessions_and_force_closes(): void

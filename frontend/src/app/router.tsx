@@ -154,6 +154,13 @@ const PosLoginPage = lazyPage(() => import('../features/pos/pages/PosLoginPage')
 const PosHomePage = lazyPage(() => import('../features/pos/pages/PosHomePage'), 'PosHomePage');
 const PosRegisterPage = lazyPage(() => import('../features/pos/pages/PosRegisterPage'), 'PosRegisterPage');
 const PosDepositPage = lazyPage(() => import('../features/pos/pages/PosDepositPage'), 'PosDepositPage');
+const PosManageLayout = lazyPage(() => import('../features/pos/admin/PosManageLayout'), 'PosManageLayout');
+const PosManageRegistersPage = lazyPage(() => import('../features/pos/admin/PosManageRegistersPage'), 'PosManageRegistersPage');
+const PosManageStaffPage = lazyPage(() => import('../features/pos/admin/PosManageStaffPage'), 'PosManageStaffPage');
+const PosManageSessionsPage = lazyPage(() => import('../features/pos/admin/PosManageSessionsPage'), 'PosManageSessionsPage');
+const PosManageSessionPage = lazyPage(() => import('../features/pos/admin/PosManageSessionsPage'), 'PosManageSessionPage');
+const PosManageOperationsPage = lazyPage(() => import('../features/pos/admin/PosManageOperationsPage'), 'PosManageOperationsPage');
+const PosManageAuditPage = lazyPage(() => import('../features/pos/admin/PosManageAuditPage'), 'PosManageAuditPage');
 const posRoutes = [
   { path: 'pos/login', element: page(<PosLoginPage />), errorElement: <RouteError /> },
   {
@@ -164,6 +171,18 @@ const posRoutes = [
       { index: true, element: page(<PosHomePage />) },
       { path: 'outlets/:outletId/registers/:registerId', element: page(<PosRegisterPage />) },
       { path: 'outlets/:outletId/registers/:registerId/deposit', element: page(<PosDepositPage />) },
+      {
+        path: 'outlets/:outletId/manage',
+        element: page(<PosManageLayout />),
+        children: [
+          { index: true, element: page(<PosManageRegistersPage />) },
+          { path: 'staff', element: page(<PosManageStaffPage />) },
+          { path: 'sessions', element: page(<PosManageSessionsPage />) },
+          { path: 'sessions/:sessionId', element: page(<PosManageSessionPage />) },
+          { path: 'operations', element: page(<PosManageOperationsPage />) },
+          { path: 'audit', element: page(<PosManageAuditPage />) },
+        ],
+      },
     ],
   },
 ];

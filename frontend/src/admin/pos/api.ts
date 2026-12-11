@@ -69,6 +69,8 @@ export type AdminPosSession = {
   close_alert: boolean;
   forced: boolean;
   close_reason: string | null;
+  /** Sa propre session ouverte (Admin PDV qui tient une caisse) : solde et mouvements masqués, comptage à l'aveugle. */
+  balance_hidden?: boolean;
   balance_minor?: number;
   movements?: { id: string; type: string; amount_minor: number; currency: string; reference: string | null; created_by: string; created_at: string }[];
 };

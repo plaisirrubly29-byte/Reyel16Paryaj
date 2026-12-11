@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Modules\PointOfSale\Enums\PosOperation;
 use App\Modules\PointOfSale\Http\Resources\AdminPosOperationResource;
 use App\Modules\PointOfSale\Models\PosCounterOperation;
+use App\Modules\PointOfSale\Support\DayRange;
 use App\Support\Http\Pagination;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Carbon;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\Rule;
 
 /**
@@ -21,8 +23,22 @@ class AdminPosOperationController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $filters = $request->validate([
+        return AdminPosOperationResource::collection(self::filtered($request, PosCounterOperation::query(), [
             'outlet_id' => ['nullable', 'integer'],
+        ]));
+    }
+
+    /**
+     * Filtres communs au journal du Super Admin et à celui de l'Admin PDV (V2-H21, déjà limité à son PDV) : caisse,
+     * caissier, type financier, référence du reçu (casse et espaces ignorés), dates (jour de fin inclus).
+     *
+     * @param  Builder<PosCounterOperation>  $query
+     * @param  array<string, list<mixed>>  $extraRules
+     * @return LengthAwarePaginator<int, PosCounterOperation>
+     */
+    public static function filtered(Request $request, Builder $query, array $extraRules = []): LengthAwarePaginator
+    {
+        $filters = $request->validate($extraRules + [
             'register_id' => ['nullable', 'integer'],
             'cashier_id' => ['nullable', 'integer'],
             'type' => ['nullable', Rule::enum(PosOperation::class)->only(PosOperation::financial())],
@@ -31,20 +47,16 @@ class AdminPosOperationController extends Controller
             'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);
 
-        $operations = PosCounterOperation::query()
+        return $query
+            ->tap(fn ($q) => DayRange::apply($q, 'created_at', $filters['from'] ?? null, $filters['to'] ?? null))
             ->when($filters['outlet_id'] ?? null, fn ($q, $v) => $q->where('outlet_id', $v))
             ->when($filters['register_id'] ?? null, fn ($q, $v) => $q->where('register_id', $v))
             ->when($filters['cashier_id'] ?? null, fn ($q, $v) => $q->where('cashier_id', $v))
             ->when($filters['type'] ?? null, fn ($q, $v) => $q->where('type', $v))
             ->when($filters['reference'] ?? null, fn ($q, $v) => $q->where('reference', mb_strtoupper(trim($v))))
-            // Dates de jour inclusives (« du 05/12 au 05/12 » = toute la journée).
-            ->when($filters['from'] ?? null, fn ($q, $v) => $q->where('created_at', '>=', $v))
-            ->when($filters['to'] ?? null, fn ($q, $v) => $q->where('created_at', '<', Carbon::parse($v)->startOfDay()->addDay()))
             ->with(['outlet:id,code,name', 'register:id,code', 'cashier:id,name'])
             ->orderByDesc('id')
             ->paginate(Pagination::perPage($request))
             ->withQueryString();
-
-        return AdminPosOperationResource::collection($operations);
     }
 }

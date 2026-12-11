@@ -60,6 +60,11 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
   seule ; filtres PDV, caisse, caissier, type, référence, dates incluses) : opérations réussies seulement, sans clé
   d'idempotence ni empreinte ; les refus restent dans l'Audit Log. Écrans : `frontend/src/admin/pos/` (section
   « Points de vente » de l'administration).
+- V2-H21 : journal des opérations du PDV pour son Admin, `GET /pos/outlets/{outlet}/operations` (Admin de ce PDV
+  seulement, caissier refusé ; mêmes filtres que H20, partagés par `AdminPosOperationController::filtered`, sans
+  `outlet_id` : le PDV est celui de l'URL). Dates des listes (opérations, sessions, audit) : le jour de fin est inclus
+  en entier (`Support\DayRange`) ; auparavant, sessions et audit s'arrêtaient à minuit. Écrans de l'Admin PDV :
+  `frontend/src/features/pos/admin/` (« Gérer ce point de vente »).
 
 ## Paramètres
 

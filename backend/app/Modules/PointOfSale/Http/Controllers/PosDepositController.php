@@ -34,7 +34,7 @@ class PosDepositController extends Controller
     public function store(PosDepositRequest $request, PosOutlet $outlet, PosRegister $register): JsonResponse
     {
         $operation = $this->deposits->deposit($request->user(), $register, $request->customerToken(), $request->amountMinor(),
-            $request->currency(), $request->idempotencyKey());
+            $request->currency());
 
         $customer = $this->deposits->ledgerEntry($operation)->wallet->user;
         $operation->load(['outlet:id,code,name', 'register:id,code', 'cashier:id,name']);

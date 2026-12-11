@@ -14,6 +14,13 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class PosAuditEntryResource extends JsonResource
 {
+    /**
+     * Identifiants internes que l'Admin du PDV n'a pas à connaître (revue de sécurité, lot 2) : numéro du compte du
+     * joueur, écriture du ledger, portefeuille. Ils restent dans l'Audit Log du Super Admin. À compléter si une
+     * opération (V2-H12 et suivantes) écrit un autre identifiant interne dans l'audit.
+     */
+    public const INTERNAL_KEYS = ['customer_id', 'ledger_entry_id', 'wallet_id'];
+
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
@@ -35,9 +42,18 @@ class PosAuditEntryResource extends JsonResource
             'result' => $pos['result'] ?? null,
             'reference' => $this->reference,
             'reason' => $log->reason,
-            'before' => $log->before,
-            'after' => $log->after,
+            'before' => self::withoutInternalIds($log->before),
+            'after' => self::withoutInternalIds($log->after),
             'created_at' => $log->created_at->toIso8601String(),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $values
+     * @return array<string, mixed>|null
+     */
+    private static function withoutInternalIds(?array $values): ?array
+    {
+        return $values === null ? null : array_diff_key($values, array_flip(self::INTERNAL_KEYS));
     }
 }

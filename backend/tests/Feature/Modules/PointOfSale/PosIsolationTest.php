@@ -125,6 +125,22 @@ class PosIsolationTest extends TestCase
         $this->assertSame(0, PosAuditEntry::count());
     }
 
+    public function test_a_player_or_an_admin_gets_the_same_404_without_filling_the_audit(): void
+    {
+        $player = User::factory()->create();
+        $staff = User::factory()->withRole(RoleSlug::SuperAdmin)->create();
+
+        foreach ([$player, $staff] as $user) {
+            $this->app['auth']->forgetGuards();
+            $this->actingAsVerifiedAdmin($user);
+            $this->getJson("/api/v1/pos/outlets/{$this->a1->id}/registers")->assertNotFound();
+            $this->getJson('/api/v1/pos/outlets/999999')->assertNotFound();
+        }
+
+        // Revue de sécurité, lot 2 : sans cela, tout compte connecté pouvait remplir l'Audit Log.
+        $this->assertSame(0, AuditLog::where('action', AuditAction::PosAccessDenied)->count());
+    }
+
     public function test_access_is_lost_immediately(): void
     {
         $this->actingAsVerifiedAdmin($this->adminA)->getJson("/api/v1/pos/outlets/{$this->a2->id}")->assertOk();
@@ -197,6 +213,34 @@ class PosIsolationTest extends TestCase
 
         // Le PDV B n'est pas le sien : 404, comme partout.
         $this->getJson("/api/v1/pos/outlets/{$this->b->id}/audit-logs")->assertNotFound();
+    }
+
+    public function test_the_outlet_audit_date_filter_includes_the_whole_last_day(): void
+    {
+        $audit = app(PosAudit::class);
+        $this->travelTo('2026-12-05 23:59:00');
+        $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'SOIR');
+        $this->travelTo('2026-12-06 00:00:01');
+        $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'LENDEMAIN');
+
+        // « Du 05/12 au 05/12 » : toute la journée (V2-H21), pas seulement minuit.
+        $this->actingAsVerifiedAdmin($this->adminA)->getJson("/api/v1/pos/outlets/{$this->a1->id}/audit-logs?from=2026-12-05&to=2026-12-05")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.reference', 'SOIR');
+    }
+
+    public function test_the_outlet_audit_reference_filter_ignores_case_and_spaces(): void
+    {
+        $audit = app(PosAudit::class);
+        $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'POS-20261205-ABC123');
+        $audit->record(AuditAction::PosAccessDenied, $this->a1, actor: $this->cashierA, reference: 'POS-20261205-XYZ789');
+
+        // Référence tapée à la main depuis un reçu : même résultat que l'onglet Opérations.
+        $this->actingAsVerifiedAdmin($this->adminA)->getJson("/api/v1/pos/outlets/{$this->a1->id}/audit-logs?reference=".urlencode(' pos-20261205-abc123 '))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.reference', 'POS-20261205-ABC123');
     }
 
     public function test_a_cashier_cannot_read_the_outlet_audit(): void

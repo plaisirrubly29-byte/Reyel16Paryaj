@@ -60,8 +60,8 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H17 | Paiement des gains au guichet | H16 | | ⏳ |
 | V2-H18 | Annulation au guichet (3 niveaux) | H16 | | ⏳ |
 | V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
-| V2-H20 | Écrans Super Admin | H05, H07, H19 | `feature/pdv-h20-super-admin` | 🔄 1re partie sans statistiques : a commitée (b43f256), b en cours ; statistiques après H19 |
-| V2-H21 | Écrans Admin PDV | H06, H19 | | ⏳ |
+| V2-H20 | Écrans Super Admin | H05, H07, H19 | `feature/pdv-h20-super-admin` | 🔄 1re partie sans statistiques commitée : a (b43f256), b (a04e8fa) ; statistiques après H19 |
+| V2-H21 | Écrans Admin PDV | H06, H19 | `feature/pdv-h21-admin-pdv` | 🔄 1re partie sans statistiques : a (6ec5b7e), b (7378c52), bouton « Appliquer les filtres » de l'audit ; statistiques après H19 |
 | V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; reste retrait, pari, paiement, annulation |
 | V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
 
@@ -178,3 +178,31 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   de la matrice des permissions), écrans des comptes PDV, des paramètres et du journal. Section dans le groupe
   « Contrôle » (spec § 3). Fichiers partagés : `admin/navigation.ts`, `app/router.tsx`, `PermissionMatrixTest`,
   `docs/permissions-matrix.md` (ajouts). Statistiques : après H19.
+- **05/12** — V2-H21, 1re partie a (branche partie de `a04e8fa`, frontend seul, endpoints V2-H06 et V2-H07) : espace
+  de gestion de l'Admin PDV dans le site PDV (`/pos/outlets/:id/manage`, lien « Gérer ce point de vente » sur
+  l'accueil, pour l'Admin de ce PDV seulement). Onglet Caisses : création (nom, appareil d'impression), renommage,
+  activation et désactivation confirmées, caissiers attribués et leurs opérations (liste complète, avant et après
+  confirmés), retrait d'une attribution, blocages en cours sans motif. Sa propre caisse (donnée par le Super Admin)
+  reste en lecture seule ; il n'est jamais proposé à l'attribution. Onglet Caissiers : statut et caisses, lecture
+  seule (comptes gérés par le Super Admin). b à venir : endpoint du journal des opérations du PDV, sessions,
+  opérations, audit. Fichier partagé : `app/router.tsx` (ajouts).
+- **05/12** — Essai réel de H21-1a par Benginio (Admin PDV d'essai, base locale) : caisse C2 créée, activée et
+  attribuée au caissier d'essai, vérifié en base et dans l'audit du PDV.
+- **05/12** — V2-H21, 1re partie b : endpoint `GET /pos/outlets/{outlet}/operations` (journal du PDV pour son Admin,
+  filtres partagés avec H20) ; onglets Sessions (filtre « écarts », fiche, fermeture forcée avec montant et motif),
+  Opérations et Audit (jamais relu automatiquement : chaque lecture est journalisée). Correction : le jour de fin des
+  filtres de dates des sessions et de l'audit est maintenant inclus (il s'arrêtait à minuit), comme pour les
+  opérations. Bouton « Confirmer » amené à l'écran avec le focus (retour de l'essai). Fichier partagé :
+  `app/router.tsx` (ajouts).
+- **05/12** — Audit de l'Admin PDV, retour de l'essai (un changement de date = une lecture journalisée de plus) :
+  les filtres se règlent en brouillon et partent ensemble avec « Appliquer les filtres » ; mention « Filtres modifiés,
+  non appliqués. » tant que ce n'est pas fait ; « Effacer » et « Actualiser » inchangés. Frontend seul.
+- **05/12** — Audit de l'Admin PDV : le filtre de référence ignore les majuscules et les espaces autour, comme
+  l'onglet Opérations (une référence tapée en minuscules ne trouvait rien) ; champ renommé « Référence du reçu », avec
+  l'exemple « POS-… » et une aide (retour de l'essai : on ne savait pas quoi y taper).
+- **05/12** — Revue de sécurité anticipée (H23, lecture seule) : 1 point élevé, 3 moyens, plusieurs faibles ; aucun accès
+  entre PDV, aucun contournement du MFA. Lot 1 corrigé : un dépôt ne peut plus être crédité deux fois. Le jeton de la
+  recherche du client porte un numéro unique, qui sert de clé d'idempotence au dépôt (une recherche = au plus un dépôt,
+  même si l'écran change de clé) ; l'écran garde la même clé après une issue inconnue (réseau, « en cours », 408, 5xx)
+  et ne propose plus que « Réessayer le dépôt ». Aucune migration. Lots 2 et 3 (points moyens et faibles, décisions de
+  Rubly) à suivre.

@@ -38,7 +38,8 @@ use Throwable;
  *  5. opération non bloquée ..................................... operation_blocked (409)
  *  6. session de caisse ouverte (ce compte, cette caisse) ........ session_required (409)
  *  7. montant et devise ......................................... amount_invalid | currency_not_supported (422)
- * Les conditions 3 et 4 sont relues sous verrou : une désactivation ou un retrait de permission simultané gagne.
+ * Les conditions 3 et 4 sont relues sous verrou, statut du compte compris : une suspension, une désactivation ou un
+ * retrait de permission simultané gagne.
  *
  * Idempotence (N4) : clé unique par caissier ; même clé et même requête = l'opération déjà faite, rien n'est refait ;
  * même clé, autre requête = idempotency_key_reused. Tout refus annule la transaction, puis est tracé (N6).
@@ -142,6 +143,15 @@ class PosOperationGate
         }
     }
 
+    /**
+     * Refus décidé avant la porte (ex. jeton de recherche du client invalide, V2-H11) : tracé comme les refus de la
+     * porte (N6), pour qu'aucune tentative ne passe sans trace (revue de sécurité, lot 2).
+     */
+    public function traceRefusal(User $actor, PosRegister $register, PosOperation $operation, ?int $amountMinor, string $code): void
+    {
+        $this->refused($actor, $register, $operation, $amountMinor, $code, 'refused');
+    }
+
     /** @param Closure(PosOperationContext): array<string, mixed> $work */
     private function execute(User $actor, PosRegister $register, PosOperation $operation, int $amountMinor, string $currency,
         string $key, string $fingerprint, Closure $work, ?string $reason): PosCounterOperation
@@ -240,7 +250,7 @@ class PosOperationGate
             default => false,
         };
 
-        $assignment = $member && $actor->status->canAuthenticate()
+        $assignment = $member && $this->accountActive($actor, $lock)
             ? PosRegisterAssignment::where('register_id', $register->id)->where('user_id', $actor->id)
                 ->when($lock, fn ($q) => $q->sharedLock())
                 ->first()
@@ -251,6 +261,21 @@ class PosOperationGate
         }
 
         return $assignment;
+    }
+
+    /**
+     * Statut du compte : sous verrou, relu en base (revue de sécurité, lot 2). Le compte chargé au début de la requête
+     * peut avoir été suspendu depuis ; la suspension simultanée gagne, comme la désactivation dans le PDV.
+     */
+    private function accountActive(User $actor, bool $lock): bool
+    {
+        if (! $lock) {
+            return $actor->status->canAuthenticate();
+        }
+
+        $fresh = User::whereKey($actor->id)->sharedLock()->first(['id', 'status']);
+
+        return $fresh !== null && $fresh->status->canAuthenticate();
     }
 
     /** @throws ApiException operation_not_permitted */
