@@ -23,9 +23,9 @@ final class UserSearch
 
         return $query->where(fn ($q) => $q
             ->when($emailFragments,
-                fn ($q) => $q->whereRaw("LOWER(email) LIKE ? ESCAPE '\\'", [$like]),
+                fn ($q) => $q->whereRaw('LOWER(email) LIKE ? ESCAPE ?', [$like, '\\']),
                 fn ($q) => $q->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($search))]))
-            ->orWhereRaw("LOWER(name) LIKE ? ESCAPE '\\'", [$like])
+            ->orWhereRaw('LOWER(name) LIKE ? ESCAPE ?', [$like, '\\'])
             ->when(strlen($phone) === 8 && ctype_digit($phone), fn ($q) => $q->orWhere('phone', $phone))
             ->when(ctype_digit($search), fn ($q) => $q->orWhere('id', (int) $search)));
     }
