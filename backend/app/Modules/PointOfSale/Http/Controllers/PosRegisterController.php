@@ -7,11 +7,13 @@ use App\Modules\PointOfSale\Enums\PosOperation;
 use App\Modules\PointOfSale\Enums\PrintProfile;
 use App\Modules\PointOfSale\Enums\RegisterStatus;
 use App\Modules\PointOfSale\Http\Resources\PosMyRegisterResource;
+use App\Modules\PointOfSale\Http\Resources\PosRegisterBlockResource;
 use App\Modules\PointOfSale\Http\Resources\PosRegisterResource;
 use App\Modules\PointOfSale\Http\Resources\PosStaffResource;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Models\PosRegisterAssignment;
+use App\Modules\PointOfSale\Models\PosRegisterBlock;
 use App\Modules\PointOfSale\Models\PosStaff;
 use App\Modules\PointOfSale\Services\PosAccess;
 use App\Modules\PointOfSale\Services\PosRegisterService;
@@ -110,11 +112,25 @@ class PosRegisterController extends Controller
     {
         $assignments = PosRegisterAssignment::where('user_id', $request->user()->id)
             ->whereHas('register', fn ($q) => $q->where('outlet_id', $outlet->id))
-            ->with(['register', 'permissions'])
+            ->with(['register.blocks' => fn ($q) => $q->active(), 'permissions'])
             ->orderBy('register_id')
             ->get();
 
         return PosMyRegisterResource::collection($assignments);
+    }
+
+    /** Blocages en cours sur les caisses de ce PDV (V2-H07, L5) : lecture seule, sans motif ; seul le Super Admin lève. */
+    public function blocks(Request $request, PosOutlet $outlet): AnonymousResourceCollection
+    {
+        $this->authorizeAdmin($request, $outlet);
+
+        $blocks = PosRegisterBlock::active()
+            ->whereIn('register_id', $outlet->registers()->select('id'))
+            ->with('register:id,code')
+            ->orderBy('id')
+            ->get();
+
+        return PosRegisterBlockResource::collection($blocks);
     }
 
     /** @return list<PosOperation> */

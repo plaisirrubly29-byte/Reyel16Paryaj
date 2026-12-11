@@ -46,4 +46,10 @@ class PosRegister extends Model
     {
         return $this->hasMany(PosRegisterAssignment::class, 'register_id');
     }
+
+    /** Blocages posés par le Super Admin, levés compris (V2-H07). @return HasMany<PosRegisterBlock, $this> */
+    public function blocks(): HasMany
+    {
+        return $this->hasMany(PosRegisterBlock::class, 'register_id');
+    }
 }

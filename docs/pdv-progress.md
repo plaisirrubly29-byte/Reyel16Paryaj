@@ -46,8 +46,8 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02 (#383 lu, pas attendu) | `feature/pdv-h03-comptes` | ✅ Commitée (ddf10d2) |
 | V2-H04 | Isolation par PDV, audit `pos.*` | H03 | `feature/pdv-h04-isolation` | ✅ Commitée (cb623e6) |
 | V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | `feature/pdv-h05-super-admin` | ✅ Commitée (a16c26d, 2f078f8, 56316cd) |
-| V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | `feature/pdv-h06-caisses` | 🔄 Codée, tests verts, à commiter |
-| V2-H07 | Blocages : caisse entière et par opération | H06 | | ⏳ |
+| V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | `feature/pdv-h06-caisses` | ✅ Commitée (248a72e) |
+| V2-H07 | Blocages : caisse entière et par opération | H06 | `feature/pdv-h07-blocages` | 🔄 Codée, tests verts, à commiter |
 | V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Commitée (697aed4) |
 | V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | | ⏳ |
 | V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | | ⏳ |
@@ -129,3 +129,11 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   K5 : droits de l'Admin PDV fixes en v1, l'audit du PDV revient à son Admin. K6 : PDV fermé → `outlet_closed`,
   suspendu → encore modifiable. Activation d'un PDV : une caisse active attribuée à un caissier actif (`register`
   dans `missing`). Transfert d'un caissier : ses permissions partent avec ses caisses.
+- **04/12** — L1 à L6 validés par Benginio. V2-H07 (branche partie de `feature/pdv-h06-caisses`) :
+  `pos_register_blocks` (une ligne par blocage, caisse entière ou opération financière, levée unique, ni suppression ni
+  modification : déclencheurs PostgreSQL et garde du modèle ; un seul blocage actif par caisse et opération, index
+  unique partiel). Super Admin : historique (`pos.view`), blocage et levée avec motif (`pos.manage`), audit
+  `pos.register_blocked` / `pos.register_unblocked` réservé au Super Admin (L5). Admin PDV : `GET /blocks`, blocages
+  en cours sans motif ; « mes caisses » : champ `blocked`. `PosBlocks::assertOperationAllowed` (pour H10) : refuse
+  hors transaction, verrouille la caisse, `register_blocked` / `operation_blocked`, jamais la consultation (L3).
+  Test PostgreSQL (déclencheurs, index, verrou `FOR UPDATE`) ignoré sous SQLite : à lancer sur PostgreSQL.

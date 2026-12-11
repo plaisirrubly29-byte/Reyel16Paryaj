@@ -42,6 +42,7 @@ Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · �
 | Points de vente — consulter / créer, modifier, changer le statut, nommer l'Admin PDV (motif ; D-22, V2-H05) | ✅ | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Points de vente — comptes Admin PDV et caissiers : consulter / créer, transférer, désactiver (motif ; V2-H05) | ✅ | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Points de vente — caisses : consulter / attribuer une caisse à l'Admin PDV, la lui retirer (motif ; V2-H06, K4 : les caissiers sont attribués par l'Admin PDV dans son espace) | ✅ | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
+| Points de vente — blocages de caisse : historique / bloquer la caisse entière ou une opération, lever (motif ; V2-H07 ; l'Admin PDV voit les blocages en cours sans le motif) | ✅ | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Limites jeu responsable | 👁 | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
 | Alertes AML — consulter / classer ou signaler (motif) | 👁 | ❌ | 👁 | ❌ | ✅ | ✅ | ❌ |
 | KYC — consulter les pièces, valider un dossier (motif) | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ |

@@ -168,6 +168,12 @@ class PermissionMatrixTest extends TestCase
             'PUT api/v1/admin/pos/outlets/{outlet}/registers/{register}/assignments/{user}',
             'DELETE api/v1/admin/pos/outlets/{outlet}/registers/{register}/assignments/{user}',
         ],
+        // V2-H07 (D-22) : blocages par le Super Admin seul (spec § 1 et § 6).
+        'Points de vente — blocages de caisse : historique / bloquer, lever (motif)' => [
+            'GET api/v1/admin/pos/outlets/{outlet}/registers/{register}/blocks',
+            'POST api/v1/admin/pos/outlets/{outlet}/registers/{register}/blocks',
+            'POST api/v1/admin/pos/outlets/{outlet}/registers/{register}/blocks/{block}/lift',
+        ],
         'Limites jeu responsable' => ['GET api/v1/admin/users/{user}/responsible-gaming', 'POST api/v1/admin/users/{user}/responsible-gaming/reopen'],
         'Alertes AML — consulter / traiter' => [
             'GET api/v1/admin/aml/alerts', 'GET api/v1/admin/aml/alerts/{alert}', 'POST api/v1/admin/aml/alerts/{alert}/review',
@@ -521,6 +527,18 @@ class PermissionMatrixTest extends TestCase
         // PDV inexistant : un rôle autorisé reçoit 404, rien n'est enregistré.
         $this->assertAccess('PUT', $assignment, [self::SUPER_ADMIN]);
         $this->assertAccess('DELETE', $assignment, [self::SUPER_ADMIN]);
+    }
+
+    /** Blocages de caisse (V2-H07, spec § 6) : posés et levés par le Super Admin seul. */
+    public function test_row_pos_register_blocks_are_set_and_lifted_by_super_admin_only(): void
+    {
+        config(['pos.enabled' => true]);
+        $blocks = 'pos/outlets/'.self::MISSING.'/registers/'.self::MISSING.'/blocks';
+
+        $this->assertAccess('GET', $blocks, [self::SUPER_ADMIN, self::COMPLIANCE, self::RISK]);
+        // PDV inexistant : un rôle autorisé reçoit 404, rien n'est enregistré.
+        $this->assertAccess('POST', $blocks, [self::SUPER_ADMIN]);
+        $this->assertAccess('POST', $blocks.'/'.self::MISSING.'/lift', [self::SUPER_ADMIN]);
     }
 
     /** risk.manage (Risk & Fraud, V2-G03) : seulement les plafonds du groupe Risque, versionnés et audités comme les autres. */

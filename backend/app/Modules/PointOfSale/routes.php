@@ -2,6 +2,7 @@
 
 use App\Modules\PointOfSale\Http\Controllers\AdminPosAccountController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosOutletController;
+use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterBlockController;
 use App\Modules\PointOfSale\Http\Controllers\AdminPosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosAuditLogController;
 use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
@@ -48,6 +49,13 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->p
         Route::put('/outlets/{outlet}/registers/{register}/assignments/{user}', [AdminPosRegisterController::class, 'assign'])->middleware(['permission:pos.manage', 'idempotent']);
         Route::delete('/outlets/{outlet}/registers/{register}/assignments/{user}', [AdminPosRegisterController::class, 'unassign'])->middleware(['permission:pos.manage', 'idempotent']);
     });
+
+    // Blocages d'une caisse (V2-H07, spec § 6) : historique ; caisse entière ou une opération, levée ; motif obligatoire.
+    Route::scopeBindings()->whereNumber(['outlet', 'register', 'block'])->group(function () {
+        Route::get('/outlets/{outlet}/registers/{register}/blocks', [AdminPosRegisterBlockController::class, 'index'])->middleware('permission:pos.view');
+        Route::post('/outlets/{outlet}/registers/{register}/blocks', [AdminPosRegisterBlockController::class, 'store'])->middleware(['permission:pos.manage', 'idempotent']);
+        Route::post('/outlets/{outlet}/registers/{register}/blocks/{block}/lift', [AdminPosRegisterBlockController::class, 'lift'])->middleware(['permission:pos.manage', 'idempotent']);
+    });
 });
 
 // Espaces Admin PDV et Caissier : comptes des points de vente seulement (404 pour tout autre compte), MFA obligatoire
@@ -63,6 +71,7 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
         // Caisses, caissiers et attributions (V2-H06) : Admin de ce PDV seulement ; « mes caisses » pour tout compte.
         Route::get('/my-registers', [PosRegisterController::class, 'mine']);
         Route::get('/staff', [PosRegisterController::class, 'staff']);
+        Route::get('/blocks', [PosRegisterController::class, 'blocks']); // V2-H07 : blocages en cours, lecture seule
         Route::get('/registers', [PosRegisterController::class, 'index']);
         Route::post('/registers', [PosRegisterController::class, 'store'])->middleware('idempotent');
         Route::scopeBindings()->whereNumber(['register', 'user'])->group(function () {
