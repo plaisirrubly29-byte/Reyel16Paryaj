@@ -13,9 +13,9 @@ conservé.
 | Étape | Contenu | État |
 |---|---|---|
 | 1 | Tables, API joueur (ouverture, liste, détail, messages, réouverture, pièces jointes) | Fait |
-| 2 | API admin (file, fiche, réponse et note interne, statut, attribution), fermeture automatique, permissions, audit | À faire |
+| 2 | API admin (file, fiche, réponse et note interne, statut, attribution), fermeture automatique, permissions, audit | Fait |
 | — | Lien vers un agent | Avec V2-G01 |
-| — | Notification au joueur à chaque réponse | Avec V2-E04 |
+| — | Notification au joueur à chaque réponse | Avec V2-E04 (événement déjà émis) |
 
 ## Tables
 
@@ -42,10 +42,38 @@ conservé.
 | `resolved` | `closed`, `in_progress` |
 | `closed` | `in_progress` |
 
-Transitions de l'équipe : `ComplaintStatus::allowedTargets()` (contrat : `POST /admin/complaints/{id}/status`).
+Transitions de l'équipe : `ComplaintStatus::allowedTargets()` (contrat : `POST /admin/complaints/{id}/status`) ;
+toute autre transition, y compris vers le même statut : `409 complaint_invalid_transition`. Le motif d'un passage
+en resolved est montré au joueur (`resolution`) ; les autres restent internes.
 Réouverture par le joueur : resolved ou closed → in_progress, avec motif, jusqu'à `complaints.reopen_window_days`
 (30 jours) après le passage en resolved. Fermeture automatique : resolved → closed après `complaints.auto_close_days`
-(7 jours, étape 2).
+(7 jours), par la commande `complaints:close-resolved` planifiée toutes les heures ; la date de résolution est
+gardée, donc le joueur peut encore rouvrir dans les 30 jours.
+
+## Équipe
+
+| Route | Permission |
+|---|---|
+| `GET /admin/complaints` (file et filtres), `GET /admin/complaints/{id}` (fiche) | `complaints.view` |
+| `GET /admin/complaints/{id}/attachments/{attachment}` (ouverture auditée) | `complaints.view` |
+| `POST /admin/complaints/{id}/messages` (réponse `player` ou note `internal`) | `complaints.manage` |
+| `POST /admin/complaints/{id}/status` (motif, `Idempotency-Key`) | `complaints.manage` |
+| `PUT /admin/complaints/{id}/assignee` | `complaints.manage` |
+
+Rôles (décision du 2026-11-22, `docs/permissions-matrix.md`) : consulter — Super Admin, Finance (lecture seule),
+Support, Conformité, Risk & Fraud ; traiter — les mêmes sans la Finance.
+
+- File : sans filtre de statut, réclamations ouvertes, plus anciennes d'abord ; resolved ou closed, plus récentes
+  d'abord. Filtres : `category`, `user_id`, `assigned_to` (`me`, `none` ou un identifiant), `older_than_hours` (le
+  joueur attend une réponse depuis N heures), `q` (numéro, même partiel, ou référence du ticket lié).
+- Une première réponse visible fait passer une réclamation `new` en `in_progress` et clôt l'attente du joueur ; une
+  note interne ne change rien pour le joueur.
+- Attribution : seulement à un administrateur qui a `complaints.manage` (`422 complaint_assignee_invalid`) ;
+  `assignee_id: null` libère la réclamation.
+- Audit : `complaint.replied`, `complaint.note_added`, `complaint.status_changed` (avec motif ; sans acteur pour la
+  fermeture automatique), `complaint.assigned`, `complaint.attachment_viewed`.
+- Notification au joueur : l'événement `Events\StaffRepliedToComplaint` est émis à chaque réponse visible ; aucun
+  écouteur tant que V2-E04 (#182) n'existe pas.
 
 ## Règles
 

@@ -207,6 +207,86 @@ describe('tableau de bord', () => {
     expect(screen.getByRole('link', { name: /Incident en cours/ })).toHaveAttribute('href', '/admin/system');
   });
 
+  it('affiche les dépôts, retraits, la marge par produit, la borlette et les joueurs actifs (V2-F05)', async () => {
+    const withPayments = {
+      ...summary,
+      users: { ...summary.users, active_players: 250 },
+      betting: { ...summary.betting, lottery: { tickets_sold: 12, stakes_minor: 240_00, tickets_settled: 9, payouts_minor: 400_00 } },
+      finance: {
+        ...summary.finance,
+        payments_available: true,
+        withdrawals_available: true,
+        ledger: {
+          stakes_minor: 1_740_00,
+          returns_minor: 1_200_00,
+          gross_gaming_revenue_minor: 540_00,
+          by_product: [
+            { product: 'sports', stakes_minor: 1_500_00, returns_minor: 800_00, gross_gaming_revenue_minor: 700_00 },
+            { product: 'lottery', stakes_minor: 240_00, returns_minor: 400_00, gross_gaming_revenue_minor: -160_00 },
+          ],
+        },
+        payments: {
+          deposits_count: 18,
+          deposits_minor: 25_000_00,
+          depositors: 15,
+          first_deposits: 6,
+          withdrawals_count: 4,
+          withdrawals_minor: 8_000_00,
+          net_deposits_minor: 17_000_00,
+          pending_withdrawals_count: 2,
+          pending_withdrawals_minor: 1_500_00,
+          deposits_daily_minor: series(Array(7).fill(3_000_00)),
+        },
+      },
+    };
+    mockApi({
+      'GET /me': { status: 200, body: { data: superAdmin } },
+      'GET /admin/dashboard': { status: 200, body: { data: withPayments } },
+      'GET /admin/alerts': { status: 200, body: { data: [] } },
+    });
+
+    renderApp('/admin');
+
+    // Le prestataire est actif : la carte « Manuels » (fausse en Production) n'apparaît plus.
+    const deposits = (await screen.findByText('Dépôts', { selector: '.kpi-label' })).closest('a')!;
+    expect(within(deposits).getByText(/25\s000,00/)).toBeInTheDocument();
+    expect(within(deposits).getByText('18 dépôts · 6 premiers dépôts')).toBeInTheDocument();
+    expect(screen.queryByText('Manuels')).not.toBeInTheDocument();
+
+    const activePlayers = screen.getByText('Joueurs actifs', { selector: '.kpi-label' }).closest('article')!;
+    expect(within(activePlayers).getByText('250')).toBeInTheDocument();
+    expect(within(activePlayers).getByText('20 % des comptes')).toBeInTheDocument();
+
+    const payments = screen.getByRole('heading', { name: 'Paiements' }).closest('section')!;
+    expect(within(payments).getByText(/8\s000,00/)).toBeInTheDocument();
+    expect(within(payments).getByText(/\+\s?17\s000,00/)).toBeInTheDocument();
+    expect(within(payments).getByText('Retraits en attente · 2 demandes')).toBeInTheDocument();
+
+    const gaming = screen.getByRole('heading', { name: 'Produit brut par produit' }).closest('section')!;
+    expect(within(gaming).getByText('Paris sportifs')).toBeInTheDocument();
+    expect(within(gaming).getByText(/[−-]\s?160,00/)).toBeInTheDocument();
+    expect(within(gaming).getByText(/\+\s?540,00/)).toBeInTheDocument();
+
+    const lottery = screen.getByRole('heading', { name: 'Borlette' }).closest('section')!;
+    expect(within(lottery).getByText('12')).toBeInTheDocument();
+    expect(within(lottery).getByText(/400,00/)).toBeInTheDocument();
+  });
+
+  it('montre la carte « Manuels » seulement quand aucun prestataire n\'est activé', async () => {
+    mockApi({
+      'GET /me': { status: 200, body: { data: superAdmin } },
+      'GET /admin/dashboard': { status: 200, body: { data: summary } },
+      'GET /admin/alerts': { status: 200, body: { data: [] } },
+    });
+
+    renderApp('/admin');
+
+    expect(await screen.findByText('Manuels')).toBeInTheDocument();
+    // API plus ancienne, sans les nouveaux champs : pas de panneau vide ni d'erreur.
+    expect(screen.queryByRole('heading', { name: 'Paiements' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Joueurs actifs', { selector: '.kpi-label' })).not.toBeInTheDocument();
+  });
+
   it('transmet la période choisie à l\'API', async () => {
     const fetchMock = mockApi({
       'GET /me': { status: 200, body: { data: superAdmin } },

@@ -18,6 +18,8 @@ export type DashboardSummary = {
     excluded: number;
     new_today: number;
     new_in_period: number;
+    /** V2-F05 : joueurs qui ont misé dans la période (paris ou borlette). Absent d'une API plus ancienne. */
+    active_players?: number;
     registrations: DailyPoint[];
   };
   betting?: {
@@ -32,6 +34,8 @@ export type DashboardSummary = {
     stakes_by_sport: { sport: string; name: string; tickets: number; stakes_minor: number }[];
     tickets: DailyPoint[];
     stakes_daily_minor: DailyPoint[];
+    /** V2-F05 : borlette (fiches vendues, gains des fiches réglées). */
+    lottery?: { tickets_sold: number; stakes_minor: number; tickets_settled: number; payouts_minor: number };
   };
   finance?: {
     settled_stakes_minor: number;
@@ -39,6 +43,27 @@ export type DashboardSummary = {
     gross_gaming_revenue_minor: number;
     pending_corrections: number;
     payments_available: boolean;
+    withdrawals_available?: boolean;
+    /** V2-F05 : jeu d'après le ledger (argent entré et sorti dans la période), paris et borlette. */
+    ledger?: {
+      stakes_minor: number;
+      returns_minor: number;
+      gross_gaming_revenue_minor: number;
+      by_product: { product: 'sports' | 'lottery'; stakes_minor: number; returns_minor: number; gross_gaming_revenue_minor: number }[];
+    };
+    /** V2-F05 : dépôts et retraits d'après le ledger (prestataire et saisies manuelles, crédits fictifs exclus). */
+    payments?: {
+      deposits_count: number;
+      deposits_minor: number;
+      depositors: number;
+      first_deposits: number;
+      withdrawals_count: number;
+      withdrawals_minor: number;
+      net_deposits_minor: number;
+      pending_withdrawals_count: number;
+      pending_withdrawals_minor: number;
+      deposits_daily_minor: DailyPoint[];
+    };
   };
   catalogue?: { events_live: number; events_scheduled: number; events_next_24h: number; markets_open: number; markets_suspended: number };
 };

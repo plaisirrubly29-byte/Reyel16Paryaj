@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\IdentityAccess\Services\KycService;
+use App\Modules\Notifications\Services\PlayerNotifier;
 use App\Modules\Payments\Contracts\PayoutProvider;
 use App\Modules\Payments\Enums\PaymentDirection;
 use App\Modules\Payments\Enums\PaymentStatus;
@@ -44,6 +45,7 @@ class PayoutService
         private readonly LedgerService $ledger,
         private readonly AuditLogger $audit,
         private readonly KycService $kyc,
+        private readonly PlayerNotifier $notifier,
     ) {}
 
     /** Prestataire qui verse, s'il est activé, configuré pour les retraits, et si les retraits sont ouverts. */
@@ -318,6 +320,7 @@ class PayoutService
             reason: 'Versé par le prestataire',
             metadata: ['user_id' => $transaction->user_id, 'provider' => $transaction->provider],
         );
+        $this->notifier->withdrawalPaid($transaction->user, $transaction->reference, $transaction->amount_minor, $transaction->currency);
     }
 
     /** @param  array<string, mixed>  $metadata */
@@ -331,6 +334,7 @@ class PayoutService
             reason: $message !== '' ? $message : 'Refusé par le prestataire',
             metadata: ['user_id' => $transaction->user_id, 'provider' => $transaction->provider],
         );
+        $this->notifier->withdrawalFailed($transaction->user, $transaction->reference, $transaction->amount_minor, $transaction->currency);
     }
 
     /** Montant réservé rendu par une écriture reversal de l'écriture withdrawal (contrat V2-B03), une seule fois. */
