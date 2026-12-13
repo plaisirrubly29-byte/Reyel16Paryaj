@@ -6,6 +6,7 @@ use App\Modules\Lottery\Enums\LotteryTicketStatus;
 use App\Modules\Lottery\Models\LotteryPlay;
 use App\Modules\Lottery\Models\LotteryResult;
 use App\Modules\Lottery\Models\LotteryTicket;
+use App\Modules\Notifications\Services\PlayerNotifier;
 use App\Modules\Wallet\Services\LedgerService;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -21,7 +22,10 @@ use Illuminate\Support\Facades\Log;
  */
 class LotterySettlementService
 {
-    public function __construct(private readonly LedgerService $ledger) {}
+    public function __construct(
+        private readonly LedgerService $ledger,
+        private readonly PlayerNotifier $notifier,
+    ) {}
 
     /** Règle toutes les fiches en attente qui ont un résultat, et annule celles restées sans résultat trop longtemps. */
     public function settleDue(?CarbonImmutable $now = null): LotterySettlementReport
@@ -110,6 +114,11 @@ class LotterySettlementService
         };
         $ticket->update(['status' => $status, 'payout_minor' => $won + $refunded, 'settled_at' => now()]);
         $report->count($status);
+
+        // Notification (V2-E04) : seulement le gain, pas le remboursement d'une ligne annulée.
+        if ($won > 0) {
+            $this->notifier->ticketWon($ticket->user, $ticket->reference, (string) $ticket->id, $won, $ticket->currency, lottery: true);
+        }
 
         Log::info('lottery.ticket_settled', ['ticket' => $ticket->reference, 'status' => $status->value, 'payout_minor' => $won + $refunded]);
 

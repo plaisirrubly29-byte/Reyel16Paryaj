@@ -11,6 +11,7 @@ use App\Modules\IdentityAccess\Enums\KycStatus;
 use App\Modules\IdentityAccess\Enums\KycSubmissionStatus;
 use App\Modules\IdentityAccess\Models\KycFile;
 use App\Modules\IdentityAccess\Models\KycSubmission;
+use App\Modules\Notifications\Services\PlayerNotifier;
 use App\Modules\Wallet\Enums\LedgerEntryType;
 use App\Modules\Wallet\Models\LedgerEntry;
 use App\Modules\Wallet\Services\LedgerService;
@@ -40,6 +41,7 @@ class KycService
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly LedgerService $ledger,
+        private readonly PlayerNotifier $notifier,
     ) {}
 
     /**
@@ -197,6 +199,10 @@ class KycService
                 actor: $actor,
                 metadata: ['user_id' => $locked->user_id],
             );
+
+            $approved
+                ? $this->notifier->kycApproved($locked->user)
+                : $this->notifier->kycRejected($locked->user, $reason);
 
             return $locked;
         });

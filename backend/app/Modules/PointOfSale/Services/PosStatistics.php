@@ -7,6 +7,7 @@ use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\IdentityAccess\Enums\AccountStatus;
 use App\Modules\PointOfSale\Enums\OutletStatus;
 use App\Modules\PointOfSale\Enums\RegisterStatus;
+use App\Modules\PointOfSale\Enums\StaffStatus;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -194,7 +195,9 @@ class PosStatistics
             ->when($outletId !== null, fn (Builder $q) => $q->where('pos_staff.outlet_id', $outletId));
 
         return [
-            'active' => (clone $staff)->where('users.status', AccountStatus::Active->value)->count(),
+            // Actif = compte actif ET rattachement au PDV actif (PosAccess fait autorité sur pos_staff.status).
+            'active' => (clone $staff)->where('users.status', AccountStatus::Active->value)
+                ->where('pos_staff.status', StaffStatus::Active->value)->count(),
             'total' => $staff->count(),
         ];
     }

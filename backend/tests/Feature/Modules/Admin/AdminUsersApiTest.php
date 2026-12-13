@@ -121,6 +121,28 @@ class AdminUsersApiTest extends TestCase
             ->assertJsonCount(0, 'data');
     }
 
+    /**
+     * « _ » et « \ » sont cherchés tels quels, sous SQLite comme sous PostgreSQL : le caractère d'échappement passe
+     * en paramètre (ESCAPE ?), un littéral ESCAPE '\' faisait échouer la requête sous PostgreSQL (SQLSTATE HY093).
+     */
+    public function test_search_underscore_and_backslash_are_literal(): void
+    {
+        User::factory()->create(['name' => 'Jean_Baptiste']);
+        User::factory()->create(['name' => 'JeanXBaptiste']);
+        User::factory()->create(['name' => 'Back\\Slash']);
+        $support = $this->admin(RoleSlug::Support);
+
+        $this->actingAsVerifiedAdmin($support)->getJson('/api/v1/admin/users?search=jean_b')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Jean_Baptiste');
+
+        $this->actingAsVerifiedAdmin($support)->getJson('/api/v1/admin/users?search='.urlencode('k\\s'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Back\\Slash');
+    }
+
     public function test_support_can_suspend_a_player_with_reason_and_it_is_audited(): void
     {
         $support = $this->admin(RoleSlug::Support);

@@ -42,7 +42,7 @@ class AdminEventController extends Controller
             ->with(['competition.sport', 'homeTeam', 'awayTeam', 'markets'])
             ->when($filters['search'] ?? null, function ($query, string $search) {
                 $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], mb_strtolower($search)).'%';
-                $team = fn ($t) => $t->whereRaw("LOWER(name) LIKE ? ESCAPE '\\'", [$like]);
+                $team = fn ($t) => $t->whereRaw('LOWER(name) LIKE ? ESCAPE ?', [$like, '\\']);
                 $query->where(fn ($q) => $q
                     ->whereHas('homeTeam', $team)
                     ->orWhereHas('awayTeam', $team)

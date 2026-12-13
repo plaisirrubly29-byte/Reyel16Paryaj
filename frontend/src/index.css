@@ -563,6 +563,8 @@ p { margin: 0; }
 .dash-panel-head p { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--muted); }
 .dash-panel-link { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; font-weight: 600; white-space: nowrap; }
 .dash-panel-empty { margin: 0; padding: 1.5rem 0; text-align: center; color: var(--muted); font-size: 0.9rem; }
+/* Précision sous un panneau du tableau de bord (V2-F05 : périmètre des chiffres de paiement). */
+.dash-panel-note { margin: 0.75rem 0 0; font-size: 0.78rem; line-height: 1.4; color: var(--muted); }
 .dash-section-title { margin: 0; font-size: 1rem; }
 .stack-sm { display: flex; flex-direction: column; gap: 0.75rem; }
 
@@ -922,6 +924,8 @@ p { margin: 0; }
 }
 @container admin-content (max-width: 560px) {
   .kpi-grid { grid-template-columns: minmax(0, 1fr); }
+  /* Montants longs (« +156 500,00 HTG ») : une colonne, pour qu'ils ne débordent pas de leur case (V2-F05). */
+  .dash-grid .mini-stats.mini-stats-money { grid-template-columns: minmax(0, 1fr); }
 }
 /* Tablette et mobile : la barre latérale devient un tiroir. */
 @media (max-width: 900px) {
