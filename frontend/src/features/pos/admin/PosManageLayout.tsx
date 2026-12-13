@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useParams } from 'react-router-dom';
 import { Alert } from '../../../shared/components/Alert';
 import { usePosOutlets, type PosOutlet } from '../api/pos';
 import { useOutletAlerts } from './api';
+import '../components/alerts.css';
 
 const STATUS_LABELS: Record<PosOutlet['status'], string> = {
   inactive: 'Pas encore ouvert',

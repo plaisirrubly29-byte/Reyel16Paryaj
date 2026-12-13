@@ -9,6 +9,7 @@ import { Spinner } from '../../../shared/components/Spinner';
 import { formatMoney } from '../../../shared/format/money';
 import { useDecideWithdrawal, useOutletAlerts, useUnlockWithdrawalCodes, type OutletAlerts } from './api';
 import { useManagedOutlet } from './useManagedOutlet';
+import '../components/alerts.css';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
@@ -178,8 +179,8 @@ function WithdrawalToApprove({ approval, outletId }: { approval: ApprovalAlert; 
       <strong>{formatMoney({ minor: approval.amount_minor, currency: approval.currency })}</strong>
       <span>Caisse {approval.register.code} · demandé par {approval.requested_by.name} à {time(approval.requested_at)}</span>
       <dl className="pos-approval-card">
-        <dt>Nom complet</dt><dd>{approval.customer.full_name}</dd>
-        <dt>Date de naissance</dt><dd>{birth(approval.customer.birth_date)}</dd>
+        <dt>Nom complet</dt><dd>{approval.customer?.full_name}</dd>
+        <dt>Date de naissance</dt><dd>{birth(approval.customer?.birth_date ?? null)}</dd>
         <dt>Pièce validée</dt><dd>{approval.document ?? '—'}</dd>
         {approval.reference && <><dt>Référence</dt><dd><code>{approval.reference}</code></dd></>}
       </dl>

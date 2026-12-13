@@ -74,6 +74,7 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa'])->p
     // Journal des opérations au guichet de tous les PDV (V2-H20) : lecture seule, opérations réussies seulement.
     Route::get('/operations', [AdminPosOperationController::class, 'index'])->middleware('permission:pos.view');
     Route::get('/statistics', [PosStatisticsController::class, 'global'])->middleware('permission:pos.view'); // V2-H19
+    Route::get('/alerts', [PosAlertController::class, 'global'])->middleware('permission:pos.view'); // alertes de tous les PDV, lecture seule
 });
 
 // Espaces Admin PDV et Caissier : comptes des points de vente seulement (404 pour tout autre compte), MFA obligatoire
