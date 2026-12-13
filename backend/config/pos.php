@@ -32,4 +32,11 @@ return [
         'lock_minutes' => 15,
     ],
 
+    // Alertes de l'Admin PDV (spec § 2.5 et § 8, décidé le 09/12) : écarts de caisse et blocages de la saisie des codes
+    // des « days » derniers jours, sessions ouvertes depuis plus de « stale_session_hours » heures (laissées ouvertes).
+    'alerts' => [
+        'days' => 7,
+        'stale_session_hours' => 12,
+    ],
+
 ];

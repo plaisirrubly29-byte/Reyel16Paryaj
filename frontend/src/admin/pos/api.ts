@@ -1,6 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Envelope, type Paginated } from '../../shared/api/client';
 import type { PosOperation } from '../../features/pos/api/pos';
+import type { PosStatPeriod, PosStatTotals } from '../../features/pos/admin/api';
+import type { PeriodQuery } from '../api/dashboard';
 
 /**
  * Points de vente vus par le Super Admin (V2-H20, D-22) : API /admin/pos des tâches V2-H05 à V2-H09.
@@ -231,6 +233,28 @@ export type AdminPosOperation = {
 };
 
 export type OperationFilters = { outletId?: string; type?: FinancialOperation; reference?: string; from?: string; to?: string; page: number };
+
+/** Statistiques de tous les PDV (V2-H19, spec § 9), GET /admin/pos/statistics (pos.view). */
+export type GlobalPosStatistics = {
+  period: PosStatPeriod;
+  park: {
+    outlets: Record<OutletStatus, number>;
+    registers: { active: number; inactive: number; blocked: number };
+    cashiers: { active: number; total: number };
+  };
+  totals: PosStatTotals;
+  refused: number;
+  discrepancies: number;
+  rows: { outlet: { id: string; code: string; name: string; status: OutletStatus }; totals: PosStatTotals; refused: number; discrepancies: number }[];
+};
+
+export function usePosStatistics(period: PeriodQuery) {
+  return useQuery({
+    queryKey: [...KEY, 'statistics', period],
+    queryFn: async ({ signal }) => (await api<Envelope<GlobalPosStatistics>>('/admin/pos/statistics', { signal, query: period })).data,
+    placeholderData: keepPreviousData,
+  });
+}
 
 export function usePosOperations(filters: OperationFilters) {
   return useQuery({

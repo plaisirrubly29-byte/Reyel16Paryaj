@@ -245,3 +245,22 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   sessions et de l'audit de l'Admin PDV limités à son PDV ; code malveillant rendu comme du texte (API en JSON avec
   `nosniff` et `default-src 'none'`, écran et reçu imprimé en texte). Déjà couvert avant : deux sessions ouvertes
   refusées par l'index unique de la base, verrous du dépôt, heure du serveur, accès retiré immédiatement.
+- **09/12** — Alertes de l'Admin PDV (spec § 2.5 et § 8, branche `feature/pdv-alertes`, partie de
+  `feature/pdv-securite-s14`), validées par Benginio (option A, 7 jours, 12 heures) : `GET /pos/outlets/{outlet}/alerts`
+  (Admin de ce PDV seulement), calculé à partir du journal et des sessions, sans migration : saisie des codes de retrait
+  bloquée (en cours ou récente), écarts de caisse à l'ouverture ou à la fermeture, sessions ouvertes depuis plus de
+  12 heures. Réglages `pos.alerts.days` et `pos.alerts.stale_session_hours`. Onglet « Alertes » avec compteur,
+  rafraîchi chaque minute (`?poll=1`). Pas d'accusé de lecture : à voir avec les notifications (V2-E04).
+- **09/12** — V2-H19, 1re partie a (branche `feature/pdv-statistiques`, partie de `feature/pdv-alertes`), validée par
+  Benginio (option A) : `PosStatistics`, `GET /admin/pos/statistics` (`pos.view` ; ligne ajoutée à la matrice des
+  permissions) et `GET /pos/outlets/{outlet}/statistics` (Admin de ce PDV). Opérations réussies au guichet par
+  catégorie distincte (dépôt, retrait, mise, gain payé, annulation ; 0 tant que l'opération n'existe pas), une devise
+  par total, refus (`pos.operation_refused`) et écarts de caisse à part, parc (PDV, caisses, caissiers), une ligne par
+  PDV ou par caisse. Périodes du tableau de bord (`ReportingPeriod`, réutilisé sans modification) : « cette semaine » de
+  la spec devient « 7 derniers jours » (décision de Benginio). Onglet « Statistiques » de l'Admin PDV. Correction :
+  les filtres « du … au … » (`DayRange`) découpaient les journées en UTC ; ce sont maintenant des journées d'Haïti,
+  comme les statistiques. Page du Super Admin : 1re partie b.
+- **09/12** — V2-H19, 1re partie b (même branche), validée par Benginio (option A, aujourd'hui par défaut) : page
+  « Statistiques » du Super Admin (`/admin/pos/statistics`, sous-menu Points de vente) : parc (PDV par état, caisses,
+  caissiers), refus et écarts, catégories, une ligne par PDV avec un lien vers sa fiche ; module éteint dit clairement.
+  Styles des statistiques déplacés dans `features/pos/components/stats.css`, partagés avec l'onglet de l'Admin PDV.

@@ -1,0 +1,10 @@
+/* Statistiques des PDV (V2-H19) : onglet de l'Admin PDV et page du Super Admin. */
+.pos-stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.6rem; margin: 0; }
+.pos-stat-cards div { padding: 0.7rem 0.8rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.pos-stat-cards dt { font-size: 0.8rem; color: var(--muted); }
+.pos-stat-cards dd { margin: 0.2rem 0 0; font-size: 1.35rem; font-weight: 700; }
+.pos-stat-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.pos-stat-table caption { text-align: left; font-weight: 700; padding: 0.4rem 0; }
+.pos-stat-table th, .pos-stat-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border); text-align: left; }
+.pos-stat-table td { font-variant-numeric: tabular-nums; }
+.pos-stat-amount { display: block; }

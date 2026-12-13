@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Envelope, type Paginated } from '../../../shared/api/client';
+import type { PeriodQuery } from '../../../admin/api/dashboard';
 import type { AdminPosOperation, AdminPosSession, FinancialOperation } from '../../../admin/pos/api';
 import { POLL, type PosOperation } from '../api/pos';
 
@@ -52,6 +53,49 @@ const outletPath = (outletId: string) => `/pos/outlets/${outletId}`;
 const registersKey = (outletId: string) => ['pos', 'outlets', outletId, 'registers'] as const;
 const staffKey = (outletId: string) => ['pos', 'outlets', outletId, 'staff'] as const;
 const blocksKey = (outletId: string) => ['pos', 'outlets', outletId, 'blocks'] as const;
+
+/** Alertes de l'Admin du PDV (GET /pos/outlets/{outlet}/alerts, spec § 2.5 et § 8). */
+export type OutletAlertRef = { id: string; code: string | null };
+export type OutletAlerts = {
+  code_locks: { id: string; register: OutletAlertRef; locked_at: string; until: string; active: boolean }[];
+  discrepancies: {
+    session_id: string; moment: 'opening' | 'closing'; register: OutletAlertRef; cashier: { id: string; name: string | null };
+    difference_minor: number; currency: string; at: string;
+  }[];
+  stale_sessions: { session_id: string; register: OutletAlertRef; cashier: { id: string; name: string | null }; opened_at: string; hours_open: number }[];
+};
+export type OutletAlertsResponse = { data: OutletAlerts; meta: { count: number; days: number; stale_session_hours: number } };
+
+/** Rafraîchie chaque minute (compteur de l'onglet), sans compter comme une activité du compte (?poll=1). */
+export function useOutletAlerts(outletId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['pos', 'outlets', outletId, 'alerts'] as const,
+    enabled,
+    queryFn: ({ signal }) => api<OutletAlertsResponse>(`${outletPath(outletId)}/alerts`, { signal, query: POLL }),
+    refetchInterval: 60_000,
+  });
+}
+
+/** Statistiques (V2-H19, spec § 9) : une entrée par devise et par catégorie, jamais deux devises additionnées. */
+export type PosStatCategory = 'deposit' | 'withdrawal' | 'bet' | 'payout' | 'cancel';
+export type PosStatTotals = Record<PosStatCategory, { currency: string; count: number; amount_minor: number }[]>;
+export type PosStatPeriod = { preset: string; from: string; to: string; days: number; timezone: string };
+export type OutletStatistics = {
+  period: PosStatPeriod;
+  park: { registers: { active: number; inactive: number; blocked: number }; cashiers: { active: number; total: number } };
+  totals: PosStatTotals;
+  refused: number;
+  discrepancies: number;
+  rows: { register: { id: string; code: string; name: string; status: string }; totals: PosStatTotals; refused: number; discrepancies: number }[];
+};
+
+export function useOutletStatistics(outletId: string, period: PeriodQuery) {
+  return useQuery({
+    queryKey: ['pos', 'outlets', outletId, 'statistics', period] as const,
+    queryFn: async ({ signal }) => (await api<Envelope<OutletStatistics>>(`${outletPath(outletId)}/statistics`, { signal, query: period })).data,
+    placeholderData: keepPreviousData,
+  });
+}
 
 export function useOutletRegisters(outletId: string) {
   return useQuery({

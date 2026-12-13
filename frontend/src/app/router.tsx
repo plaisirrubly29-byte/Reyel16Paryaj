@@ -91,6 +91,7 @@ const PosOutletPage = lazyPage(() => import('../admin/pos/PosOutletPage'), 'PosO
 const PosSessionsPage = lazyPage(() => import('../admin/pos/PosSessionsPage'), 'PosSessionsPage');
 const PosSessionPage = lazyPage(() => import('../admin/pos/PosSessionsPage'), 'PosSessionPage');
 const PosOperationsPage = lazyPage(() => import('../admin/pos/PosOperationsPage'), 'PosOperationsPage');
+const PosStatisticsPage = lazyPage(() => import('../admin/pos/PosStatisticsPage'), 'PosStatisticsPage');
 const PosAccountsPage = lazyPage(() => import('../admin/pos/PosAccountsPage'), 'PosAccountsPage');
 const PosAccountPage = lazyPage(() => import('../admin/pos/PosAccountsPage'), 'PosAccountPage');
 const PosSettingsPage = lazyPage(() => import('../admin/pos/PosSettingsPage'), 'PosSettingsPage');
@@ -162,6 +163,8 @@ const PosManageSessionsPage = lazyPage(() => import('../features/pos/admin/PosMa
 const PosManageSessionPage = lazyPage(() => import('../features/pos/admin/PosManageSessionsPage'), 'PosManageSessionPage');
 const PosManageOperationsPage = lazyPage(() => import('../features/pos/admin/PosManageOperationsPage'), 'PosManageOperationsPage');
 const PosManageAuditPage = lazyPage(() => import('../features/pos/admin/PosManageAuditPage'), 'PosManageAuditPage');
+const PosManageAlertsPage = lazyPage(() => import('../features/pos/admin/PosManageAlertsPage'), 'PosManageAlertsPage');
+const PosManageStatsPage = lazyPage(() => import('../features/pos/admin/PosManageStatsPage'), 'PosManageStatsPage');
 const posRoutes = [
   { path: 'pos/login', element: page(<PosLoginPage />), errorElement: <RouteError /> },
   {
@@ -183,6 +186,8 @@ const posRoutes = [
           { path: 'sessions/:sessionId', element: page(<PosManageSessionPage />) },
           { path: 'operations', element: page(<PosManageOperationsPage />) },
           { path: 'audit', element: page(<PosManageAuditPage />) },
+          { path: 'alerts', element: page(<PosManageAlertsPage />) },
+          { path: 'statistics', element: page(<PosManageStatsPage />) },
         ],
       },
     ],
@@ -227,6 +232,7 @@ const adminRoutes = [
       section('pos/sessions', <PosSessionsPage />),
       section('pos/sessions/:id', <PosSessionPage />),
       section('pos/operations', <PosOperationsPage />),
+      section('pos/statistics', <PosStatisticsPage />),
       section('pos/accounts', <PosAccountsPage />),
       section('pos/accounts/:id', <PosAccountPage />),
       section('pos/settings', <PosSettingsPage />),

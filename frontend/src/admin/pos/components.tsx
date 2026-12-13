@@ -8,6 +8,7 @@ const LINKS = [
   { to: '/admin/pos', label: 'Points de vente', match: (p: string) => p === '/admin/pos' || p.startsWith('/admin/pos/outlets') },
   { to: '/admin/pos/sessions', label: 'Sessions de caisse', match: (p: string) => p.startsWith('/admin/pos/sessions') },
   { to: '/admin/pos/operations', label: 'Opérations', match: (p: string) => p.startsWith('/admin/pos/operations') },
+  { to: '/admin/pos/statistics', label: 'Statistiques', match: (p: string) => p.startsWith('/admin/pos/statistics') },
   { to: '/admin/pos/accounts', label: 'Comptes PDV', match: (p: string) => p.startsWith('/admin/pos/accounts') },
   { to: '/admin/pos/settings', label: 'Paramètres', match: (p: string) => p.startsWith('/admin/pos/settings') },
 ];
