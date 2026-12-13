@@ -76,6 +76,20 @@ export type PosWithdrawalCheck = {
   expires_at: string;
   /** Au-delà du seuil du Super Admin, l'Admin du PDV valide le paiement. */
   approval_required: boolean;
+  /** Dernière demande de validation pour ce code, ou null (V2-H12, spec § 2.4). */
+  approval: PosWithdrawalApprovalState | null;
+};
+
+/** État d'une demande de validation d'un retrait par l'Admin du PDV : jamais le client ni le code. */
+export type PosWithdrawalApprovalState = {
+  id: string;
+  status: 'pending' | 'approved' | 'refused';
+  amount_minor: number;
+  currency: string;
+  requested_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  reason: string | null;
 };
 
 export const POS_OUTLETS_KEY = ['pos', 'outlets'] as const;
@@ -185,6 +199,30 @@ export function useWithdrawalCodeLookup(outletId: string, registerId: string) {
   return useMutation({
     mutationFn: async (code: string) =>
       (await api<Envelope<PosWithdrawalCheck>>(`${registerPath(outletId, registerId)}/withdrawal-codes/lookup`, { method: 'POST', body: { code } })).data,
+  });
+}
+
+/** Demande de validation à l'Admin du PDV : le serveur relit le code ; une demande en cours est renvoyée sans doublon. */
+export function useRequestWithdrawalApproval(outletId: string, registerId: string) {
+  return useMutation({
+    mutationFn: async (input: { code: string; idempotencyKey: string }) =>
+      (await api<Envelope<PosWithdrawalApprovalState>>(`${registerPath(outletId, registerId)}/withdrawal-approvals`, {
+        method: 'POST', body: { code: input.code }, idempotencyKey: input.idempotencyKey,
+      })).data,
+  });
+}
+
+/**
+ * État d'une demande, relu toutes les 15 s tant qu'elle attend une décision, puis plus du tout. ?poll=1 : ces
+ * relectures automatiques ne comptent pas comme une activité (déconnexion après inactivité).
+ */
+export function useWithdrawalApprovalState(outletId: string, registerId: string, approvalId: string | null) {
+  return useQuery({
+    queryKey: ['pos', 'outlets', outletId, 'registers', registerId, 'withdrawal-approvals', approvalId] as const,
+    enabled: approvalId !== null,
+    queryFn: async ({ signal }) =>
+      (await api<Envelope<PosWithdrawalApprovalState>>(`${registerPath(outletId, registerId)}/withdrawal-approvals/${approvalId}`, { signal, query: POLL })).data,
+    refetchInterval: (query) => (query.state.data?.status === 'pending' ? 15_000 : false),
   });
 }
 

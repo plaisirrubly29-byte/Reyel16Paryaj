@@ -68,6 +68,14 @@ export type OutletAlerts = {
     difference_minor: number; currency: string; at: string;
   }[];
   stale_sessions: { session_id: string; register: OutletAlertRef; cashier: { id: string; name: string | null }; opened_at: string; hours_open: number }[];
+  /** Retraits à valider (spec § 2.4) : la fiche que l'Admin compare avant de décider. */
+  withdrawal_approvals: {
+    id: string; register: OutletAlertRef; requested_by: { id: string; name: string | null }; requested_at: string;
+    amount_minor: number; currency: string; reference: string | null;
+    customer: { full_name: string | null; birth_date: string | null }; document: string | null; expires_at: string | null;
+    /** Indication du serveur : pas sa propre demande. */
+    can_decide: boolean;
+  }[];
 };
 export type OutletAlertsResponse = { data: OutletAlerts; meta: { count: number; days: number; stale_session_hours: number } };
 
@@ -78,6 +86,20 @@ export function useUnlockWithdrawalCodes(outletId: string) {
     mutationFn: async (input: { registerId: string; code: string; reason: string; idempotencyKey: string }) =>
       (await api<Envelope<{ register_id: string; unlocked_at: string }>>(`${outletPath(outletId)}/registers/${input.registerId}/withdrawal-codes/unlock`, {
         method: 'POST', body: { code: input.code, reason: input.reason }, idempotencyKey: input.idempotencyKey,
+      })).data,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['pos', 'outlets', outletId, 'alerts'] }),
+  });
+}
+
+/** Décision de l'Admin sur un retrait à valider : validation (code MFA + motif) ou refus (motif). */
+export function useDecideWithdrawal(outletId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { approvalId: string; decision: 'approve' | 'refuse'; code?: string; reason: string; idempotencyKey: string }) =>
+      (await api<Envelope<{ id: string; status: string }>>(`${outletPath(outletId)}/withdrawal-approvals/${input.approvalId}/${input.decision}`, {
+        method: 'POST',
+        body: input.decision === 'approve' ? { code: input.code, reason: input.reason } : { reason: input.reason },
+        idempotencyKey: input.idempotencyKey,
       })).data,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['pos', 'outlets', outletId, 'alerts'] }),
   });

@@ -5,6 +5,7 @@ namespace App\Modules\PointOfSale\Http\Resources;
 use App\Models\User;
 use App\Modules\IdentityAccess\Enums\KycDocumentType;
 use App\Modules\Payments\Models\PaymentTransaction;
+use App\Modules\PointOfSale\Http\Controllers\PosWithdrawalApprovalController;
 use App\Modules\PointOfSale\Models\PosWithdrawalCode;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -18,7 +19,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class PosWithdrawalCodeResource extends JsonResource
 {
-    private const DOCUMENT_LABELS = [
+    public const DOCUMENT_LABELS = [
         'cin' => 'Carte d’identification nationale (CIN)',
         'passport' => 'Passeport',
         'driving_licence' => 'Permis de conduire',
@@ -48,6 +49,8 @@ class PosWithdrawalCodeResource extends JsonResource
             ],
             'expires_at' => $code->expires_at->toIso8601String(),
             'approval_required' => $this->resource['approval_required'],
+            // Dernière demande de validation de l'Admin PDV pour ce code (V2-H12, spec § 2.4), ou null.
+            'approval' => isset($this->resource['approval']) ? PosWithdrawalApprovalController::present($this->resource['approval']) : null,
         ];
     }
 }

@@ -105,18 +105,21 @@ class PosOperationGate
      * Consultation (N5) : attribution à la caisse et permission « consultation » seulement ; ni session, ni blocage,
      * et possible sur un PDV suspendu. Rien n'est écrit, sauf un refus.
      *
+     * $permission : la permission exigée pour lire, « consultation » par défaut ; « retrait » pour suivre une demande
+     * de validation d'un retrait (V2-H12, décidé le 10/12), sans session ni blocage comme toute lecture.
+     *
      * @throws ApiException not_assigned | operation_not_permitted
      */
-    public function authorizeConsultation(User $actor, PosRegister $register): PosRegisterAssignment
+    public function authorizeConsultation(User $actor, PosRegister $register, PosOperation $permission = PosOperation::View): PosRegisterAssignment
     {
         try {
             $outlet = PosOutlet::whereKey($register->outlet_id)->firstOrFail();
             $assignment = $this->assignment($actor, $outlet, $register, lock: false);
-            $this->assertPermitted($assignment, PosOperation::View, lock: false);
+            $this->assertPermitted($assignment, $permission, lock: false);
 
             return $assignment;
         } catch (ApiException $e) {
-            $this->refused($actor, $register, PosOperation::View, null, $e->errorCode, 'refused');
+            $this->refused($actor, $register, $permission, null, $e->errorCode, 'refused');
 
             throw $e;
         }

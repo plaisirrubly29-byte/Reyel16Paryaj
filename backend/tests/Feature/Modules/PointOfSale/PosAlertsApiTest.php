@@ -72,26 +72,27 @@ class PosAlertsApiTest extends TestCase
     {
         $this->alerts()->assertOk()
             ->assertExactJson([
-                'data' => ['code_locks' => [], 'discrepancies' => [], 'stale_sessions' => []],
+                'data' => ['code_locks' => [], 'discrepancies' => [], 'stale_sessions' => [], 'withdrawal_approvals' => []],
                 'meta' => ['count' => 0, 'days' => 7, 'stale_session_hours' => 12],
             ]);
     }
 
     public function test_code_locks_of_the_last_7_days_with_the_ones_still_running(): void
     {
-        $this->travelTo(now()->subDays(8));
+        // Horloge figée à la seconde : l'heure de fin est comparée à la seconde près.
+        $now = now()->startOfSecond();
+        $this->travelTo($now->copy()->subDays(8));
         $this->lock($this->registers[0]);   // trop ancien
-        $this->travelBack();
-        $this->travelTo(now()->subHours(2));
+        $this->travelTo($now->copy()->subHours(2));
         $this->lock($this->registers[1]);   // terminé
-        $this->travelBack();
+        $this->travelTo($now);
         $this->lock($this->registers[2]);   // en cours (15 min)
 
         $locks = $this->alerts()->assertOk()->assertJsonPath('meta.count', 1)->json('data.code_locks');
 
         $this->assertSame(['C3', 'C2'], array_column(array_column($locks, 'register'), 'code'));
         $this->assertSame([true, false], array_column($locks, 'active'));
-        $this->assertSame(now()->addMinutes(15)->toIso8601String(), $locks[0]['until']);
+        $this->assertSame($now->copy()->addMinutes(15)->toIso8601String(), $locks[0]['until']);
     }
 
     public function test_cash_discrepancies_of_the_last_7_days(): void
