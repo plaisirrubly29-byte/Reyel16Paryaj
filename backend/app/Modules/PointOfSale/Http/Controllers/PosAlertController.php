@@ -138,7 +138,7 @@ class PosAlertController extends Controller
                 'document' => $document === null ? null : PosWithdrawalCodeResource::DOCUMENT_LABELS[$document->value] ?? $document->value,
                 'expires_at' => $approval->code?->expires_at?->toIso8601String(),
                 // Indication pour l'écran ; le serveur refait le contrôle à la décision.
-                'can_decide' => (int) $approval->requested_by !== (int) $request->user()->id,
+                'can_decide' => ! $this->approvals->involves($request->user(), $approval),
             ];
         })->values();
 

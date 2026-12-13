@@ -189,6 +189,46 @@ class PosWithdrawalApprovalTest extends TestCase
         $this->assertFalse($this->alerts()->json('data.withdrawal_approvals.0.can_decide'));
     }
 
+    public function test_an_admin_who_read_the_code_at_his_register_never_decides(): void
+    {
+        $code = $this->issue(1_500_00);
+        $id = $this->ask($code)->assertCreated()->json('data.id');
+
+        // Le client passe à la caisse où l'Admin sert aussi : sa relecture lui renvoie la demande de Jean.
+        $own = $this->registerFor($this->admin, 'C2');
+        app(PosCashSessionService::class)->open($this->admin, $own, 0);
+        $this->ask($code, $own, $this->admin)->assertOk()->assertJsonPath('data.id', $id);
+
+        $this->assertFalse($this->alerts()->json('data.withdrawal_approvals.0.can_decide'));
+        $this->decide($id, 'approve')->assertForbidden()->assertJsonPath('error.code', 'withdrawal_approval_own');
+        $this->assertNull($this->admin->fresh()->mfa_last_used_step);
+        $this->assertSame('pending', PosWithdrawalApproval::sole()->status);
+    }
+
+    public function test_the_cashier_of_another_register_follows_the_request_once_he_read_the_code(): void
+    {
+        $code = $this->issue(1_500_00);
+        $id = $this->ask($code)->json('data.id');
+
+        $colleague = User::factory()->create(['account_type' => AccountType::Cashier, 'name' => 'Rose Caissière']);
+        PosStaff::create(['user_id' => $colleague->id, 'outlet_id' => $this->outlet->id, 'created_by' => $this->superAdmin->id]);
+        $second = $this->registerFor($colleague, 'C2');
+        app(PosCashSessionService::class)->open($colleague, $second, 0);
+
+        // Sans avoir lu le code : 404, comme une demande inexistante.
+        $this->state($id, register: $second, by: $colleague)->assertNotFound();
+
+        // Le client passe à la caisse C2 : la demande de C1 est renvoyée et l'écran de C2 la suit jusqu'à la décision.
+        $this->ask($code, $second, $colleague)->assertOk()->assertJsonPath('data.id', $id);
+        $this->state($id, register: $second, by: $colleague)->assertOk()->assertJsonPath('data.status', 'pending');
+        $this->decide($id, 'approve')->assertOk();
+        $this->state($id, register: $second, by: $colleague)->assertOk()->assertJsonPath('data.status', 'approved');
+
+        // La route n'est pas liée à la caisse : une caisse d'un autre PDV dans l'adresse reste refusée.
+        $foreign = PosRegister::create(['outlet_id' => $this->other->id, 'code' => 'C9', 'name' => 'Caisse C9', 'status' => 'active']);
+        $this->state($id, register: $foreign, by: $colleague)->assertNotFound();
+    }
+
     public function test_an_expired_or_cancelled_withdrawal_cannot_be_approved_and_leaves_the_alerts(): void
     {
         $code = $this->issue(1_500_00);

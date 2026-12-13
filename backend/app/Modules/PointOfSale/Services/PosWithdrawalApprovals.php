@@ -5,6 +5,7 @@ namespace App\Modules\PointOfSale\Services;
 use App\Models\User;
 use App\Modules\Audit\Enums\AuditAction;
 use App\Modules\IdentityAccess\Services\MfaService;
+use App\Modules\PointOfSale\Models\PosAuditEntry;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Models\PosWithdrawalApproval;
@@ -134,6 +135,27 @@ class PosWithdrawalApprovals
             ->values();
     }
 
+    /**
+     * Vrai si l'utilisateur sert ce retrait : il a fait la demande, ou il a lu le code au guichet (une demande déjà en
+     * attente est renvoyée telle quelle à qui relit le code, avec le premier demandeur). Contrôle à deux personnes.
+     */
+    public function involves(User $user, PosWithdrawalApproval $approval): bool
+    {
+        return (int) $approval->requested_by === (int) $user->id || $this->readBy($user, $approval);
+    }
+
+    /** Vrai si l'utilisateur a lu le code de cette demande au guichet (journal pos.withdrawal_code_checked de ce PDV). */
+    public function readBy(User $user, PosWithdrawalApproval $approval): bool
+    {
+        $reference = $approval->code?->transaction?->reference;
+
+        return $reference !== null && PosAuditEntry::where('outlet_id', $approval->outlet_id)
+            ->where('action', AuditAction::PosWithdrawalCodeChecked->value)
+            ->where('actor_id', $user->id)
+            ->where('reference', $reference)
+            ->exists();
+    }
+
     private function decide(User $admin, PosWithdrawalApproval $approval, string $status, string $reason, AuditAction $action): PosWithdrawalApproval
     {
         $outlet = PosOutlet::findOrFail($approval->outlet_id);
@@ -163,8 +185,8 @@ class PosWithdrawalApprovals
         if ($approval->status !== PosWithdrawalApproval::PENDING) {
             throw new ApiException('withdrawal_approval_decided', __('Cette demande a déjà été traitée.'), 409);
         }
-        if ((int) $approval->requested_by === (int) $admin->id) {
-            throw new ApiException('withdrawal_approval_own', __('Vous ne pouvez pas valider votre propre demande de retrait.'), 403);
+        if ($this->involves($admin, $approval)) {
+            throw new ApiException('withdrawal_approval_own', __('Vous ne pouvez pas décider d\'un retrait que vous avez demandé ou lu vous-même au guichet.'), 403);
         }
         $outlet = PosOutlet::findOrFail($approval->outlet_id);
         if ($requireUsable && ($approval->code === null || ! PosWithdrawalCodes::usable($approval->code, $outlet))) {
