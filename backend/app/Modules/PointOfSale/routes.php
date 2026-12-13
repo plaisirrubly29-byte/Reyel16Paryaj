@@ -122,7 +122,8 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
             // Validation d'un retrait par l'Admin PDV (spec § 2.4, décidé le 10/12) : demande du caissier.
             Route::post('/registers/{register}/withdrawal-approvals', [PosWithdrawalApprovalController::class, 'store'])->middleware(['throttle:pos-operations', 'idempotent']);
             // État d'une demande, lecture seule (écran du caissier qui attend la décision).
-            Route::get('/registers/{register}/withdrawal-approvals/{approval}', [PosWithdrawalApprovalController::class, 'show'])->whereNumber('approval');
+            // Sans liaison à la caisse de l'adresse : le client a pu changer de caisse (contrôles dans show()).
+            Route::get('/registers/{register}/withdrawal-approvals/{approval}', [PosWithdrawalApprovalController::class, 'show'])->whereNumber('approval')->withoutScopedBindings();
         });
 
         // Journal des opérations au guichet de ce PDV, pour son Admin (V2-H21) : lecture seule, opérations réussies.

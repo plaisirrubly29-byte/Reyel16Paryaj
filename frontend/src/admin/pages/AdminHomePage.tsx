@@ -65,6 +65,7 @@ const SEVERITY_LABELS: Record<AdminAlert['severity'], string> = { critical: 'Cri
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const money = (minor: number, currency: string) => formatMoney({ minor, currency });
+const signedMoney = (minor: number, currency: string) => formatMoney({ minor, currency }, 'fr-FR', { signed: true });
 
 /** Montant court pour les axes (« 12,5 k »), décimales tirées de la devise comme formatMoney. */
 function compactMoney(minor: number, currency: string): string {
@@ -264,6 +265,55 @@ function StakesBySport({ rows, currency }: { rows: NonNullable<DashboardSummary[
   );
 }
 
+type Finance = NonNullable<DashboardSummary['finance']>;
+
+/** Dépôts, retraits et solde net de la période ; retraits en attente à l'instant présent. */
+function Payments({ payments, currency, manualOnly }: { payments: NonNullable<Finance['payments']>; currency: string; manualOnly: boolean }) {
+  return (
+    <>
+      <div className="mini-stats mini-stats-money">
+        <Stat icon="deposit" label={`Dépôts · ${plural(payments.depositors, 'joueur')}`} value={money(payments.deposits_minor, currency)} />
+        <Stat icon="withdraw" label={`Retraits · ${plural(payments.withdrawals_count, 'retrait')}`} value={money(payments.withdrawals_minor, currency)} />
+        <Stat icon="scale" label="Solde net (dépôts − retraits)" value={signedMoney(payments.net_deposits_minor, currency)} />
+        <Stat icon="clock" label={`Retraits en attente · ${plural(payments.pending_withdrawals_count, 'demande')}`}
+          value={money(payments.pending_withdrawals_minor, currency)} tone={payments.pending_withdrawals_count > 0 ? 'warning' : undefined} />
+      </div>
+      <p className="dash-panel-note">
+        Dépôts et retraits saisis par le Super Admin compris ; crédits fictifs exclus ; un retrait échoué et rendu au joueur n’est pas compté.
+        {manualOnly && ' Aucun prestataire de paiement n’est activé : seuls les dépôts et retraits saisis à la main apparaissent.'}
+      </p>
+    </>
+  );
+}
+
+const PRODUCT_LABELS = { sports: 'Paris sportifs', lottery: 'Borlette' } as const;
+
+/** Produit brut d'après le ledger, par produit : mises encaissées − retours (gains, remboursements, corrections). */
+function GamingByProduct({ ledger, currency }: { ledger: NonNullable<Finance['ledger']>; currency: string }) {
+  return (
+    <ul className="breakdown">
+      {ledger.by_product.map((p) => (
+        <li key={p.product}>
+          <div className="breakdown-row">
+            <span>{PRODUCT_LABELS[p.product]}</span>
+            <strong>{signedMoney(p.gross_gaming_revenue_minor, currency)}</strong>
+          </div>
+          <span className="breakdown-pct">Mises {money(p.stakes_minor, currency)} · retours {money(p.returns_minor, currency)}</span>
+        </li>
+      ))}
+      <li>
+        <div className="breakdown-row">
+          <span><strong>Total</strong></span>
+          <strong>{signedMoney(ledger.gross_gaming_revenue_minor, currency)}</strong>
+        </div>
+        <span className="breakdown-pct">
+          Écritures de la période : peut différer du produit brut par tickets réglés quand une mise et son règlement tombent sur deux périodes.
+        </span>
+      </li>
+    </ul>
+  );
+}
+
 function Stat({ label, value, icon, tone }: { label: string; value: string; icon: IconName; tone?: 'live' | 'warning' }) {
   return (
     <div className={['mini-stat', tone && `is-${tone}`].filter(Boolean).join(' ')}>
@@ -342,9 +392,14 @@ export function AdminHomePage() {
               </>
             )}
             {data.finance && (
-              <Kpi icon="scale" label="Produit brut" value={formatMoney({ minor: data.finance.gross_gaming_revenue_minor, currency: cur }, 'fr-FR', { signed: true })}
-                definition="Mises des tickets réglés pendant la période (hors annulés) moins les gains versés. Ce n'est ni un solde ni un bénéfice net."
+              <Kpi icon="scale" label="Produit brut" value={signedMoney(data.finance.gross_gaming_revenue_minor, cur)}
+                definition="Paris sportifs, par tickets : mises des tickets réglés pendant la période (hors annulés) moins les gains versés. Ce n'est ni un solde ni un bénéfice net. L'argent réellement entré et sorti, borlette comprise, est dans « Produit brut par produit »."
                 hint={`Mises réglées ${money(data.finance.settled_stakes_minor, cur)}`} to="/admin/finance" />
+            )}
+            {data.finance?.payments && (
+              <Kpi icon="deposit" label="Dépôts" value={money(data.finance.payments.deposits_minor, cur)} points={data.finance.payments.deposits_daily_minor}
+                definition="Dépôts crédités pendant la période, d'après le grand livre : par le prestataire de paiement et saisis par le Super Admin. Les crédits fictifs ne sont pas comptés."
+                hint={`${plural(data.finance.payments.deposits_count, 'dépôt')} · ${count(data.finance.payments.first_deposits)} ${data.finance.payments.first_deposits > 1 ? 'premiers dépôts' : 'premier dépôt'}`} to="/admin/finance" />
             )}
             {data.betting && (
               <Kpi icon="coupon" label="Tickets en cours" value={count(data.betting.pending_count)} points={data.betting.tickets}
@@ -355,6 +410,11 @@ export function AdminHomePage() {
               <Kpi icon="users" label="Joueurs inscrits" value={count(data.users.total)} points={data.users.registrations}
                 definition="Tous les comptes, quel que soit leur statut. Les inscriptions du jour et de la période sont datées à la création du compte."
                 hint={`+${count(data.users.new_today)} aujourd’hui · +${count(data.users.new_in_period)} sur la période · ${plural(data.users.suspended, 'suspendu')}`} to="/admin/users" />
+            )}
+            {data.users?.active_players !== undefined && (
+              <Kpi icon="activity" label="Joueurs actifs" value={count(data.users.active_players)}
+                definition="Joueurs qui ont misé au moins une fois pendant la période (paris sportifs ou borlette), d'après le grand livre."
+                hint={data.users.total > 0 ? `${Math.round((data.users.active_players / data.users.total) * 100)} % des comptes` : undefined} />
             )}
             {data.finance && !data.finance.payments_available && (
               <Kpi icon="wallet" label="Dépôts et retraits" value="Manuels" muted
@@ -370,6 +430,36 @@ export function AdminHomePage() {
               </Panel>
               <Panel title="Issue des tickets" subtitle="Tickets placés sur la période">
                 <StatusBreakdown breakdown={data.betting.status_breakdown} />
+              </Panel>
+            </div>
+          )}
+
+          {(data.finance?.payments || data.finance?.ledger) && (
+            <div className="dash-grid">
+              {data.finance?.payments && (
+                <Panel title="Paiements" subtitle="Dépôts et retraits de la période, d’après le grand livre" className={data.finance?.ledger ? 'span-2' : 'span-3'}
+                  action={<Link to="/admin/finance" className="dash-panel-link">Finance<Icon name="arrowRight" size={14} /></Link>}>
+                  <Payments payments={data.finance.payments} currency={cur} manualOnly={!data.finance.payments_available} />
+                </Panel>
+              )}
+              {data.finance?.ledger && (
+                <Panel title="Produit brut par produit" subtitle="Argent misé moins argent rendu, d’après le grand livre"
+                  className={data.finance?.payments ? undefined : 'span-3'}>
+                  <GamingByProduct ledger={data.finance.ledger} currency={cur} />
+                </Panel>
+              )}
+            </div>
+          )}
+
+          {data.betting?.lottery && (
+            <div className="dash-grid">
+              <Panel title="Borlette" subtitle="Fiches vendues et gains des fiches réglées sur la période" className="span-3">
+                <div className="mini-stats">
+                  <Stat icon="lottery" label="Fiches vendues" value={count(data.betting.lottery.tickets_sold)} />
+                  <Stat icon="wallet" label="Mises" value={money(data.betting.lottery.stakes_minor, cur)} />
+                  <Stat icon="check" label="Fiches réglées" value={count(data.betting.lottery.tickets_settled)} />
+                  <Stat icon="trophy" label="Gains payés" value={money(data.betting.lottery.payouts_minor, cur)} />
+                </div>
               </Panel>
             </div>
           )}

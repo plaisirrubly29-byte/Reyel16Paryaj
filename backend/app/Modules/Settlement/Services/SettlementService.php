@@ -7,6 +7,7 @@ use App\Modules\Betting\Enums\BetSelectionStatus;
 use App\Modules\Betting\Enums\BetTicketStatus;
 use App\Modules\Betting\Models\BetSelection;
 use App\Modules\Betting\Models\BetTicket;
+use App\Modules\Notifications\Services\PlayerNotifier;
 use App\Modules\Settlement\Exceptions\StatisticsPending;
 use App\Modules\Settlement\Models\Result;
 use App\Modules\Settlement\Models\Settlement;
@@ -39,6 +40,7 @@ class SettlementService
     public function __construct(
         private readonly OutcomeResolver $outcomes,
         private readonly LedgerService $ledger,
+        private readonly PlayerNotifier $notifier,
     ) {}
 
     /**
@@ -192,6 +194,13 @@ class SettlementService
             ]);
 
             $locked->update(['status' => $status, 'payout_minor' => $payout->minor, 'settled_at' => now()]);
+
+            // Notification (V2-E04) : gain au premier règlement ; tout nouveau règlement après une correction.
+            if ($revision > 1) {
+                $this->notifier->ticketCorrected($locked->user, $locked->reference, (string) $locked->id);
+            } elseif ($status === BetTicketStatus::Won) {
+                $this->notifier->ticketWon($locked->user, $locked->reference, (string) $locked->id, $payout->minor, $locked->currency);
+            }
 
             if ($report !== null) {
                 $report->tickets[$status->value]++;
@@ -437,6 +446,9 @@ class SettlementService
             $ticket->update($to === BetTicketStatus::Pending
                 ? ['status' => $to, 'payout_minor' => null, 'settled_at' => null]
                 : ['status' => $to, 'payout_minor' => $payout->minor, 'settled_at' => now()]);
+
+            // Le solde du joueur vient de changer : il est prévenu (V2-E04).
+            $this->notifier->ticketCorrected($ticket->user, $ticket->reference, (string) $ticket->id);
 
             Log::warning('settlement.ticket_reevaluated', ['ticket' => $ticket->reference, 'from' => $from->value, 'to' => $to->value, 'payout_minor' => $payout->minor]);
         }

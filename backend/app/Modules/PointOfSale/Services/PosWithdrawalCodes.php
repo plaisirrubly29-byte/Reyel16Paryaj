@@ -268,12 +268,37 @@ class PosWithdrawalCodes
         return $this->entries($register, AuditAction::PosWithdrawalCodesUnlocked)->where('created_at', '>=', $midnight)->count();
     }
 
+    /**
+     * Vrai si l'utilisateur a saisi l'un des codes faux de la série qui a mené à ce blocage, pas seulement le dernier :
+     * même fenêtre et même repère (blocage ou levée précédents) que le compte de recentFailures().
+     */
+    public function lockInvolves(PosAuditEntry $lock, User $user): bool
+    {
+        if ((int) $lock->actor_id === (int) $user->id) {
+            return true;
+        }
+
+        $sameRegister = fn () => PosAuditEntry::where('outlet_id', $lock->outlet_id)->where('register_id', $lock->register_id)
+            ->where('id', '<', $lock->id);
+
+        $previous = $sameRegister()
+            ->whereIn('action', [AuditAction::PosWithdrawalCodesLocked->value, AuditAction::PosWithdrawalCodesUnlocked->value])
+            ->max('id');
+
+        return $sameRegister()
+            ->where('action', AuditAction::PosWithdrawalCodeRefused->value)
+            ->where('actor_id', $user->id)
+            ->where('created_at', '>=', $lock->created_at->copy()->subMinutes((int) config('pos.withdrawal_codes.lock_minutes')))
+            ->when($previous !== null, fn ($q) => $q->where('id', '>', $previous))
+            ->exists();
+    }
+
     private function assertUnlockable(User $admin, PosRegister $register): PosAuditEntry
     {
         $lock = $this->activeLock($register)
             ?? throw new ApiException('withdrawal_codes_not_locked', __('La saisie des codes n\'est pas bloquée sur cette caisse.'), 409);
 
-        if ((int) $lock->actor_id === (int) $admin->id) {
+        if ($this->lockInvolves($lock, $admin)) {
             throw new ApiException('withdrawal_unlock_own', __('Vous ne pouvez pas lever un blocage causé par vos propres saisies.'), 403);
         }
 

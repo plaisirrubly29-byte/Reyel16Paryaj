@@ -45,6 +45,14 @@ tags:
     description: Messagerie du joueur et choix de ses canaux de notification (V2-E04)
   - name: Rewards
     description: Fidélité, parrainage et bonus (V2-E07, D-19) — 404 tant que les programmes sont désactivés
+  - name: Agents
+    description: |
+      Agents parrains-apporteurs (V2-G01, décision D-13, option A). Un agent fait inscrire des joueurs avec son code et
+      touche une commission sur leur activité (V2-G02) ; il ne manie jamais d'argent. Compte à part, ni joueur ni
+      administrateur (account_type agent) : connexion par POST /auth/login sur le site des joueurs, MFA obligatoire
+      comme un administrateur ; un agent ne peut ni parier, ni déposer, ni retirer, ni ouvrir de réclamation
+      (422 not_a_player). Espace de l'agent : routes /agent/*. 404 not_found sur toutes ces routes tant que
+      AGENTS_ENABLED=false.
   - name: Admin
   - name: Payments
 
@@ -107,7 +115,17 @@ paths:
                   description: |
                     V2-E07 (D-19 §3) : code du parrain, prérempli depuis le lien ?parrain=CODE. Optionnel, saisi à
                     l'inscription seulement. Code inconnu : 422 (details.referral_code). Ignoré tant que
-                    REFERRAL_ENABLED=false.
+                    REFERRAL_ENABLED=false. Jamais avec agent_code (voir ce champ).
+                agent_code:
+                  type: [string, "null"]
+                  example: AG7K2M9P
+                  description: |
+                    V2-G01 (D-13 AG-4) : code de l'agent qui a fait inscrire le joueur, prérempli depuis le lien
+                    ?agent=CODE. Optionnel, saisi à l'inscription seulement (majuscules ou non). Le joueur est rattaché à
+                    cet agent, pour les commissions des AGENTS_COMMISSION_MONTHS mois suivants (12 par défaut, AG-5).
+                    Code inconnu, ou agent qui n'est pas active : 422 (details.agent_code). Un joueur est amené par un agent
+                    OU par un parrain joueur, jamais les deux : agent_code et referral_code ensemble donnent 422
+                    (details.agent_code, agent_and_referral_exclusive). Ignoré tant que AGENTS_ENABLED=false.
                 invite_code:
                   type: [string, "null"]
                   example: BETA2026
@@ -1407,7 +1425,9 @@ paths:
       description: |
         V2-G04. multipart/form-data. Lien facultatif vers un ticket (bet_id) ou une écriture du portefeuille
         (ledger_entry_id) **du joueur** : un identifiant d'un autre joueur ou inconnu donne 422 complaint_link_invalid,
-        sans révéler s'il existe. Au plus un des deux liens. Le lien vers un agent viendra avec V2-G01.
+        sans révéler s'il existe. Au plus un lien : bet_id, ledger_entry_id ou about_agent.
+        about_agent (V2-G01, D-13 AG-15) : la réclamation concerne l'agent auquel le joueur est rattaché ; sans agent
+        rattaché, 422 complaint_link_invalid. L'agent ne voit jamais ces réclamations.
         Pièces : 5 au plus, 5 Mo chacune, jpg, jpeg, png, webp ou pdf ; chiffrées par le serveur, visibles du joueur et
         des administrateurs complaints.view (chaque ouverture par un administrateur est auditée).
         Statut initial : new. Numéro lisible : REC-AAAA-NNNNNN (séquence par année).
@@ -1427,6 +1447,7 @@ paths:
                 description: { type: string, minLength: 20, maxLength: 5000 }
                 bet_id: { type: string, description: Ticket du joueur concerné }
                 ledger_entry_id: { type: string, description: Écriture du portefeuille du joueur concernée }
+                about_agent: { type: boolean, description: "V2-G01 : la réclamation concerne l'agent du joueur (ignoré tant que AGENTS_ENABLED=false)" }
                 attachments[]:
                   type: array
                   maxItems: 5
@@ -3880,6 +3901,487 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /auth/agent-activation:
+    post:
+      tags: [Agents]
+      summary: Activer un compte d'agent — choisir son mot de passe avec le lien d'activation
+      description: |
+        V2-G01 (D-13, Q3). Le lien d'activation (/agent/activation?token=…) est remis à l'agent par l'administrateur qui
+        l'a créé (POST /admin/agents ou /admin/agents/{id}/activation-link) : affiché une seule fois, valable
+        AGENTS_ACTIVATION_HOURS (72 h par défaut), utilisable une fois. Les e-mails réels n'étant pas encore branchés
+        (V2-C02), aucun envoi automatique. Après l'activation, l'agent se connecte (POST /auth/login) et active son MFA.
+        Jeton inconnu, expiré ou déjà utilisé : 422 agent_activation_invalid, sans dire lequel. Limite : 5 requêtes par
+        minute et par IP (429). Audit agent.activated.
+      x-task: V2-G01
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password, password_confirmation]
+              properties:
+                token: { type: string }
+                password: { type: string, minLength: 10, description: "Au moins une lettre et un chiffre" }
+                password_confirmation: { type: string }
+      responses:
+        "204": { description: Mot de passe enregistré ; l'agent peut se connecter }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: validation_failed ; agent_activation_invalid
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
+  /agent/me:
+    get:
+      tags: [Agents]
+      summary: Profil de l'agent connecté (statut, code et lien d'inscription à partager)
+      description: |
+        V2-G01. Réservé à un compte agent (403 forbidden pour un joueur ou un administrateur). MFA exigé (403
+        mfa_required tant qu'il n'est pas vérifié). Un agent pending, suspended ou terminated voit son profil et ses
+        documents ; il ne reçoit des joueurs (et des commissions) qu'au statut active (AG-9).
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/AgentSelf" } } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /agent/dashboard:
+    get:
+      tags: [Agents]
+      summary: Tableau de bord de l'agent — joueurs rattachés et activité agrégée par mois
+      description: |
+        V2-G01 (D-13 AG-14). Chiffres agrégés seulement, jamais le détail d'un joueur ni de ses paris. 12 derniers mois,
+        le plus récent d'abord. commissions : null jusqu'à V2-G02 (contrat à venir).
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/AgentDashboard" } } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /agent/players:
+    get:
+      tags: [Agents]
+      summary: Joueurs rattachés à l'agent, anonymisés
+      description: |
+        V2-G01 (D-13 AG-14). Identifiant court seulement : ni nom, ni téléphone, ni e-mail, ni détail des paris. Plus
+        récents d'abord. Un joueur rattaché à un autre agent par un administrateur disparaît de la liste.
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AgentPlayer" } }
+                  links: { $ref: "#/components/schemas/PaginationLinks" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /agent/documents:
+    get:
+      tags: [Agents]
+      summary: Documents de l'agent et documents encore attendus
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/AgentDocumentState" } } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Agents]
+      summary: Envoyer un document (pièce, NIF, justificatif, contrat signé…)
+      description: |
+        V2-G01 (D-13 AG-8). multipart/form-data, un fichier de 5 Mo au plus : jpg, jpeg, png, webp ou pdf. Chiffré par le
+        serveur (comme le KYC), visible seulement des administrateurs agents.view et agents.review (chaque ouverture
+        auditée). Un nouvel envoi d'un type déjà validé est refusé (409 agent_document_already_approved) ; un type
+        refusé ou en attente peut être renvoyé (la version précédente reste dans l'historique). Refusé pour un agent
+        terminated (409 agent_terminated). Limite : 20 envois par heure (429). Audit agent.document_uploaded.
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [type, file]
+              properties:
+                type: { $ref: "#/components/schemas/AgentDocumentType" }
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: Document reçu, en attente de revue ; renvoie l'état à jour
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/AgentDocumentState" } } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: agent_document_already_approved ; agent_terminated
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: validation_failed ; agent_document_type_not_required (type non exigé pour ce type d'agent)
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { description: Trop d'envois }
+
+  /admin/agents:
+    get:
+      tags: [Admin, Agents]
+      summary: Liste des agents (permission agents.view)
+      description: "V2-G01. Plus récents d'abord ; avec le filtre pending, plus anciens d'abord (file de revue)."
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/AgentStatus" } }
+        - { name: type, in: query, schema: { type: string, enum: [individual, business] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 60 }, description: "Nom (fragment), code agent ou téléphone complet" }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AdminAgent" } }
+                  links: { $ref: "#/components/schemas/PaginationLinks" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Admin, Agents]
+      summary: Créer un agent (permission agents.manage) — renvoie le lien d'activation, une seule fois
+      description: |
+        V2-G01 (D-13 AG-2, AG-3, AG-10). Crée le compte de l'agent (statut pending) et son code unique (AG + 6
+        caractères). Le téléphone sert d'identifiant de connexion : déjà utilisé par un autre compte (joueur, agent ou
+        administrateur) → 422 agent_phone_taken, car un compte d'agent est toujours distinct (AG-3). Champs exigés selon
+        le type : individual → first_name, last_name ; business → business_name, representative_name. La réponse
+        contient activation (lien et expiration) : affiché une seule fois, à remettre à l'agent ; jamais renvoyé ensuite.
+        Audit agent.created (sans le lien).
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AgentProfileInput" } } }
+      responses:
+        "201":
+          description: Agent créé (pending)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/AdminAgent" }
+                  activation: { $ref: "#/components/schemas/AgentActivationLink" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: validation_failed ; agent_phone_taken
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "428": { description: En-tête Idempotency-Key manquant }
+  /admin/agents/{id}:
+    get:
+      tags: [Admin, Agents]
+      summary: Fiche d'un agent — profil, statut, documents, historique (permission agents.view)
+      description: V2-G01. Consultation journalisée (agent.viewed), comme la fiche d'un compte.
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/AdminAgentDetail" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Admin, Agents]
+      summary: Modifier le profil d'un agent (permission agents.manage, motif requis, audité)
+      description: |
+        V2-G01. Champs de AgentProfileInput, tous facultatifs, sauf type (non modifiable : 422). Le statut se change par
+        POST /admin/agents/{id}/status. Changer le téléphone (identifiant de connexion) ferme les sessions de l'agent.
+        Audit agent.updated (avant, après, motif).
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/AgentProfileInput"
+                - type: object
+                  required: [reason]
+                  properties:
+                    reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        "200":
+          description: Profil modifié
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/AdminAgentDetail" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422":
+          description: validation_failed ; agent_phone_taken
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /admin/agents/{id}/status:
+    post:
+      tags: [Admin, Agents]
+      summary: Changer le statut d'un agent (permission agents.manage, motif requis, audité)
+      description: |
+        V2-G01 (D-13 AG-9). Transitions : pending → active ; active → suspended ; suspended → active ; pending, active ou
+        suspended → terminated (définitif). Autre transition : 409 agent_invalid_transition (details.from, details.to,
+        details.allowed). Passage en active : tous les documents exigés pour son type doivent être validés, sinon
+        409 agent_documents_incomplete (details.missing : types attendus). suspended ou terminated : ses sessions sont
+        fermées ; il ne reçoit plus de nouveaux joueurs (inscription avec son code : 422) ; ses joueurs restent rattachés
+        (aucune commission pendant la suspension, V2-G02). Audit agent.status_changed.
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, reason]
+              properties:
+                status: { type: string, enum: [active, suspended, terminated] }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        "200":
+          description: Statut changé
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/AdminAgentDetail" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: agent_invalid_transition ; agent_documents_incomplete
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "428": { description: En-tête Idempotency-Key manquant }
+  /admin/agents/{id}/activation-link:
+    post:
+      tags: [Admin, Agents]
+      summary: Nouveau lien d'activation (permission agents.manage) — l'ancien cesse de fonctionner
+      description: |
+        V2-G01 (Q3). Pour un agent qui n'a pas encore choisi son mot de passe (lien perdu ou expiré). Affiché une seule
+        fois. Compte déjà activé : 409 agent_already_activated (l'agent utilise « mot de passe oublié »). Audit
+        agent.activation_link_created (sans le lien).
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: Nouveau lien
+          content: { application/json: { schema: { type: object, properties: { activation: { $ref: "#/components/schemas/AgentActivationLink" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: agent_already_activated ; agent_terminated
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /admin/agents/{id}/documents:
+    get:
+      tags: [Admin, Agents]
+      summary: Documents d'un agent, toutes versions (permission agents.view ou agents.review)
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/AgentDocumentState" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Admin, Agents]
+      summary: Déposer un document pour l'agent (permission agents.manage)
+      description: |
+        V2-G01. Mêmes règles que POST /agent/documents (l'agent a remis le document en main propre, par exemple le
+        contrat signé). Le document est en attente de revue comme s'il venait de l'agent ; celui qui le dépose ne peut
+        pas le valider. Audit agent.document_uploaded.
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [type, file]
+              properties:
+                type: { $ref: "#/components/schemas/AgentDocumentType" }
+                file: { type: string, format: binary }
+      responses:
+        "201":
+          description: Document reçu
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/AgentDocumentState" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: agent_document_already_approved ; agent_terminated
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: validation_failed ; agent_document_type_not_required
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /admin/agents/{id}/documents/{document}/file:
+    get:
+      tags: [Admin, Agents]
+      summary: Document déchiffré (permission agents.view ou agents.review, ouverture auditée)
+      description: V2-G01. Contenu brut (Content-Type du fichier), Cache-Control no-store. Audit agent.document_viewed.
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: document, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Fichier
+          content:
+            image/*: { schema: { type: string, format: binary } }
+            application/pdf: { schema: { type: string, format: binary } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /admin/agents/{id}/documents/{document}/review:
+    post:
+      tags: [Admin, Agents]
+      summary: Valider ou refuser un document (permission agents.review — Conformité, motif requis)
+      description: |
+        V2-G01 (D-13 AG-10, deux personnes différentes). Refusé (409 agent_review_same_person) si le relecteur a créé
+        l'agent ou déposé ce document. Seule la dernière version d'un type, en attente, se juge (sinon 409
+        agent_document_not_pending). Le motif d'un refus est montré à l'agent (GET /agent/documents), qui peut renvoyer
+        le document. Audit agent.document_reviewed.
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: document, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, reason]
+              properties:
+                decision: { type: string, enum: [approve, reject] }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        "200":
+          description: Décision enregistrée ; renvoie l'état des documents
+          content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/AgentDocumentState" } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: agent_review_same_person ; agent_document_not_pending
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "428": { description: En-tête Idempotency-Key manquant }
+  /admin/agents/{id}/players:
+    get:
+      tags: [Admin, Agents]
+      summary: Joueurs rattachés à un agent (permission agents.view)
+      description: |
+        V2-G01. Rattachements en cours, plus récents d'abord. Nom affiché seulement avec users.view_personal_data (sinon
+        null), comme la recherche de comptes.
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/AdminAgentPlayer" } }
+                  links: { $ref: "#/components/schemas/PaginationLinks" }
+                  meta: { $ref: "#/components/schemas/PaginationMeta" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /admin/users/{id}/agent:
+    put:
+      tags: [Admin, Agents]
+      summary: Rattacher un joueur à un agent, changer ou retirer son agent (permission agents.manage, motif requis)
+      description: |
+        V2-G01 (D-13 AG-4). agent_id null : le joueur n'a plus d'agent. Un seul agent par joueur ; l'agent choisi doit
+        être active (422 agent_not_active). Joueur amené par un parrain joueur (D-19) : 409
+        agent_and_referral_exclusive. La durée de commission reste comptée depuis l'inscription du joueur (AG-5), même
+        après un changement d'agent. Historique en ajout seul. Pas sur un compte administrateur ou agent (422
+        not_a_player). Audit agent.player_attached.
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agent_id, reason]
+              properties:
+                agent_id: { type: [string, "null"] }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        "200":
+          description: Rattachement enregistré ; renvoie l'historique du joueur
+          content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/AgentAttachment" } } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: agent_and_referral_exclusive
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: validation_failed ; agent_not_active ; not_a_player
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "428": { description: En-tête Idempotency-Key manquant }
+  /admin/users/{id}/agent-history:
+    get:
+      tags: [Admin, Agents]
+      summary: Historique des agents d'un joueur (permission agents.view)
+      description: V2-G01. Plus récent d'abord ; la ligne sans ended_at est le rattachement en cours.
+      x-task: V2-G01
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/AgentAttachment" } } } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
 components:
   parameters:
     IdempotencyKey:
@@ -4375,9 +4877,17 @@ components:
           items: { type: string, example: users.view }
           description: Permissions effectives (config/permissions.php). Sert à afficher le menu admin ; l'API vérifie chaque route.
         is_admin: { type: boolean }
+        account_type:
+          type: string
+          enum: [player, admin, agent]
+          description: |
+            V2-G01. player : joueur ; admin : compte administratif (roles non vide) ; agent : compte d'agent (D-13 AG-3),
+            sans rôle, qui n'a accès qu'à l'espace /agent/* (le frontend l'y redirige après la connexion).
         mfa:
           type: object
-          description: Le frontend redirige un admin vers l'activation (enabled=false) ou la saisie du code (verified=false).
+          description: |
+            Le frontend redirige un admin vers l'activation (enabled=false) ou la saisie du code (verified=false). Même
+            règle pour un agent (required=true, V2-G01).
           properties:
             enabled: { type: boolean }
             verified: { type: boolean }
@@ -4967,9 +5477,9 @@ components:
         size_bytes: { type: integer }
     ComplaintLink:
       type: [object, "null"]
-      description: Objet concerné ; null si aucun. Type agent réservé à V2-G01.
+      description: "Objet concerné ; null si aucun. Type agent (V2-G01) : l'agent du joueur, label = son nom affiché."
       properties:
-        type: { type: string, enum: [bet, ledger_entry] }
+        type: { type: string, enum: [bet, ledger_entry, agent] }
         id: { type: string }
         label: { type: string, description: "Référence lisible : référence du ticket, ou type et date de l'écriture", example: R16-7KQ2M9XAPB }
     Complaint:
@@ -5058,3 +5568,158 @@ components:
                   - type: object
                     properties:
                       actor: { type: object, properties: { id: { type: [string, "null"] } } }
+    AgentStatus:
+      type: string
+      enum: [pending, active, suspended, terminated]
+      description: |
+        D-13 AG-9. pending : documents en revue ; active : reçoit des joueurs et des commissions ; suspended : motif,
+        aucune commission pendant la suspension ; terminated : définitif.
+    AgentDocumentType:
+      type: string
+      enum: [id_document, nif, proof_of_address, signed_contract, business_registration, business_nif, representative_id]
+      description: |
+        D-13 AG-8. Exigés pour individual : id_document, nif, proof_of_address, signed_contract. Pour business, les
+        mêmes et en plus : business_registration (patente ou enregistrement), business_nif, representative_id (pièce du
+        représentant).
+    AgentProfileInput:
+      type: object
+      description: Profil d'un agent (création et modification). type n'est pas modifiable après la création.
+      required: [type, phone]
+      properties:
+        type: { type: string, enum: [individual, business] }
+        phone: { type: string, example: "+509 3412-3456", description: "Identifiant de connexion de l'agent, 8 chiffres haïtiens" }
+        email: { type: [string, "null"], format: email }
+        first_name: { type: [string, "null"], maxLength: 60, description: Exigé pour individual }
+        last_name: { type: [string, "null"], maxLength: 60, description: Exigé pour individual }
+        business_name: { type: [string, "null"], maxLength: 120, description: Exigé pour business }
+        representative_name: { type: [string, "null"], maxLength: 120, description: Exigé pour business }
+        address: { type: [string, "null"], maxLength: 255 }
+        city: { type: [string, "null"], maxLength: 80 }
+    AgentActivationLink:
+      type: object
+      description: Lien d'activation du compte d'agent (Q3) — affiché une seule fois, à remettre à l'agent.
+      properties:
+        url: { type: string, format: uri, example: "https://reyel16paryaj.com/agent/activation?token=…" }
+        expires_at: { type: string, format: date-time }
+    AgentSelf:
+      type: object
+      description: L'agent vu par lui-même (GET /agent/me).
+      properties:
+        id: { type: string }
+        code: { type: string, example: AG7K2M9P }
+        signup_link: { type: [string, "null"], format: uri, example: "https://reyel16paryaj.com/register?agent=AG7K2M9P", description: "null tant que le statut n'est pas active" }
+        type: { type: string, enum: [individual, business] }
+        display_name: { type: string, description: "Nom de la personne, ou nom du commerce" }
+        status: { $ref: "#/components/schemas/AgentStatus" }
+        status_reason: { type: [string, "null"], description: "Motif d'une suspension ou d'une fin de contrat, montré à l'agent" }
+        documents_complete: { type: boolean, description: Tous les documents exigés sont validés }
+        commission_months: { type: integer, example: 12, description: "Durée de commission après l'inscription d'un joueur (AG-5)" }
+        created_at: { type: string, format: date-time }
+    AgentDashboard:
+      type: object
+      description: Tableau de bord de l'agent (AG-14) — chiffres agrégés seulement.
+      properties:
+        players_total: { type: integer, description: Joueurs rattachés en ce moment }
+        players_in_commission: { type: integer, description: "Joueurs encore dans leur durée de commission (AG-5)" }
+        players_active_30_days: { type: integer, description: "Joueurs ayant parié au moins une fois sur les 30 derniers jours" }
+        months:
+          type: array
+          description: 12 derniers mois, le plus récent d'abord
+          items:
+            type: object
+            properties:
+              month: { type: string, example: "2026-12" }
+              signups: { type: integer, description: Joueurs inscrits avec le code de l'agent ce mois-là }
+              active_players: { type: integer, description: "Joueurs rattachés ayant parié ce mois-là" }
+        commissions: { type: "null", description: "Rempli par V2-G02 (contrat à venir)" }
+    AgentPlayer:
+      type: object
+      description: Joueur rattaché, vu par l'agent — anonymisé (AG-14).
+      properties:
+        code: { type: string, example: J-4F7Q2K, description: "Identifiant court propre à l'agent, stable, sans lien avec l'identifiant du compte" }
+        registered_at: { type: string, format: date-time }
+        attached_at: { type: string, format: date-time }
+        commission_until: { type: string, format: date, description: "Fin de la durée de commission (AG-5)" }
+        active_30_days: { type: boolean, description: "A parié au moins une fois sur les 30 derniers jours" }
+    AgentDocument:
+      type: object
+      properties:
+        id: { type: string }
+        type: { $ref: "#/components/schemas/AgentDocumentType" }
+        status: { type: string, enum: [pending, approved, rejected] }
+        review_reason: { type: [string, "null"], description: "Motif d'un refus, montré à l'agent ; motif d'une validation, interne (null pour l'agent)" }
+        mime_type: { type: string, example: application/pdf }
+        size: { type: integer, description: Octets }
+        uploaded_by: { type: string, enum: [agent, staff] }
+        uploaded_at: { type: string, format: date-time }
+        reviewed_at: { type: [string, "null"], format: date-time }
+    AgentDocumentState:
+      type: object
+      description: Documents exigés pour le type d'agent, et leur état (dernière version de chaque type, puis historique).
+      properties:
+        required:
+          type: array
+          items:
+            type: object
+            properties:
+              type: { $ref: "#/components/schemas/AgentDocumentType" }
+              status: { type: string, enum: [missing, pending, approved, rejected] }
+        complete: { type: boolean, description: Tous les documents exigés sont validés }
+        documents: { type: array, items: { $ref: "#/components/schemas/AgentDocument" }, description: "Toutes les versions, plus récentes d'abord" }
+    AdminAgent:
+      type: object
+      description: Agent dans la liste de l'administration.
+      properties:
+        id: { type: string }
+        code: { type: string, example: AG7K2M9P }
+        type: { type: string, enum: [individual, business] }
+        display_name: { type: string }
+        phone: { type: string }
+        status: { $ref: "#/components/schemas/AgentStatus" }
+        documents_complete: { type: boolean }
+        documents_pending: { type: integer, description: Documents en attente de revue }
+        players_total: { type: integer }
+        activated_account: { type: boolean, description: "L'agent a choisi son mot de passe (lien d'activation utilisé)" }
+        created_at: { type: string, format: date-time }
+    AdminAgentDetail:
+      allOf:
+        - $ref: "#/components/schemas/AdminAgent"
+        - type: object
+          properties:
+            profile: { $ref: "#/components/schemas/AgentProfileInput" }
+            status_reason: { type: [string, "null"] }
+            created_by: { type: object, properties: { id: { type: string }, name: { type: string } } }
+            documents: { $ref: "#/components/schemas/AgentDocumentState" }
+            history:
+              type: array
+              description: Création, changements de statut et de profil, plus récents d'abord
+              items:
+                type: object
+                properties:
+                  action: { type: string, example: agent.status_changed }
+                  from: { type: [string, "null"] }
+                  to: { type: [string, "null"] }
+                  reason: { type: [string, "null"] }
+                  actor: { type: object, properties: { id: { type: [string, "null"] }, name: { type: [string, "null"] } } }
+                  created_at: { type: string, format: date-time }
+    AdminAgentPlayer:
+      type: object
+      description: Joueur rattaché, vu par l'administration.
+      properties:
+        user_id: { type: string }
+        name: { type: [string, "null"], description: "null sans users.view_personal_data" }
+        status: { type: string, enum: [active, suspended, excluded, closed] }
+        registered_at: { type: string, format: date-time }
+        attached_at: { type: string, format: date-time }
+        attached_by: { type: string, enum: [signup_code, staff] }
+        commission_until: { type: string, format: date }
+    AgentAttachment:
+      type: object
+      description: Une ligne de l'historique des agents d'un joueur (ajout seul).
+      properties:
+        agent: { type: [object, "null"], properties: { id: { type: string }, code: { type: string }, display_name: { type: string } }, description: "null : le joueur n'a plus d'agent à partir de cette ligne" }
+        source: { type: string, enum: [signup_code, staff] }
+        reason: { type: [string, "null"], description: Motif d'un changement par l'équipe }
+        actor: { type: [object, "null"], properties: { id: { type: string }, name: { type: string } } }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: [string, "null"], format: date-time }

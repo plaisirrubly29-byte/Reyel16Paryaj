@@ -165,6 +165,15 @@ class PosStatisticsApiTest extends TestCase
         $this->assertSame([], $data['rows'][1]['totals']['deposit']);
     }
 
+    public function test_a_cashier_removed_from_the_outlet_is_not_counted_as_active(): void
+    {
+        // Compte toujours actif, mais rattachement au PDV désactivé : il ne travaille plus ici.
+        PosStaff::where('user_id', $this->cashier->id)->update(['status' => 'disabled']);
+
+        $this->assertSame(['active' => 0, 'total' => 1], $this->outletGet('statistics?period=today')->assertOk()->json('data.park.cashiers'));
+        $this->assertSame(['active' => 0, 'total' => 2], $this->global('?period=today')->assertOk()->json('data.park.cashiers'));
+    }
+
     public function test_access(): void
     {
         $this->outletGet('statistics', $this->cashier)->assertForbidden();

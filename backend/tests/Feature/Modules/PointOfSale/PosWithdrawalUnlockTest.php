@@ -14,6 +14,7 @@ use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Models\PosRegisterAssignment;
 use App\Modules\PointOfSale\Models\PosStaff;
+use App\Modules\PointOfSale\Services\PosAudit;
 use App\Modules\PointOfSale\Services\PosCashSessionService;
 use App\Modules\PointOfSale\Services\PosWithdrawalCodes;
 use Database\Seeders\PermissionSeeder;
@@ -141,6 +142,29 @@ class PosWithdrawalUnlockTest extends TestCase
         $this->assertNull($this->admin->fresh()->mfa_last_used_step);
     }
 
+    public function test_an_admin_never_lifts_a_lock_his_own_wrong_codes_helped_cause(): void
+    {
+        // 4 codes faux saisis par l'Admin, le 5e par le caissier : le blocage est au nom du caissier.
+        $this->refusedBy($this->admin, 4);
+        $this->lookup('9999999999')->assertStatus(422);
+        $this->assertNotNull(app(PosWithdrawalCodes::class)->lockedUntil($this->register));
+
+        $this->alerts()->assertJsonPath('data.code_locks.0.locked_by.name', 'Jean Caissier')
+            ->assertJsonPath('data.code_locks.0.can_unlock', false);
+        $this->unlock()->assertForbidden()->assertJsonPath('error.code', 'withdrawal_unlock_own');
+        $this->assertNull($this->admin->fresh()->mfa_last_used_step);
+    }
+
+    public function test_his_wrong_codes_outside_the_series_do_not_count(): void
+    {
+        $this->refusedBy($this->admin, 4);
+        $this->travel(16)->minutes();
+        $this->lock();
+
+        $this->alerts()->assertJsonPath('data.code_locks.0.can_unlock', true);
+        $this->unlock()->assertOk();
+    }
+
     public function test_three_lifts_per_register_and_per_day_in_haiti(): void
     {
         foreach (range(1, 3) as $i) {
@@ -210,6 +234,15 @@ class PosWithdrawalUnlockTest extends TestCase
     private function nextMfaPeriod(): void
     {
         $this->admin->forceFill(['mfa_last_used_step' => null])->save();
+    }
+
+    /** Codes faux attribués à $user dans le journal de cette caisse, comme les enregistre la lecture au guichet. */
+    private function refusedBy(User $user, int $count): void
+    {
+        foreach (range(1, $count) as $i) {
+            app(PosAudit::class)->record(AuditAction::PosWithdrawalCodeRefused, $this->outlet, $this->register, actor: $user,
+                result: 'refused', metadata: ['reason' => 'unknown']);
+        }
     }
 
     private function lookup(string $code, ?PosRegister $register = null, ?User $by = null): TestResponse

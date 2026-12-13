@@ -1,0 +1,101 @@
+/*
+ * Copie de vérification d'un ticket, non encaissable : aperçu à l'écran et impression (A4, 80 mm, 58 mm).
+ * Noir sur blanc uniquement (papier thermique) ; le format de page (@page) est posé à l'impression par
+ * VerificationCopyDialog, selon le papier choisi.
+ */
+
+.vc-doc {
+  position: relative;
+  overflow: hidden;
+  margin: 0 auto;
+  background: #fff;
+  color: #000;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+  line-height: 1.35;
+}
+
+.vc-doc h2 {
+  margin: 0 0 4px;
+  font-size: 1em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.vc-head { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 6px 0; text-align: center; }
+/* Logo noir et blanc centré, environ 60 % de la largeur imprimable (choix validé le 04/12). */
+.vc-logo { display: block; height: auto; margin: 0 auto; image-rendering: auto; }
+.vc-a4 .vc-logo { width: 45mm; }
+.vc-80mm .vc-logo { width: 43mm; }
+.vc-58mm .vc-logo { width: 29mm; }
+.vc-section { margin: 8px 0; }
+.vc-rows { margin: 0; }
+.vc-row { display: flex; justify-content: space-between; gap: 8px; }
+.vc-row dt { font-weight: 600; }
+.vc-row dd { margin: 0; text-align: right; }
+.vc-selections { margin: 0; padding-left: 1.2em; }
+.vc-selections li { margin-bottom: 4px; }
+.vc-mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+.vc-muted, .vc-small { font-size: 0.85em; }
+.vc-foot { margin-top: 10px; padding-top: 6px; border-top: 1px dashed #000; }
+
+.vc-mention { margin: 6px 0; font-weight: 800; text-align: center; letter-spacing: 0.02em; }
+.vc-mention-boxed { padding: 4px; border: 2px solid #000; }
+
+/* A4 : page de bureau, filigrane en diagonale. */
+.vc-a4 { width: 186mm; max-width: 100%; padding: 8mm; font-size: 11pt; }
+.vc-a4 .vc-mention { font-size: 13pt; padding: 4px; border-top: 2px solid #000; border-bottom: 2px solid #000; }
+.vc-watermark {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: 160%;
+  transform: translate(-50%, -50%) rotate(-35deg);
+  font-size: 30pt;
+  font-weight: 800;
+  text-align: center;
+  color: rgba(0, 0, 0, 0.1);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+}
+
+/* Rouleaux thermiques : largeur imprimable, mentions encadrées, pas de filigrane. */
+.vc-80mm { width: 72mm; padding: 2mm; font-size: 9pt; }
+.vc-58mm { width: 48mm; padding: 1mm; font-size: 7.5pt; }
+.vc-58mm .vc-row { flex-direction: column; gap: 0; }
+.vc-58mm .vc-row dd { text-align: left; }
+
+/* Aperçu dans la fenêtre : cadre et défilement. */
+.vc-preview { max-height: 60vh; overflow: auto; padding: 12px; background: var(--bg, #f0f2f5); border-radius: 8px; }
+.vc-preview .vc-doc { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
+
+/* Bouton « Imprimer » de la fiche du ticket : bordeaux du tableau de bord, bordure dorée au survol et au clavier. */
+.vc-print-btn { background: var(--brand); color: #fff; border: 2px solid var(--brand); font-weight: 600; box-shadow: 0 4px 14px rgba(161, 14, 36, 0.25); }
+.vc-print-btn:hover:not(:disabled) { background: var(--brand-dark); border-color: var(--accent); }
+.vc-print-btn:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-ring); }
+
+/* Fenêtre « Imprimer une copie de vérification ». */
+.vc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 5vh 16px;
+  overflow: auto;
+  background: rgba(17, 24, 39, 0.55);
+}
+.vc-dialog { width: min(720px, 100%); }
+.vc-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/* Conteneur d'impression : invisible à l'écran, seul visible sur papier. */
+.vc-print-root { display: none; }
+
+@media print {
+  body.vc-printing > *:not(.vc-print-root) { display: none !important; }
+  body.vc-printing .vc-print-root { display: block; }
+  body.vc-printing { background: #fff; }
+  .vc-doc { box-shadow: none; }
+  .vc-watermark { color: rgba(0, 0, 0, 0.12); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

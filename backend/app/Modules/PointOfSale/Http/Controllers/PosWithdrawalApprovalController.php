@@ -38,11 +38,14 @@ class PosWithdrawalApprovalController extends Controller
     /**
      * État d'une demande, pour l'écran du caissier qui attend la décision (rafraîchi toutes les 15 s, ?poll=1) : lecture
      * seule, rien n'est écrit sauf un refus. Permission « Retrait » sur cette caisse ; une demande d'une autre caisse
-     * ou d'un autre PDV : 404, comme une demande inexistante. Seulement l'état : ni le client, ni le code.
+     * dont ce caissier n'a pas lu le code, ou d'un autre PDV : 404, comme une demande inexistante. Seulement l'état : ni le client, ni le code.
      */
     public function show(Request $request, PosOutlet $outlet, PosRegister $register, PosWithdrawalApproval $approval): JsonResponse
     {
-        abort_unless((int) $approval->outlet_id === (int) $outlet->id && (int) $approval->register_id === (int) $register->id, 404);
+        // Route sans liaison automatique : la caisse et la demande doivent appartenir au PDV de l'adresse.
+        abort_unless((int) $register->outlet_id === (int) $outlet->id && (int) $approval->outlet_id === (int) $outlet->id, 404);
+        // Le client a pu passer à une autre caisse du PDV : la demande d'origine y est renvoyée, à suivre par qui a lu le code.
+        abort_unless((int) $approval->register_id === (int) $register->id || $this->approvals->readBy($request->user(), $approval), 404);
         $this->gate->authorizeConsultation($request->user(), $register, PosOperation::Withdrawal);
 
         return response()->json(['data' => self::present($approval->load('decider:id,name'))]);
