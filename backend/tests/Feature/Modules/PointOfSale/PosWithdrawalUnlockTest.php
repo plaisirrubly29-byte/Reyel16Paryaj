@@ -10,6 +10,7 @@ use App\Modules\IdentityAccess\Enums\RoleSlug;
 use App\Modules\IdentityAccess\Services\Totp;
 use App\Modules\PointOfSale\Enums\PosOperation;
 use App\Modules\PointOfSale\Models\PosAssignmentPermission;
+use App\Modules\PointOfSale\Models\PosAuditEntry;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Models\PosRegisterAssignment;
@@ -162,6 +163,21 @@ class PosWithdrawalUnlockTest extends TestCase
         $this->lock();
 
         $this->alerts()->assertJsonPath('data.code_locks.0.can_unlock', true);
+        $this->unlock()->assertOk();
+    }
+
+    public function test_a_refused_lift_is_written_to_the_journal_and_never_counts_as_a_lift(): void
+    {
+        $this->unlock()->assertStatus(409)->assertJsonPath('error.code', 'withdrawal_codes_not_locked');
+
+        $log = AuditLog::where('action', AuditAction::PosAdminActionRefused)->sole();
+        $this->assertSame([$this->admin->id, 'unlock', 'withdrawal_codes_not_locked', 'refused', self::REASON],
+            [$log->actor_id, $log->metadata['action'], $log->metadata['code'], $log->metadata['pos']['result'], $log->reason]);
+        // Visible de l'Admin du PDV, sans compter comme une levée.
+        $this->assertSame(1, PosAuditEntry::where('outlet_id', $this->outlet->id)->where('action', AuditAction::PosAdminActionRefused->value)->count());
+        $this->assertSame(0, app(PosWithdrawalCodes::class)->unlocksToday($this->register));
+
+        $this->lock();
         $this->unlock()->assertOk();
     }
 

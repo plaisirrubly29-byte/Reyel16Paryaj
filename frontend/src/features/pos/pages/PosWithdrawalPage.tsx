@@ -146,6 +146,8 @@ function ApprovalPanel({ outletId, registerId, code, initial }: {
   // Une clé par intention : gardée après une coupure réseau, renouvelée après une réponse du serveur.
   const key = useRef(newIdempotencyKey());
   const current = state.data ?? (request.data?.id === approvalId ? request.data : null) ?? (initial?.id === approvalId ? initial : null);
+  // Payé, expiré ou annulé depuis la demande : rien à attendre ni à redemander.
+  const expired = current?.still_valid === false;
 
   function ask() {
     if (request.isPending) return;
@@ -165,24 +167,29 @@ function ApprovalPanel({ outletId, registerId, code, initial }: {
           <p>Ce montant dépasse le seuil fixé par le Super Admin : demandez la validation à l’Admin du point de vente avant de payer.</p>
         </Alert>
       )}
-      {current?.status === 'pending' && (
+      {expired && (
+        <Alert tone="warning" title="Ce retrait n’est plus valable">
+          <p>Il a été payé, a expiré ou a été annulé depuis la demande : ne le payez pas. Lisez un autre code.</p>
+        </Alert>
+      )}
+      {!expired && current?.status === 'pending' && (
         <Alert tone="info" title="En attente de l’Admin du point de vente">
           <p>Demande envoyée à {clock(current.requested_at)}. La réponse s’affichera ici toute seule.</p>
         </Alert>
       )}
-      {current?.status === 'approved' && (
+      {!expired && current?.status === 'approved' && (
         <Alert tone="success" title={`Validé par ${current.decided_by ?? 'l’Admin'} à ${clock(current.decided_at!)}`}>
           {current.reason && <p>Motif : {current.reason}</p>}
         </Alert>
       )}
-      {current?.status === 'refused' && (
+      {!expired && current?.status === 'refused' && (
         <Alert tone="error" title={`Refusé par ${current.decided_by ?? 'l’Admin'}`}>
           <p>Motif : {current.reason}</p>
         </Alert>
       )}
       <PosErrorAlert error={request.error} messages={WITHDRAWAL_MESSAGES} />
       {!current && askButton('Demander la validation')}
-      {current?.status === 'refused' && askButton('Redemander la validation')}
+      {!expired && current?.status === 'refused' && askButton('Redemander la validation')}
     </div>
   );
 }

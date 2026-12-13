@@ -472,6 +472,28 @@ describe('alertes du PDV (spec § 2.5 et § 8)', { timeout: 15_000 }, () => {
     expect(within(locks).queryByRole('button', { name: 'Débloquer maintenant' })).toBeNull();
   });
 
+  it('un code MFA refusé marque le champ en rouge et le vide', async () => {
+    const lock = { id: '8', register: { id: '10', code: 'C1' }, locked_by: { id: '15', name: 'Jean Caissier' }, locked_at: '2026-12-09T22:20:00+00:00', until: '2026-12-09T22:35:00+00:00' };
+    mockApi({
+      ...base(),
+      [`GET ${O}/alerts`]: alerts({ code_locks: [{ ...lock, active: true, can_unlock: true, unlocked: null }] }, 1),
+      [`POST ${O}/registers/10/withdrawal-codes/unlock`]: { status: 422, body: { error: { code: 'invalid_mfa_code', message: 'Code invalide.' } } },
+    });
+    renderApp('/pos/outlets/1/manage/alerts');
+
+    const locks = await screen.findByRole('region', { name: 'Codes de retrait bloqués' }, { timeout: 8000 });
+    await userEvent.click(within(locks).getByRole('button', { name: 'Débloquer maintenant' }));
+    const field = within(locks).getByLabelText('Code de votre application d’authentification');
+    await userEvent.type(field, '123456');
+    await userEvent.type(within(locks).getByLabelText('Motif (obligatoire)'), 'Client qui a mal recopié son code');
+    await userEvent.click(within(locks).getByRole('button', { name: 'Débloquer' }));
+
+    expect(await within(locks).findByText('Code invalide.')).toBeInTheDocument();
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    expect(field.closest('.field')).toHaveClass('field-invalid');
+    expect(field).toHaveValue('');
+  });
+
   it('pas de bouton quand le serveur refuse le déblocage (ses propres saisies, limite du jour)', async () => {
     mockApi({
       ...base(),

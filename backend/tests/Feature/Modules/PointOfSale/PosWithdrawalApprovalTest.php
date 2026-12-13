@@ -187,6 +187,12 @@ class PosWithdrawalApprovalTest extends TestCase
         $this->decide($id, 'refuse')->assertForbidden();
         $this->assertNull($this->admin->fresh()->mfa_last_used_step);
         $this->assertFalse($this->alerts()->json('data.withdrawal_approvals.0.can_decide'));
+
+        // Les deux tentatives sont enregistrées (spec § 14), avec la demande visée.
+        $refusals = AuditLog::where('action', AuditAction::PosAdminActionRefused)->orderBy('id')->get();
+        $this->assertSame([['approve', 'withdrawal_approval_own'], ['refuse', 'withdrawal_approval_own']],
+            $refusals->map(fn (AuditLog $log) => [$log->metadata['action'], $log->metadata['code']])->all());
+        $this->assertSame((int) $id, (int) $refusals[0]->metadata['approval_id']);
     }
 
     public function test_an_admin_who_read_the_code_at_his_register_never_decides(): void
@@ -232,10 +238,13 @@ class PosWithdrawalApprovalTest extends TestCase
     public function test_an_expired_or_cancelled_withdrawal_cannot_be_approved_and_leaves_the_alerts(): void
     {
         $code = $this->issue(1_500_00);
-        $id = $this->ask($code)->json('data.id');
+        $id = $this->ask($code)->assertJsonPath('data.still_valid', true)->json('data.id');
         $this->assertCount(1, $this->alerts()->json('data.withdrawal_approvals'));
 
         PaymentTransaction::sole()->forceFill(['status' => PaymentStatus::Cancelled])->save();
+
+        // L'écran du caissier l'apprend : la demande reste « pending » en base, mais n'est plus valable.
+        $this->state($id, poll: true)->assertOk()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.still_valid', false);
 
         $this->decide($id, 'approve')->assertStatus(409)->assertJsonPath('error.code', 'withdrawal_code_unusable');
         $this->assertSame([], $this->alerts()->json('data.withdrawal_approvals'));
@@ -325,7 +334,8 @@ class PosWithdrawalApprovalTest extends TestCase
         $state = $this->state($id, poll: true)->assertOk()->assertJsonPath('data.status', 'approved')->json('data');
         $this->assertSame('Paul Admin', $state['decided_by']);
         // Seulement l'état : ni le client, ni le code, ni la référence.
-        $this->assertSame(['id', 'status', 'amount_minor', 'currency', 'requested_at', 'decided_by', 'decided_at', 'reason'], array_keys($state));
+        $this->assertSame(['id', 'status', 'amount_minor', 'currency', 'requested_at', 'decided_by', 'decided_at', 'reason', 'still_valid'], array_keys($state));
+        $this->assertTrue($state['still_valid']);
         // Lire l'état n'écrit rien dans le journal.
         $this->assertSame($after, AuditLog::count());
         $this->assertGreaterThan($before, $after);

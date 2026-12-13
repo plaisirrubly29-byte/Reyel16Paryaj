@@ -83,8 +83,8 @@ class PosWithdrawalApprovals
      */
     public function approve(User $admin, PosWithdrawalApproval $approval, string $mfaCode, string $reason, Session $session): PosWithdrawalApproval
     {
-        // Contrôles avant le code MFA : un code n'est consommé que pour une validation possible.
-        $this->assertDecidable($admin, $approval);
+        // Contrôles avant le code MFA : un code n'est consommé que pour une validation possible. Un refus est tracé (§ 14).
+        $this->assertDecidableOrTrace($admin, $approval, 'approve', $reason);
         // Hors transaction : un échec du code reste tracé (et compté) même si la demande s'arrête là.
         $this->mfa->confirmCode($admin, $mfaCode, $session);
 
@@ -98,7 +98,7 @@ class PosWithdrawalApprovals
      */
     public function refuse(User $admin, PosWithdrawalApproval $approval, string $reason): PosWithdrawalApproval
     {
-        $this->assertDecidable($admin, $approval, requireUsable: false);
+        $this->assertDecidableOrTrace($admin, $approval, 'refuse', $reason, requireUsable: false);
 
         return $this->decide($admin, $approval, PosWithdrawalApproval::REFUSED, $reason, AuditAction::PosWithdrawalApprovalRefused);
     }
@@ -178,6 +178,19 @@ class PosWithdrawalApprovals
 
             return $locked->load('decider:id,name');
         });
+    }
+
+    private function assertDecidableOrTrace(User $admin, PosWithdrawalApproval $approval, string $action, string $reason, bool $requireUsable = true): void
+    {
+        try {
+            $this->assertDecidable($admin, $approval, $requireUsable);
+        } catch (ApiException $refusal) {
+            $outlet = PosOutlet::findOrFail($approval->outlet_id);
+            $this->audit->adminActionRefused($admin, $outlet, PosRegister::find($approval->register_id), $action, $refusal, $reason,
+                ['approval_id' => $approval->id]);
+
+            throw $refusal;
+        }
     }
 
     private function assertDecidable(User $admin, PosWithdrawalApproval $approval, bool $requireUsable = true): void

@@ -35,6 +35,7 @@ const ACTION_LABELS: Record<string, string> = {
   'pos.withdrawal_approval_requested': 'Validation d’un retrait demandée',
   'pos.withdrawal_approval_approved': 'Retrait validé par l’Admin',
   'pos.withdrawal_approval_refused': 'Retrait refusé par l’Admin',
+  'pos.admin_action_refused': 'Action de l’Admin refusée par le serveur',
   'pos.access_denied': 'Accès refusé',
   'pos.cashier_transferred': 'Caissier transféré',
   'pos.staff_status_changed': 'Caissier activé ou désactivé',

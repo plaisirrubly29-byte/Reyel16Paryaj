@@ -533,6 +533,33 @@ describe('retrait au guichet (lecture du code)', () => {
     expect(posts(fetchMock, '/withdrawal-approvals')).toHaveLength(1);
   });
 
+  it('une demande dont le retrait n’est plus valable arrête l’attente', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pending = { id: '30', status: 'pending', amount_minor: 150_000, currency: 'HTG', requested_at: '2026-12-10T12:00:00+00:00',
+      decided_by: null, decided_at: null, reason: null, still_valid: true };
+    let stillValid = true;
+    const fetchMock = mockApi({
+      ...base({ register: withdrawalRegister() }),
+      [`POST ${R}/withdrawal-codes/lookup`]: { status: 200, body: { data: check({ approval_required: true, approval: pending }) } },
+      [`GET ${R}/withdrawal-approvals/30`]: () => ({ status: 200, body: { data: { ...pending, still_valid: stillValid } } }),
+    });
+    renderApp(`${R}/withdrawal`);
+    await readCode();
+    expect(await screen.findByText('En attente de l’Admin du point de vente')).toBeInTheDocument();
+
+    // Le code expire pendant l'attente : l'écran le dit, n'attend plus et ne propose pas de redemander.
+    stillValid = false;
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_500); });
+    expect(await screen.findByText('Ce retrait n’est plus valable')).toBeInTheDocument();
+    expect(screen.queryByText('En attente de l’Admin du point de vente')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /demander la validation/i })).not.toBeInTheDocument();
+    const reads = () => fetchMock.mock.calls.filter(([u]) => new URL(String(u)).pathname.endsWith('/withdrawal-approvals/30'));
+    const count = reads().length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(31_000); });
+    expect(reads()).toHaveLength(count);
+    vi.useRealTimers();
+  });
+
   it('« Lire un autre code » repart d’un code vide', async () => {
     mockApi({ ...base({ register: withdrawalRegister() }), [`POST ${R}/withdrawal-codes/lookup`]: { status: 200, body: { data: check() } } });
     renderApp(`${R}/withdrawal`);

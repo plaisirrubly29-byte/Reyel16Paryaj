@@ -90,6 +90,8 @@ export type PosWithdrawalApprovalState = {
   decided_by: string | null;
   decided_at: string | null;
   reason: string | null;
+  /** Le retrait est encore payable (ni payé, ni expiré, ni annulé). Absent des anciennes réponses : vrai par défaut. */
+  still_valid?: boolean;
 };
 
 export const POS_OUTLETS_KEY = ['pos', 'outlets'] as const;
@@ -222,7 +224,8 @@ export function useWithdrawalApprovalState(outletId: string, registerId: string,
     enabled: approvalId !== null,
     queryFn: async ({ signal }) =>
       (await api<Envelope<PosWithdrawalApprovalState>>(`${registerPath(outletId, registerId)}/withdrawal-approvals/${approvalId}`, { signal, query: POLL })).data,
-    refetchInterval: (query) => (query.state.data?.status === 'pending' ? 15_000 : false),
+    // Relue tant que la décision est attendue ; plus jamais si le retrait n'est plus valable.
+    refetchInterval: (query) => (query.state.data?.status === 'pending' && query.state.data.still_valid !== false ? 15_000 : false),
   });
 }
 
