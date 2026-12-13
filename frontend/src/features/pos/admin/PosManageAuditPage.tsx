@@ -31,6 +31,7 @@ const ACTION_LABELS: Record<string, string> = {
   'pos.withdrawal_code_checked': 'Code de retrait lu',
   'pos.withdrawal_code_refused': 'Code de retrait refusé',
   'pos.withdrawal_codes_locked': 'Saisie des codes de retrait bloquée',
+  'pos.withdrawal_codes_unlocked': 'Saisie des codes de retrait débloquée par l’Admin',
   'pos.access_denied': 'Accès refusé',
   'pos.cashier_transferred': 'Caissier transféré',
   'pos.staff_status_changed': 'Caissier activé ou désactivé',

@@ -110,6 +110,8 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
             // Retrait en point de vente (V2-H12) : lecture du code dicté par le client, avant le paiement. Limite de débit
             // par compte, et blocage de la caisse après trop de codes faux (PosWithdrawalCodes).
             Route::post('/registers/{register}/withdrawal-codes/lookup', [PosWithdrawalController::class, 'lookup'])->middleware('throttle:pos-operations');
+            // Levée du blocage de la saisie des codes par l'Admin de ce PDV : code MFA + motif (décidé le 09/12).
+            Route::post('/registers/{register}/withdrawal-codes/unlock', [PosWithdrawalController::class, 'unlock'])->middleware(['throttle:pos-operations', 'idempotent']);
         });
 
         // Journal des opérations au guichet de ce PDV, pour son Admin (V2-H21) : lecture seule, opérations réussies.

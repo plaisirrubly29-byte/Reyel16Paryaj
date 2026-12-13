@@ -57,7 +57,12 @@ const blocksKey = (outletId: string) => ['pos', 'outlets', outletId, 'blocks'] a
 /** Alertes de l'Admin du PDV (GET /pos/outlets/{outlet}/alerts, spec § 2.5 et § 8). */
 export type OutletAlertRef = { id: string; code: string | null };
 export type OutletAlerts = {
-  code_locks: { id: string; register: OutletAlertRef; locked_at: string; until: string; active: boolean }[];
+  code_locks: {
+    id: string; register: OutletAlertRef; locked_by: { id: string; name: string | null }; locked_at: string; until: string; active: boolean;
+    unlocked: { at: string; by: string | null } | null;
+    /** Indication du serveur : blocage en cours, pas causé par ce compte, limite du jour non atteinte. */
+    can_unlock: boolean;
+  }[];
   discrepancies: {
     session_id: string; moment: 'opening' | 'closing'; register: OutletAlertRef; cashier: { id: string; name: string | null };
     difference_minor: number; currency: string; at: string;
@@ -65,6 +70,18 @@ export type OutletAlerts = {
   stale_sessions: { session_id: string; register: OutletAlertRef; cashier: { id: string; name: string | null }; opened_at: string; hours_open: number }[];
 };
 export type OutletAlertsResponse = { data: OutletAlerts; meta: { count: number; days: number; stale_session_hours: number } };
+
+/** Levée du blocage de la saisie des codes d'une caisse : code MFA courant et motif (décidé le 09/12). */
+export function useUnlockWithdrawalCodes(outletId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { registerId: string; code: string; reason: string; idempotencyKey: string }) =>
+      (await api<Envelope<{ register_id: string; unlocked_at: string }>>(`${outletPath(outletId)}/registers/${input.registerId}/withdrawal-codes/unlock`, {
+        method: 'POST', body: { code: input.code, reason: input.reason }, idempotencyKey: input.idempotencyKey,
+      })).data,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['pos', 'outlets', outletId, 'alerts'] }),
+  });
+}
 
 /** Rafraîchie chaque minute (compteur de l'onglet), sans compter comme une activité du compte (?poll=1). */
 export function useOutletAlerts(outletId: string, enabled = true) {

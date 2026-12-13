@@ -30,6 +30,8 @@ return [
         'key' => env('POS_CODE_KEY'),
         'max_failures' => 5,
         'lock_minutes' => 15,
+        // Levées du blocage par l'Admin du PDV (code MFA + motif), par caisse et par journée d'Haïti (décidé le 09/12).
+        'max_unlocks_per_day' => 3,
     ],
 
     // Alertes de l'Admin PDV (spec § 2.5 et § 8, décidé le 09/12) : écarts de caisse et blocages de la saisie des codes
