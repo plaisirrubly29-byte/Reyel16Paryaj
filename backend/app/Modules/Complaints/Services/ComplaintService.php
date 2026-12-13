@@ -3,6 +3,8 @@
 namespace App\Modules\Complaints\Services;
 
 use App\Models\User;
+use App\Modules\Audit\Enums\AuditAction;
+use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\Betting\Models\BetTicket;
 use App\Modules\Complaints\Enums\ComplaintActorType;
 use App\Modules\Complaints\Enums\ComplaintCategory;
@@ -10,6 +12,7 @@ use App\Modules\Complaints\Enums\ComplaintEventType;
 use App\Modules\Complaints\Enums\ComplaintLinkType;
 use App\Modules\Complaints\Enums\ComplaintMessageVisibility;
 use App\Modules\Complaints\Enums\ComplaintStatus;
+use App\Modules\Complaints\Events\StaffRepliedToComplaint;
 use App\Modules\Complaints\Models\Complaint;
 use App\Modules\Complaints\Models\ComplaintAttachment;
 use App\Modules\Complaints\Models\ComplaintEvent;
@@ -17,6 +20,7 @@ use App\Modules\Complaints\Models\ComplaintMessage;
 use App\Modules\Wallet\Enums\LedgerEntryType;
 use App\Modules\Wallet\Models\LedgerEntry;
 use App\Support\Http\ApiException;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -26,7 +30,9 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Réclamations, côté joueur (V2-G04) : ouverture numérotée, messages, réouverture, lecture des pièces jointes.
+ * Réclamations (V2-G04). Joueur : ouverture numérotée, messages, réouverture. Équipe : réponse ou note interne,
+ * changement de statut avec motif, attribution, lecture auditée des pièces. Système : fermeture automatique.
+ * Seul chemin qui change le statut d'une réclamation.
  *
  * - Numéro REC-AAAA-NNNNNN : séquence par année, tenue dans complaint_counters sous verrou (aucun doublon quand
  *   deux joueurs ouvrent une réclamation au même moment).
@@ -35,9 +41,12 @@ use Throwable;
  * - Pièces jointes chiffrées par l'application (Crypt, clé APP_KEY) avant écriture sur le disque privé
  *   « complaints » ; la base garde le chemin, le nom nettoyé, le type, la taille et l'empreinte SHA-256 d'origine.
  * - Historique (complaint_events) en ajout seul ; le joueur n'y voit ni l'attribution ni les notes internes.
+ * - Chaque action de l'équipe est aussi au journal d'audit (complaint.*), avec son auteur.
  */
 class ComplaintService
 {
+    public function __construct(private readonly AuditLogger $audit) {}
+
     /** Libellé lisible d'une écriture du portefeuille, pour le lien d'une réclamation. */
     private const LEDGER_LABELS = [
         'simulated_credit' => 'Crédit',
@@ -159,6 +168,193 @@ class ComplaintService
         return Crypt::decryptString((string) $this->disk()->get($attachment->path));
     }
 
+    /** Pièce déchiffrée pour un administrateur complaints.view ; chaque ouverture est auditée. */
+    public function readAttachmentAsStaff(User $actor, ComplaintAttachment $attachment): string
+    {
+        if (! $actor->hasPermission('complaints.view')) {
+            throw new AuthorizationException;
+        }
+
+        $contents = $this->readAttachment($attachment);
+        $this->audit->record(AuditAction::ComplaintAttachmentViewed, $attachment->complaint, actor: $actor, metadata: [
+            'attachment_id' => (string) $attachment->id,
+            'user_id' => (string) $attachment->complaint->user_id,
+        ]);
+
+        return $contents;
+    }
+
+    /**
+     * Réponse visible du joueur (visibility player) ou note interne (internal). Une première réponse fait passer une
+     * réclamation new en in_progress ; une réponse visible clôt l'attente du joueur (awaiting_staff_since).
+     *
+     * @param  list<UploadedFile>  $files
+     *
+     * @throws ApiException complaint_closed
+     */
+    public function addStaffMessage(User $actor, Complaint $complaint, string $body, ComplaintMessageVisibility $visibility, array $files): Complaint
+    {
+        $this->assertStaff($actor, 'complaints.manage');
+
+        $result = $this->withFiles(function (array &$written) use ($actor, $complaint, $body, $visibility, $files) {
+            $locked = Complaint::whereKey($complaint->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === ComplaintStatus::Closed) {
+                throw new ApiException('complaint_closed', __('Cette réclamation est fermée : rouvrez-la pour écrire.'), 409);
+            }
+
+            $message = ComplaintMessage::create([
+                'complaint_id' => $locked->id,
+                'author_type' => ComplaintActorType::Staff,
+                'author_id' => $actor->id,
+                'visibility' => $visibility,
+                'body' => trim($body),
+            ]);
+            $this->storeAttachments($locked, $message, $files, $written);
+
+            $reply = $visibility === ComplaintMessageVisibility::Player;
+            $this->recordEvent($locked, $reply ? ComplaintEventType::Replied : ComplaintEventType::NoteAdded,
+                ComplaintActorType::Staff, $actor, metadata: ['message_id' => (string) $message->id]);
+
+            $changes = ['last_activity_at' => now()];
+            if ($reply) {
+                $changes['awaiting_staff_since'] = null;
+                if ($locked->status === ComplaintStatus::New) {
+                    $changes['status'] = ComplaintStatus::InProgress;
+                    $this->recordEvent($locked, ComplaintEventType::StatusChanged, ComplaintActorType::Staff, $actor,
+                        from: ComplaintStatus::New, to: ComplaintStatus::InProgress);
+                }
+            }
+            $locked->update($changes);
+
+            $this->audit->record($reply ? AuditAction::ComplaintReplied : AuditAction::ComplaintNoteAdded, $locked, actor: $actor,
+                after: ['message_id' => (string) $message->id, 'attachments' => count($files), 'status' => $locked->status->value],
+                metadata: ['number' => $locked->number, 'user_id' => (string) $locked->user_id]);
+
+            return ['complaint' => $locked, 'message' => $message];
+        });
+
+        if ($result['message']->visibility === ComplaintMessageVisibility::Player) {
+            // Point d'accroche de la notification au joueur (V2-E04, #182) : aucun envoi tant qu'elle n'existe pas.
+            StaffRepliedToComplaint::dispatch($result['complaint'], $result['message']);
+        }
+
+        return $result['complaint'];
+    }
+
+    /**
+     * Changement de statut par l'équipe, motif obligatoire. Le motif d'un passage en resolved est montré au joueur.
+     *
+     * @throws ApiException complaint_invalid_transition
+     */
+    public function changeStatus(User $actor, Complaint $complaint, ComplaintStatus $target, string $reason): Complaint
+    {
+        $this->assertStaff($actor, 'complaints.manage');
+
+        return DB::transaction(function () use ($actor, $complaint, $target, $reason) {
+            $locked = Complaint::whereKey($complaint->id)->lockForUpdate()->firstOrFail();
+            $from = $locked->status;
+            if (! $from->canTransitionTo($target)) {
+                throw new ApiException('complaint_invalid_transition', __('Ce changement de statut n\'est pas autorisé.'), 409, [
+                    'from' => $from->value,
+                    'to' => $target->value,
+                    'allowed' => array_map(fn (ComplaintStatus $s) => $s->value, $from->allowedTargets()),
+                ]);
+            }
+
+            $reason = trim($reason);
+            $now = now();
+            // Résolue ou fermée : le joueur n'attend plus de réponse (s'il réécrit, l'attente reprend).
+            $locked->update(match ($target) {
+                ComplaintStatus::Resolved => ['status' => $target, 'resolution' => $reason, 'resolved_at' => $now, 'closed_at' => null,
+                    'awaiting_staff_since' => null],
+                // La date de résolution est gardée : le délai de réouverture part d'elle.
+                ComplaintStatus::Closed => ['status' => $target, 'closed_at' => $now, 'awaiting_staff_since' => null],
+                // Réouverture par l'équipe depuis resolved ou closed : remise à zéro des dates de fin.
+                default => ['status' => $target, 'resolved_at' => $from->isOpen() ? $locked->resolved_at : null,
+                    'closed_at' => $from->isOpen() ? $locked->closed_at : null],
+            } + ['last_activity_at' => $now]);
+
+            $this->recordEvent($locked, ComplaintEventType::StatusChanged, ComplaintActorType::Staff, $actor,
+                from: $from, to: $target, reason: $reason);
+            $this->audit->record(AuditAction::ComplaintStatusChanged, $locked,
+                before: ['status' => $from->value], after: ['status' => $target->value],
+                reason: $reason, actor: $actor,
+                metadata: ['number' => $locked->number, 'user_id' => (string) $locked->user_id]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Attribution à un administrateur qui a complaints.manage, ou libération (null).
+     *
+     * @throws ApiException complaint_assignee_invalid
+     */
+    public function assign(User $actor, Complaint $complaint, ?User $assignee): Complaint
+    {
+        $this->assertStaff($actor, 'complaints.manage');
+        if ($assignee !== null && (! $assignee->isAdmin() || ! $assignee->hasPermission('complaints.manage'))) {
+            throw new ApiException('complaint_assignee_invalid', __('Cet administrateur ne peut pas traiter les réclamations.'), 422);
+        }
+
+        return DB::transaction(function () use ($actor, $complaint, $assignee) {
+            $locked = Complaint::whereKey($complaint->id)->lockForUpdate()->firstOrFail();
+            $before = $locked->assigned_to;
+            $locked->update(['assigned_to' => $assignee?->id]);
+
+            $this->recordEvent($locked, ComplaintEventType::Assigned, ComplaintActorType::Staff, $actor,
+                metadata: ['from' => $before === null ? null : (string) $before, 'to' => $assignee === null ? null : (string) $assignee->id]);
+            $this->audit->record(AuditAction::ComplaintAssigned, $locked, actor: $actor,
+                before: ['assigned_to' => $before === null ? null : (string) $before],
+                after: ['assigned_to' => $assignee === null ? null : (string) $assignee->id],
+                metadata: ['number' => $locked->number]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Réclamations resolved depuis complaints.auto_close_days sans réouverture : passées en closed par le système.
+     *
+     * @return int nombre de réclamations fermées
+     */
+    public function closeStaleResolved(): int
+    {
+        $days = (int) config('complaints.auto_close_days');
+        $reason = __('Fermeture automatique : aucune réouverture :days jours après la résolution.', ['days' => $days]);
+        $closed = 0;
+
+        // Par identifiant (eachById) : les lignes fermées sortent du filtre sans décaler les pages suivantes.
+        Complaint::where('status', ComplaintStatus::Resolved)
+            ->where('resolved_at', '<=', now()->subDays($days))
+            ->eachById(function (Complaint $complaint) use ($reason, &$closed) {
+                DB::transaction(function () use ($complaint, $reason, &$closed) {
+                    // Relue sous verrou : le joueur a pu la rouvrir entre-temps.
+                    $locked = Complaint::whereKey($complaint->id)->lockForUpdate()->first();
+                    if ($locked === null || $locked->status !== ComplaintStatus::Resolved) {
+                        return;
+                    }
+
+                    $locked->update(['status' => ComplaintStatus::Closed, 'closed_at' => now()]);
+                    $this->recordEvent($locked, ComplaintEventType::StatusChanged, ComplaintActorType::System, null,
+                        from: ComplaintStatus::Resolved, to: ComplaintStatus::Closed, reason: $reason);
+                    $this->audit->record(AuditAction::ComplaintStatusChanged, $locked,
+                        before: ['status' => ComplaintStatus::Resolved->value], after: ['status' => ComplaintStatus::Closed->value],
+                        reason: $reason, actor: null, metadata: ['number' => $locked->number, 'automatic' => true]);
+                    $closed++;
+                });
+            });
+
+        return $closed;
+    }
+
+    private function assertStaff(User $actor, string $permission): void
+    {
+        if (! $actor->hasPermission($permission)) {
+            throw new AuthorizationException;
+        }
+    }
+
     /** @throws ApiException not_a_player */
     private function assertPlayer(User $user): void
     {
@@ -261,6 +457,7 @@ class ComplaintService
         ?ComplaintStatus $from = null,
         ?ComplaintStatus $to = null,
         ?string $reason = null,
+        ?array $metadata = null,
     ): ComplaintEvent {
         return ComplaintEvent::create([
             'complaint_id' => $complaint->id,
@@ -270,6 +467,7 @@ class ComplaintService
             'reason' => $reason,
             'actor_type' => $actorType,
             'actor_id' => $actor?->id,
+            'metadata' => $metadata,
         ]);
     }
 

@@ -54,8 +54,9 @@ class PosRegister extends Model
     }
 
     /**
-     * Demandes de validation de retrait faites à cette caisse (V2-H12, spec § 2.4) : lie l'adresse
-     * …/registers/{register}/withdrawal-approvals/{approval} à sa caisse (une demande d'une autre caisse : 404).
+     * Demandes de validation de retrait faites à cette caisse (V2-H12, spec § 2.4). L'adresse
+     * …/registers/{register}/withdrawal-approvals/{approval} n'est pas liée par elle : le client peut changer de caisse
+     * (PosWithdrawalApprovalController::show contrôle PDV, caisse et lecture du code).
      *
      * @return HasMany<PosWithdrawalApproval, $this>
      */

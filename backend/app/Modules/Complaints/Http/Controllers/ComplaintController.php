@@ -19,11 +19,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpFoundation\HeaderUtils;
 
 /**
  * Réclamations du joueur connecté (V2-G04) : liste, ouverture, détail, messages, réouverture, pièces jointes.
@@ -31,6 +28,8 @@ use Symfony\Component\HttpFoundation\HeaderUtils;
  */
 class ComplaintController extends Controller
 {
+    use ValidatesAttachments;
+
     public function __construct(private readonly ComplaintService $complaints) {}
 
     public function index(Request $request): AnonymousResourceCollection
@@ -97,13 +96,7 @@ class ComplaintController extends Controller
         $file = ComplaintAttachment::where('complaint_id', $owned->id)->with('message')->findOrFail($attachment);
         abort_if($file->message !== null && $file->message->visibility !== ComplaintMessageVisibility::Player, 404);
 
-        return response($this->complaints->readAttachment($file), 200, [
-            'Content-Type' => $file->mime_type,
-            // Nom avec accents encodé (RFC 6266), avec une version ASCII pour les anciens navigateurs.
-            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_INLINE, $file->filename, Str::ascii($file->filename)),
-            'Cache-Control' => 'no-store, private',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return response($this->complaints->readAttachment($file), 200, $this->attachmentHeaders($file->mime_type, $file->filename));
     }
 
     /**
@@ -140,26 +133,5 @@ class ComplaintController extends Controller
     private function detail(Complaint $complaint): ComplaintDetailResource
     {
         return new ComplaintDetailResource($complaint->fresh(ComplaintDetailResource::RELATIONS));
-    }
-
-    /** @return array<string, list<mixed>> */
-    private function attachmentRules(): array
-    {
-        return [
-            'attachments' => ['nullable', 'array', 'max:'.(int) config('complaints.max_attachments')],
-            'attachments.*' => [
-                'file',
-                'extensions:'.implode(',', config('complaints.attachment_extensions')),
-                // Type lu dans le contenu du fichier : une page HTML renommée en .png est refusée.
-                'mimetypes:'.implode(',', config('complaints.attachment_mime_types')),
-                'max:'.(int) config('complaints.max_file_kilobytes'),
-            ],
-        ];
-    }
-
-    /** @return list<UploadedFile> */
-    private function uploads(Request $request): array
-    {
-        return array_values(array_filter((array) $request->file('attachments', []), fn ($f) => $f instanceof UploadedFile));
     }
 }

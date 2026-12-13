@@ -101,19 +101,20 @@ class AuthService
             throw new ApiException('invalid_credentials', __('Identifiants invalides.'), 422);
         }
 
+        // Compte technique d'un point de vente (V2-H03) : jamais de connexion, même réponse qu'un mauvais identifiant,
+        // quel que soit son statut (contrôlé avant lui : un statut suspendu ou exclu révélerait que le compte existe).
+        if (! $user->account_type->canAuthenticate()) {
+            $this->recordFailure($user, $field, $login, 'technical_account');
+
+            throw new ApiException('invalid_credentials', __('Identifiants invalides.'), 422);
+        }
+
         // Le statut n'est révélé qu'après un mot de passe correct.
         if (! $user->status->canAuthenticate()) {
             $denied = $user->status->accessDenied();
             $this->recordFailure($user, $field, $login, $denied->errorCode);
 
             throw $denied;
-        }
-
-        // Compte technique d'un point de vente (V2-H03) : jamais de connexion, même réponse qu'un mauvais identifiant.
-        if (! $user->account_type->canAuthenticate()) {
-            $this->recordFailure($user, $field, $login, 'technical_account');
-
-            throw new ApiException('invalid_credentials', __('Identifiants invalides.'), 422);
         }
 
         return $user;

@@ -102,7 +102,7 @@ class PosAlerts
                 'active' => $active,
                 'unlocked' => $unlock === null ? null : ['at' => $unlock->created_at->toIso8601String(), 'by' => $unlock->actor?->name],
                 // Indication pour l'écran ; le serveur refait tous ces contrôles au déblocage.
-                'can_unlock' => $viewer !== null && $active && (int) $entry->actor_id !== (int) $viewer->id
+                'can_unlock' => $viewer !== null && $active && ! $this->codes->lockInvolves($entry, $viewer)
                     && $this->codes->unlocksToday($entry->register) < $maxUnlocks,
             ];
         })->values()->all();
@@ -171,7 +171,7 @@ class PosAlerts
                 'currency' => $approval->currency,
                 'expires_at' => $approval->code?->expires_at?->toIso8601String(),
                 // Indication pour l'écran ; le serveur refait le contrôle à la décision.
-                'can_decide' => $viewer !== null && (int) $approval->requested_by !== (int) $viewer->id,
+                'can_decide' => $viewer !== null && ! $this->approvals->involves($viewer, $approval),
             ];
 
             if ($withCustomer) {

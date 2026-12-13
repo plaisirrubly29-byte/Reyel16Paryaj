@@ -23,10 +23,15 @@ enum AccountType: string
         return in_array($this, [self::PosAdmin, self::Cashier, self::PosHouse], true);
     }
 
-    /** MFA obligatoire, comme un compte administratif (D-22 PV-6, D-13 AG-3). */
+    /**
+     * MFA obligatoire, comme un compte administratif (D-22 PV-6).
+     *
+     * Agent : MFA obligatoire aussi (D-13 AG-3), à ajouter ici avec V2-G01, quand ses routes porteront le middleware
+     * "mfa". D'ici là, l'annoncer dans /me sans l'imposer nulle part donnerait une fausse impression de protection.
+     */
     public function requiresMfa(): bool
     {
-        return in_array($this, [self::Agent, self::PosAdmin, self::Cashier], true);
+        return in_array($this, [self::PosAdmin, self::Cashier], true);
     }
 
     public function canAuthenticate(): bool
