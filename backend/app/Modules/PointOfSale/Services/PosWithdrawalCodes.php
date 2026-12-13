@@ -243,13 +243,19 @@ class PosWithdrawalCodes
      */
     public function unlock(User $admin, PosRegister $register, string $mfaCode, string $reason, Session $session): AuditLog
     {
-        // Contrôles avant le code MFA : un code n'est consommé que pour un déblocage possible.
-        $this->assertUnlockable($admin, $register);
+        $outlet = PosOutlet::findOrFail($register->outlet_id);
+
+        // Contrôles avant le code MFA : un code n'est consommé que pour un déblocage possible. Un refus est tracé (§ 14).
+        try {
+            $this->assertUnlockable($admin, $register);
+        } catch (ApiException $refusal) {
+            $this->audit->adminActionRefused($admin, $outlet, $register, 'unlock', $refusal, $reason);
+
+            throw $refusal;
+        }
 
         // Hors transaction : un échec du code reste tracé (et compté) même si la demande s'arrête là.
         $this->mfa->confirmCode($admin, $mfaCode, $session);
-
-        $outlet = PosOutlet::findOrFail($register->outlet_id);
 
         return DB::transaction(function () use ($admin, $register, $outlet, $reason) {
             PosRegister::whereKey($register->id)->lockForUpdate()->first();

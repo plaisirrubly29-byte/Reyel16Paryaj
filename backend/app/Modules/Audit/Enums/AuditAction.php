@@ -135,6 +135,10 @@ enum AuditAction: string
     case PosWithdrawalApprovalRequested = 'pos.withdrawal_approval_requested';
     case PosWithdrawalApprovalApproved = 'pos.withdrawal_approval_approved';
     case PosWithdrawalApprovalRefused = 'pos.withdrawal_approval_refused';
+    // Action de l'Admin PDV refusée par le serveur (levée du blocage, validation ou refus d'un retrait) : spec § 14,
+    // toute tentative refusée est enregistrée. Distincte de pos.operation_refused (refus au guichet, comptés dans les
+    // statistiques) et des actions réussies (le compteur des levées du jour ne la compte pas).
+    case PosAdminActionRefused = 'pos.admin_action_refused';
     // Export CSV des statistiques des PDV (décidé le 10/12) : totaux sans données personnelles, sans motif.
     case PosStatisticsExported = 'pos.statistics_exported';
     // Compte de point de vente déconnecté par le serveur après inactivité (spec § 14.3, POS partagé).
@@ -184,6 +188,8 @@ enum AuditAction: string
             self::PosIdleLogout,
             // Demande de validation d'un retrait par le caissier : travail courant, sans motif.
             self::PosWithdrawalApprovalRequested,
+            // Refus automatique d'une action de l'Admin PDV : décision du serveur (le motif saisi est gardé s'il y en a un).
+            self::PosAdminActionRefused,
             // Export des statistiques (totaux, aucune donnée personnelle) : tracé, sans motif.
             self::PosStatisticsExported => false,
             default => true,

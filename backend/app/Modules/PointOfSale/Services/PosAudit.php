@@ -9,8 +9,11 @@ use App\Modules\Audit\Services\AuditLogger;
 use App\Modules\PointOfSale\Models\PosAuditEntry;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
+use App\Support\Http\ApiException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Audit des points de vente (V2-H04, spec § 10) : une entrée dans l'Audit Log central, catégorie « pos.* », avec le
@@ -70,5 +73,21 @@ class PosAudit
 
             return $log;
         });
+    }
+
+    /**
+     * Action de l'Admin PDV refusée par le serveur (spec § 14 : toute tentative refusée est enregistrée) : action tentée
+     * (unlock, approve, refuse) et code du refus. Hors de toute transaction ; un échec d'écriture est journalisé sans
+     * masquer le refus d'origine.
+     */
+    public function adminActionRefused(User $admin, PosOutlet $outlet, ?PosRegister $register, string $action, ApiException $refusal,
+        ?string $reason = null, array $metadata = []): void
+    {
+        try {
+            $this->record(AuditAction::PosAdminActionRefused, $outlet, $register, reason: $reason, actor: $admin, result: 'refused',
+                metadata: ['action' => $action, 'code' => $refusal->errorCode] + $metadata);
+        } catch (Throwable $e) {
+            Log::error('pos.admin_action_refused non enregistré', ['code' => $refusal->errorCode, 'error' => $e->getMessage()]);
+        }
     }
 }

@@ -11,6 +11,7 @@ use App\Modules\PointOfSale\Models\PosWithdrawalApproval;
 use App\Modules\PointOfSale\Services\PosAccess;
 use App\Modules\PointOfSale\Services\PosOperationGate;
 use App\Modules\PointOfSale\Services\PosWithdrawalApprovals;
+use App\Modules\PointOfSale\Services\PosWithdrawalCodes;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -86,7 +87,17 @@ class PosWithdrawalApprovalController extends Controller
             'decided_by' => $approval->decided_by === null ? null : $approval->decider?->name,
             'decided_at' => $approval->decided_at?->toIso8601String(),
             'reason' => $approval->decision_reason,
+            // Le retrait est-il encore payable (ni payé, ni expiré, ni annulé) ? Une demande en attente ou validée dont
+            // le code ne l'est plus ne doit pas laisser le caissier attendre ni croire qu'il peut payer.
+            'still_valid' => self::stillValid($approval),
         ];
+    }
+
+    private static function stillValid(PosWithdrawalApproval $approval): bool
+    {
+        $outlet = PosOutlet::find($approval->outlet_id);
+
+        return $approval->code !== null && $outlet !== null && PosWithdrawalCodes::usable($approval->code, $outlet);
     }
 
     private function authorizeAdmin(Request $request, PosOutlet $outlet, PosWithdrawalApproval $approval): void

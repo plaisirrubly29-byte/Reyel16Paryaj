@@ -128,7 +128,6 @@ function UnlockForm({ lock, outletId }: { lock: CodeLockAlert; outletId: string 
   const unlock = useUnlockWithdrawalCodes(outletId);
   const [code, setCode] = useState('');
   const id = `pos-unlock-${lock.id}`;
-  const codeError = unlock.error instanceof ApiError ? unlock.error.fieldErrors.code : undefined;
 
   return (
     <div className="pos-unlock">
@@ -140,23 +139,11 @@ function UnlockForm({ lock, outletId }: { lock: CodeLockAlert; outletId: string 
         incomplete={!/^\d{6}$/.test(code)}
         successMessage="Caisse débloquée."
         onSubmit={async (reason, idempotencyKey) => {
-          await unlock.mutateAsync({ registerId: lock.register.id, code, reason, idempotencyKey });
+          await withMfaCode(() => unlock.mutateAsync({ registerId: lock.register.id, code, reason, idempotencyKey }), () => setCode(''));
           setCode('');
         }}
       >
-        <div className={['field', codeError && 'field-invalid'].filter(Boolean).join(' ')}>
-          <label htmlFor={`${id}-code`}>Code de votre application d’authentification</label>
-          <input
-            id={`${id}-code`}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            placeholder="6 chiffres"
-          />
-          <small className="muted">Un nouveau code, affiché maintenant dans l’application (pas celui de la connexion).</small>
-        </div>
+        <MfaCodeField id={id} value={code} onChange={setCode} error={unlock.error} />
       </ReasonForm>
     </div>
   );
@@ -204,7 +191,6 @@ function DecisionForm({ approval, outletId, decision, onCancel }: {
   const decide = useDecideWithdrawal(outletId);
   const [code, setCode] = useState('');
   const id = `pos-approval-${approval.id}-${decision}`;
-  const codeError = decide.error instanceof ApiError ? decide.error.fieldErrors.code : undefined;
   const approve = decision === 'approve';
 
   return (
@@ -218,25 +204,53 @@ function DecisionForm({ approval, outletId, decision, onCancel }: {
         submitLabel={approve ? 'Valider' : 'Refuser'}
         variant={approve ? 'primary' : 'danger'}
         incomplete={approve && !/^\d{6}$/.test(code)}
-        onSubmit={(reason, idempotencyKey) => decide.mutateAsync({ approvalId: approval.id, decision, code: approve ? code : undefined, reason, idempotencyKey })}
-      >
-        {approve && (
-          <div className={['field', codeError && 'field-invalid'].filter(Boolean).join(' ')}>
-            <label htmlFor={`${id}-code`}>Code de votre application d’authentification</label>
-            <input
-              id={`${id}-code`}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-              placeholder="6 chiffres"
-            />
-            <small className="muted">Un nouveau code, affiché maintenant dans l’application (pas celui de la connexion).</small>
-          </div>
+        onSubmit={(reason, idempotencyKey) => withMfaCode(
+          () => decide.mutateAsync({ approvalId: approval.id, decision, code: approve ? code : undefined, reason, idempotencyKey }),
+          () => setCode(''),
         )}
+      >
+        {approve && <MfaCodeField id={id} value={code} onChange={setCode} error={decide.error} />}
       </ReasonForm>
       <button type="button" className="btn btn-link btn-sm" onClick={onCancel}>Annuler</button>
+    </div>
+  );
+}
+
+/** Un code MFA refusé ne resert jamais : le champ est vidé pour le code suivant, puis l'erreur suit son cours. */
+async function withMfaCode<T>(run: () => Promise<T>, clear: () => void): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'invalid_mfa_code') clear();
+    throw error;
+  }
+}
+
+/**
+ * Code MFA du moment (pas celui de la connexion). En rouge sur une erreur de saisie (6 chiffres) ou un code refusé
+ * par le serveur (invalid_mfa_code, dont le message s'affiche en tête du formulaire).
+ */
+function MfaCodeField({ id, value, onChange, error }: { id: string; value: string; onChange: (value: string) => void; error: unknown }) {
+  const apiError = error instanceof ApiError ? error : null;
+  const fieldError = apiError?.fieldErrors.code;
+  const invalid = Boolean(fieldError) || apiError?.code === 'invalid_mfa_code';
+
+  return (
+    <div className={['field', invalid && 'field-invalid'].filter(Boolean).join(' ')}>
+      <label htmlFor={`${id}-code`}>Code de votre application d’authentification</label>
+      <input
+        id={`${id}-code`}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, ''))}
+        placeholder="6 chiffres"
+        aria-invalid={invalid || undefined}
+        aria-describedby={fieldError ? `${id}-code-error` : undefined}
+      />
+      {fieldError && <small id={`${id}-code-error`} className="field-error" role="alert">{fieldError}</small>}
+      <small className="muted">Un nouveau code, affiché maintenant dans l’application (pas celui de la connexion).</small>
     </div>
   );
 }
