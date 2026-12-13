@@ -34,7 +34,7 @@ class UserResource extends JsonResource
             'mfa' => [
                 'enabled' => $this->mfa_confirmed_at !== null,
                 'verified' => app(MfaService::class)->isVerified($this->resource, $request->hasSession() ? $request->session() : null),
-                'required' => $this->isAdmin(),
+                'required' => $this->isAdmin() && (bool) config('identity.mfa.admin_required'),
             ],
             'profile' => $this->whenLoaded('profile', fn () => [
                 'first_name' => $this->profile?->first_name,

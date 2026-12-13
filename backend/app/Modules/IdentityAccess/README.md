@@ -87,7 +87,7 @@ Comptes de démonstration (local) : `php artisan db:seed` — `joueur@example.co
 ## Règles à respecter
 
 - Mots de passe hachés (cast `hashed`), limitation des tentatives, pas d’énumération des comptes.
-- MFA obligatoire pour les rôles administratifs sensibles.
+- MFA des rôles administratifs : non exigé depuis le 2026-12-07 (décision du propriétaire) ; `IDENTITY_ADMIN_MFA_REQUIRED=true` le rend obligatoire à nouveau. Un admin peut toujours l'activer sur son compte.
 - Aucun rôle ne peut s’accorder lui-même des permissions.
 
 ## Organisation

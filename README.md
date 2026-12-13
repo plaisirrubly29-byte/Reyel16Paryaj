@@ -104,6 +104,8 @@ npm run dev                 # http://localhost:5173
 
 ## Déploiement
 
+Reprise du projet (accès, état, reste à faire) : [`docs/PASSATION.md`](docs/PASSATION.md).
+
 Le **Staging** est déployé automatiquement à chaque push sur `develop`, après la CI complète du commit (images de
 production, HTTPS, migrations, contrôle de santé, retour arrière automatique) : voir
 [`docs/ops/deploiement-staging.md`](docs/ops/deploiement-staging.md). Sauvegardes : [`docs/ops/sauvegarde-restauration.md`](docs/ops/sauvegarde-restauration.md).
