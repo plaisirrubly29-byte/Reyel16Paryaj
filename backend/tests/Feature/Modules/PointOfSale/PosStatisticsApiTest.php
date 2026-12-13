@@ -247,6 +247,17 @@ class PosStatisticsApiTest extends TestCase
         $this->assertStringNotContainsString('<f>', $this->sheetXml($response));
     }
 
+    public function test_an_invisible_control_character_never_breaks_the_workbook(): void
+    {
+        // Interdits en XML 1.0 : Excel refuserait le classeur. Ils sont retirés, le reste du nom est gardé.
+        $this->c1->update(['name' => "Caisse\x01 A\x0B"]);
+
+        $response = $this->outletPost('statistics/export', ['period' => 'today'])->assertOk();
+
+        $this->assertNotFalse(simplexml_load_string($this->sheetXml($response)));
+        $this->assertSame('Caisse A', $this->workbook($response)[5][1]);
+    }
+
     public function test_the_export_follows_the_same_access_and_period_rules(): void
     {
         $this->outletPost('statistics/export', ['period' => 'today'], $this->cashier)->assertForbidden();

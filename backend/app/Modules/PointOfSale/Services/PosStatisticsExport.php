@@ -122,8 +122,29 @@ class PosStatisticsExport
     private function write(array $rows): string
     {
         $path = tempnam(sys_get_temp_dir(), 'pos-stats-');
+        if ($path === false) {
+            throw new RuntimeException('Classeur Excel impossible à créer.');
+        }
+
+        try {
+            $this->fill($path, $rows);
+        } catch (\Throwable $e) {
+            // Rien ne reste dans le dossier temporaire si le classeur n'a pas pu être écrit.
+            if (is_file($path)) {
+                unlink($path);
+            }
+
+            throw $e;
+        }
+
+        return $path;
+    }
+
+    /** @param  list<list<array{0: string, 1: string|int, 2?: bool}>>  $rows */
+    private function fill(string $path, array $rows): void
+    {
         $zip = new ZipArchive;
-        if ($path === false || $zip->open($path, ZipArchive::OVERWRITE) !== true) {
+        if ($zip->open($path, ZipArchive::OVERWRITE) !== true) {
             throw new RuntimeException('Classeur Excel impossible à créer.');
         }
 
@@ -165,8 +186,6 @@ class PosStatisticsExport
         if ($zip->close() !== true) {
             throw new RuntimeException('Classeur Excel impossible à écrire.');
         }
-
-        return $path;
     }
 
     /** @param  list<list<array{0: string, 1: string|int, 2?: bool}>>  $rows */
@@ -190,7 +209,7 @@ class PosStatisticsExport
                     'money' => '<c r="'.$ref.'" s="'.($bold ? self::MONEY_BOLD : self::MONEY).'"><v>'.self::decimal((int) $value).'</v></c>',
                     'int' => '<c r="'.$ref.'"'.($bold ? ' s="'.self::BOLD.'"' : '').'><v>'.(int) $value.'</v></c>',
                     default => '<c r="'.$ref.'" t="inlineStr"'.($bold ? ' s="'.self::BOLD.'"' : '').'><is><t xml:space="preserve">'
-                        .htmlspecialchars((string) $value, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</t></is></c>',
+                        .self::text((string) $value).'</t></is></c>',
                 };
             }
             $data .= '</row>';
@@ -199,6 +218,14 @@ class PosStatisticsExport
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'.$cols.$data.'</worksheet>';
+    }
+
+    /** Texte d'une cellule : caractères interdits en XML 1.0 retirés (sinon Excel refuse le classeur), puis échappé. */
+    private static function text(string $value): string
+    {
+        $clean = preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', $value) ?? '';
+
+        return htmlspecialchars($clean, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }
 
     /** 0 → A, 25 → Z, 26 → AA. */
