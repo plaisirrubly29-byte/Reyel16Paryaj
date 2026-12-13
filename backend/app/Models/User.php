@@ -105,10 +105,21 @@ class User extends Authenticatable
         return $this->roles->contains('slug', $slug);
     }
 
-    /** Compte administratif (au moins un rôle admin) : MFA obligatoire. */
+    /** Compte administratif (au moins un rôle admin). MFA : voir requiresMfa(). */
     public function isAdmin(): bool
     {
         return $this->roles->contains('is_admin', true);
+    }
+
+    /**
+     * Le compte doit-il valider son code MFA pour entrer dans l'administration ? Oui pour un admin si le MFA est
+     * exigé (identity.mfa.admin_required) ou s'il l'a activé lui-même : un MFA activé est toujours demandé, sinon
+     * un mot de passe volé suffirait à entrer sur un compte que son titulaire croit protégé.
+     */
+    public function requiresMfa(): bool
+    {
+        return $this->isAdmin()
+            && ((bool) config('identity.mfa.admin_required') || $this->mfa_confirmed_at !== null);
     }
 
     /**

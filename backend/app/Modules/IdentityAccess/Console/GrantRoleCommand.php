@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Sert à nommer le premier Super Admin (aucun compte n'a encore roles.manage) ou à dépanner un accès perdu.
  * Le compte est créé par la personne elle-même (inscription sur le site, mot de passe choisi par elle) :
- * la commande ne crée ni ne lit aucun mot de passe. MFA exigé à la prochaine connexion. Audité (roles.updated).
+ * la commande ne crée ni ne lit aucun mot de passe. MFA demandé à la prochaine connexion s'il est exigé
+ * (identity.mfa.admin_required) ou déjà activé sur le compte (User::requiresMfa). Audité (roles.updated).
  */
 class GrantRoleCommand extends Command
 {
@@ -79,7 +80,9 @@ class GrantRoleCommand extends Command
         });
 
         $this->info("Rôle {$role->value} donné à {$user->name} (#{$user->id}).");
-        $this->line('À la prochaine connexion, la double authentification (MFA) sera demandée avant l\'administration.');
+        $this->line($user->fresh()->requiresMfa()
+            ? 'À la prochaine connexion, la double authentification (MFA) sera demandée avant l\'administration.'
+            : 'Double authentification (MFA) non exigée (IDENTITY_ADMIN_MFA_REQUIRED) : le mot de passe suffit pour entrer dans l\'administration.');
 
         return self::SUCCESS;
     }

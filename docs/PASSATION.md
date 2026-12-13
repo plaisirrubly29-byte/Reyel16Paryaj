@@ -105,7 +105,7 @@ fonctionner.
 ## 4. Travailler sur le code
 
 - Démarrage local : `docker compose up -d --build` (détails et dépannage dans le [`README`](../README.md)).
-- Tests backend : `php artisan test` (environ 920 tests) ; formatage : `vendor/bin/pint` ; `composer audit` fait partie
+- Tests backend : `php artisan test` (environ 920 tests sur `main`, plus de 1 200 sur `develop`) ; formatage : `vendor/bin/pint` ; `composer audit` fait partie
   de la CI : une faille publiée sur une dépendance rend la CI rouge sans changement de code (cas fréquent : Laravel,
   Carbon, Pint) → mettre à jour la dépendance dans `composer.lock`, sur `main` **et** `develop`.
 - Tests frontend : `npm run lint`, `npx vitest run`, `npm run build` ; bout en bout : `e2e/` (Playwright).
@@ -125,10 +125,13 @@ fonctionner.
 | Incident | | [`ops/runbook-incident.md`](ops/runbook-incident.md), [`ops/monitoring-alertes.md`](ops/monitoring-alertes.md) |
 | Sauvegardes | | [`ops/sauvegarde-restauration.md`](ops/sauvegarde-restauration.md) |
 
-Le `.env` de Production n'est que sur le serveur (`/opt/reyel16-production/.env`, `chmod 600`) ; modèle :
+Le `.env` de Production n'est que sur le serveur, dans le dossier de Production (voir la variable
+`PRODUCTION_DEPLOY_DIR` de l'environnement GitHub `production`), lisible par son seul propriétaire (`chmod 600`) ; modèle :
 `docker/production/production.env.example`. Interrupteurs utiles : `PAYMENTS_WITHDRAWALS_ENABLED` (retraits),
-`PAYMENTS_PLOPPLOP_ENABLED`, `PDV_ENABLED` (module Points de vente), `LOTTERY_ENABLED`, `IDENTITY_ADMIN_MFA_REQUIRED`.
-Après une modification du `.env` : `docker compose up -d backend queue scheduler`.
+`PAYMENTS_PLOPPLOP_ENABLED`, `PDV_ENABLED` (module Points de vente, seulement sur `develop` pour l'instant),
+`LOTTERY_ENABLED`, `IDENTITY_ADMIN_MFA_REQUIRED`.
+Après une modification du `.env` (`IMAGE_TAG` n'y figure pas : c'est le script de déploiement qui le fournit) :
+`IMAGE_TAG=$(cat .deploy/current) docker compose up -d backend queue scheduler`.
 
 ## 6. Ce qu'il reste à faire
 
@@ -181,8 +184,10 @@ fidélité ; D-01, D-08, D-09 reportées.
   tests, et de préférence un essai en Staging. Le ledger ne se corrige que par écritures compensatoires.
 - **Plop Plop** : l'API n'accepte le jeton que dans l'en-tête `X-Authorization: Bearer …` (pas `Authorization`). Le
   versement des retraits vérifie le compte prépayé avant d'envoyer.
-- **Double authentification** : non exigée des admins (décision du 07/12). Avec plusieurs personnes ayant des droits
-  sur l'argent, la rétablir est recommandé : `IDENTITY_ADMIN_MFA_REQUIRED=true` dans le `.env`.
+- **Double authentification** : non exigée des admins par défaut (décision du 07/12). **En Production, elle reste
+  exigée** : `IDENTITY_ADMIN_MFA_REQUIRED=true` ajouté au `.env` du serveur le 13/12 par Benginio. Sans cette ligne, le
+  premier déploiement de `main` la retirerait à tous les admins. Un admin qui a activé sa MFA la voit toujours demandée,
+  même si elle n'est pas exigée. Les comptes des points de vente (`develop`) l'ont toujours, quel que soit ce réglage.
 - **Tâches planifiées** : après une coupure pendant une synchro, `php artisan schedule:clear-cache` puis
   `schedule:list` (aucune tâche ne doit afficher « Has Mutex », incident du 11/12).
 - **Secrets** : jamais dans Git, GitHub (hors secrets d'Actions) ni dans une conversation ; si c'est arrivé, les

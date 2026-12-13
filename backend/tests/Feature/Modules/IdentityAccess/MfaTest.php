@@ -90,6 +90,34 @@ class MfaTest extends TestCase
         $this->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.mfa.required', false);
     }
 
+    public function test_an_admin_who_enabled_mfa_is_always_asked_for_it_even_when_not_required(): void
+    {
+        // Sinon un mot de passe volé suffirait sur un compte que son titulaire croit protégé.
+        config(['identity.mfa.admin_required' => false]);
+        $this->login($this->admin);
+        $this->enableMfa();
+        $this->relogin();
+
+        $this->getJson('/api/v1/admin/audit-logs')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'mfa_required');
+        $this->getJson('/api/v1/me')
+            ->assertOk()
+            ->assertJsonPath('data.mfa', ['enabled' => true, 'verified' => false, 'required' => true]);
+
+        $this->postJson('/api/v1/auth/mfa/verify', ['code' => $this->currentCode($this->admin)])->assertNoContent();
+
+        $this->getJson('/api/v1/admin/audit-logs')->assertOk();
+    }
+
+    public function test_a_player_is_never_asked_for_mfa(): void
+    {
+        $player = User::factory()->create(['password' => 'motdepasse123']);
+        $this->login($player);
+
+        $this->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.mfa.required', false);
+    }
+
     public function test_admin_without_mfa_cannot_reach_admin_routes(): void
     {
         $this->login($this->admin);
