@@ -2,13 +2,14 @@
 
 Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.md](pdv-spec.md) · Responsable : Benginio
 
-## État général
+## État général (13/12)
 
 | Point | État |
 |---|---|
-| Signature de D-22 par Rubly | ❌ En attente : aucun push, aucune PR, aucune issue avant la signature |
-| Branche de documentation | `feature/pdv` : D-22 et spécification (2 commits locaux) |
-| Interrupteur | `PDV_ENABLED`, éteint par défaut (V2-H01) |
+| Signature de D-22 par Rubly | ❌ Non signée. Ne bloque pas : Rubly a fusionné D-22 et la spécification (#384) le 06/12 et donné son accord pour la suite |
+| Code | Fusionné dans `develop` : #384 à #426 (voir le tableau des tâches). Fusions du 10 au 13/12 décidées par Benginio (chef de projet, nommé par Rubly le 10/12), Rubly étant indisponible, avec un commentaire de trace sur chaque PR |
+| Production | **Pas encore** : la Production tourne `main` (0fdd626 au 13/12), sans le module. Le premier déploiement de `develop` appliquera les 9 migrations `pos_*` (voir « Avant la mise en Production ») |
+| Interrupteur | `PDV_ENABLED`, éteint par défaut (V2-H01) : rien du module n'est visible ni appelable tant qu'il est éteint |
 
 ## Choix de conception validés (note V2-H01, 04/12)
 
@@ -39,31 +40,67 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 
 ## Tâches
 
-| ID | Tâche | Dépend de | Branche | État |
+| ID | Tâche | Dépend de | PR | État |
 |---|---|---|---|---|
-| V2-H01 | Interrupteur `PDV_ENABLED`, squelette du module, note de conception | — | `feature/pdv-h01-interrupteur` | ✅ Commitée (3cc3465) |
-| V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | `feature/pdv-h02-modele-donnees` | ✅ Commitée (8343d0e) |
-| V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02 (#383 lu, pas attendu) | `feature/pdv-h03-comptes` | ✅ Commitée (ddf10d2) |
-| V2-H04 | Isolation par PDV, audit `pos.*` | H03 | `feature/pdv-h04-isolation` | ✅ Commitée (cb623e6) |
-| V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | `feature/pdv-h05-super-admin` | ✅ Commitée (a16c26d, 2f078f8, 56316cd) |
-| V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | `feature/pdv-h06-caisses` | ✅ Commitée (248a72e) |
-| V2-H07 | Blocages : caisse entière et par opération | H06 | `feature/pdv-h07-blocages` | ✅ Commitée (6cdbe35) |
-| V2-H08 | Paramètres PDV (Super Admin) | H01 (avance sur H04, voir journal) | `feature/pdv-h08-parametres` | ✅ Commitée (697aed4) |
-| V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | `feature/pdv-h09-sessions` | ✅ Commitée (bd83a54) |
-| V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | `feature/pdv-h10-autorisation` | ✅ Commitée (8e940a3) |
-| V2-H11 | Dépôt au guichet | H10 | `feature/pdv-h11-depot` | ✅ Commitée (313d597) |
-| V2-H12 | Retrait en point de vente par code (§ 2.5) | H10 | `feature/pdv-h12-retrait-code` | 🔄 2e partie a (codes, lecture au guichet, anti-essais) ; 1re partie (circuit de Rubly) en attente de son accord, puis 2e partie b (paiement) |
-| V2-H13 | Écran joueur « Retrait en point de vente » | H12, décision avec Rubly | | ⏳ |
-| V2-H14 | Adaptation du module des paris (vente au nom d'un PDV) | H10, accord de Rubly | | ⏳ |
-| V2-H15 | Pari au guichet, QR code | H14 | | ⏳ |
-| V2-H16 | Impression navigateur : 80 mm, POS H10 58 mm, A4 | H15 | `feature/pdv-h16-impression` | 🔄 1re partie : reçu de dépôt et ticket de test ; tickets de pari après H15 |
-| V2-H17 | Paiement des gains au guichet | H16 | | ⏳ |
-| V2-H18 | Annulation au guichet (3 niveaux) | H16 | | ⏳ |
-| V2-H19 | Statistiques | H11, H12, H15 à H18 | | ⏳ |
-| V2-H20 | Écrans Super Admin | H05, H07, H19 | `feature/pdv-h20-super-admin` | 🔄 1re partie sans statistiques commitée : a (b43f256), b (a04e8fa) ; statistiques après H19 |
-| V2-H21 | Écrans Admin PDV | H06, H19 | `feature/pdv-h21-admin-pdv` | 🔄 1re partie sans statistiques : a (6ec5b7e), b (7378c52), bouton « Appliquer les filtres » de l'audit ; statistiques après H19 |
-| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | `feature/pdv-h22-caisse-depot` (1re partie) | 🔄 Session et dépôt commités (d0d2fb7) ; écran Retrait, lecture du code (branche `feature/pdv-h12-retrait-code`) ; déconnexion après inactivité, § 14.3 (branche `feature/pdv-h22-inactivite`) ; reste paiement du retrait, pari, paiement des gains, annulation |
-| V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | | ⏳ |
+| V2-H01 | Interrupteur `PDV_ENABLED`, squelette du module, note de conception | — | #386 | ✅ Fusionnée |
+| V2-H02 | Modèle de données : PDV, caisses, Admin PDV unique, caissiers, devise HTG | H01 | #393 | ✅ Fusionnée |
+| V2-H03 | Comptes PDV (type distinct, MFA), matrice des permissions | H02 | #395 | ✅ Fusionnée |
+| V2-H04 | Isolation par PDV, audit `pos.*` | H03 | #401 | ✅ Fusionnée |
+| V2-H05 | API Super Admin : PDV, Admin PDV, caissiers, transfert, remplacement, secours | H04 | #402 | ✅ Fusionnée |
+| V2-H06 | API Admin PDV : caisses, attributions, permissions, profil d'impression | H05 | #405 | ✅ Fusionnée |
+| V2-H07 | Blocages : caisse entière et par opération | H06 | #406 | ✅ Fusionnée |
+| V2-H08 | Paramètres PDV (Super Admin) | H01 | #394 | ✅ Fusionnée |
+| V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | #407 | ✅ Fusionnée |
+| V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | #408 | ✅ Fusionnée |
+| V2-H11 | Dépôt au guichet | H10 | #409 | ✅ Fusionnée |
+| V2-H12 | Retrait en point de vente par code (§ 2.4, § 2.5) | H10 | #414, #421, #422, #426 | 🔄 2e partie a fusionnée : codes, lecture au guichet, anti-essais, écran Retrait, levée du blocage par l'Admin PDV, validation au-delà du seuil. **Reste** : 1re partie (circuit de retrait de Rubly, accord attendu), puis 2e partie b (« Payer le retrait ») |
+| V2-H13 | Écran joueur « Retrait en point de vente » | H12, décision avec Rubly | | ⏳ Bloquée (H12 1re partie) |
+| V2-H14 | Adaptation du module des paris (vente au nom d'un PDV) | H10, accord de Rubly | #416 (note, ouverte) | ⏳ Bloquée : cœur de l'argent, Staging + relecteur externe + accord écrit du propriétaire |
+| V2-H15 | Pari au guichet, QR code | H14 | | ⏳ Bloquée (H14) |
+| V2-H16 | Impression navigateur : 80 mm, POS H10 58 mm, A4 | H15 | #413 | 🔄 1re partie fusionnée (reçu de dépôt, ticket de test) ; tickets de pari après H15 |
+| V2-H17 | Paiement des gains au guichet | H16 | | ⏳ Bloquée (H15, H16) |
+| V2-H18 | Annulation au guichet (3 niveaux) | H16 | | ⏳ Bloquée (H15, H16) |
+| V2-H19 | Statistiques | H11, H12, H15 à H18 | #418, #424, #425 | 🔄 1re partie fusionnée : dépôts, retraits, refus, écarts, caissiers actifs ; Admin PDV et Super Admin ; export Excel. Statistiques des paris après H15 à H18 |
+| V2-H20 | Écrans Super Admin | H05, H07, H19 | #411, #418, #423 | 🔄 Fusionnée sans les paris : PDV, comptes, blocages, journal des opérations, statistiques, alertes de tous les PDV |
+| V2-H21 | Écrans Admin PDV | H06, H19 | #412, #418, #421, #422, #426 | 🔄 Fusionnée sans les paris : caisses, caissiers, sessions, opérations, audit, alertes, statistiques, levée du blocage, validation des retraits |
+| V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | #410, #414, #415 | 🔄 Session, dépôt, écran Retrait (sans paiement), déconnexion après inactivité (§ 14.3). **Reste** : paiement du retrait, pari, paiement des gains, annulation |
+| V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | #415 (passe § 14) | ⏳ Faisable en partie maintenant : parcours caissier de bout en bout (Playwright), documentation d'exploitation |
+
+## À décider avec Rubly
+
+- **V2-H12, 1re partie** : le circuit de retrait (sa proposition). Débloque « Payer le retrait » (H12 2e partie b) et H13.
+- **V2-H14** : relire la note de conception #416 ; conditions posées pour le cœur de l'argent (Staging, relecteur externe,
+  accord écrit du propriétaire).
+- **Ajouts dans ses fichiers, à valider** : `MfaService::confirmCode()` (#421, ajout seul) ; règle de levée du blocage des
+  codes (§ 2.5, décidée par Benginio le 09/12).
+- **Super Admin à la place de l'Admin PDV** (valider un retrait, lever un blocage) : non prévu, à décider.
+- **Export** : `frontend/src/shared/api/client.ts` annonce encore `Accept: text/csv` et `export.csv` ; l'export CSV du
+  journal d'audit s'ouvre mal dans un Excel réglé en anglais (même défaut que celui corrigé par le .xlsx, #424).
+- **`ext-zip`** à déclarer dans `composer.json` (installée dans les deux images, mais rien ne le vérifie).
+- **G8** : ligne du runbook après la fusion de #382.
+- **Temps réel des alertes** (Reverb) : décision d'architecture.
+
+## Reporté (décidé par Benginio)
+
+- Bouton « Expliquer cet écart » dans les alertes (option A recommandée : Admin de ce PDV, ligne de journal, sans
+  migration).
+- Alertes plus réactives pour l'Admin PDV : relecture toutes les 15 s, compteur dans l'en-tête et le titre de l'onglet ;
+  son ou notification activable.
+- Stratégie commune d'export (XLSX pour les rapports, CSV normalisé pour les données brutes, socle `Support/Export`).
+- Cache du compteur des alertes de tous les PDV (la pastille recalcule tous les PDV chaque minute : sans souci pour
+  une dizaine de PDV).
+- Mineurs relevés en relecture : l'Admin d'un PDV suspendu peut encore décider une validation (le paiement passera par
+  `PosOperationGate`) ; deux Admins qui valident en même temps consomment un code MFA pour rien (pas de double
+  validation).
+
+## Avant la mise en Production
+
+- **Sauvegarde** de la base (`pg_dump`) juste avant : le déploiement applique les migrations du module, dont
+  `pos_withdrawal_approvals` (ajouts de tables seulement).
+- `PDV_ENABLED` reste éteint au déploiement ; allumé ensuite, PDV par PDV, après l'essai en Staging.
+- Après le déploiement : `php artisan schedule:clear-cache` si une synchro a été coupée (verrou orphelin, incident du
+  11/12), puis `schedule:list` pour vérifier qu'aucune tâche n'affiche « Has Mutex ».
+- `POS_CODE_KEY` (codes de retrait) à renseigner dans le `.env` de Production avant d'allumer le module.
 
 ## Journal
 
@@ -309,3 +346,13 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   en dev et dans l'image de Production), sans bibliothèque : montants en vrais nombres à 2 décimales, textes en chaînes
   (aucune formule, donc aucune injection possible). Bouton « Exporter (Excel) ». Même constat pour l'export CSV du journal
   d'audit (code commun) : à signaler à Rubly.
+- **11/12** — PR #395 à #415 fusionnées dans `develop` (V2-H03 à V2-H22 1re partie, impression, retrait par code sans
+  paiement, passe de sécurité § 14), fusionnées par Benginio.
+- **12-13/12** — PR #418 (alertes et statistiques), #421 (levée du blocage des codes, avec la règle « jamais sur un
+  blocage auquel l'Admin a contribué » étendue à toute la série de codes faux), #422 (validation des retraits ; corrigé
+  en relecture : un Admin qui a lu le code ne décide pas, et une autre caisse du PDV suit la demande si son caissier a
+  lu le code), #423 (alertes de tous les PDV), #424 (export Excel ; fichier temporaire supprimé en cas d'échec, limite
+  de débit, caractères interdits en XML retirés), #425 (filtres décalés d'une heure au changement d'heure), #426
+  (demande devenue sans objet signalée au caissier, refus de l'Admin tracés `pos.admin_action_refused`, champ MFA).
+  Toutes fusionnées dans `develop` après une CI verte, par Benginio, Rubly étant indisponible.
+
