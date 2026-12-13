@@ -2,6 +2,10 @@
 
 Pour : Rubly (module des paris, règlement, ledger) · De : Benginio · Date : 11/12/2026 · État : proposition, rien n'est codé
 
+**Mise à jour du 13/12 :** ajout des § 8 (préalables), § 9 (analyse des menaces), § 10 (précisions relevées en
+comparant avec le ticket en ligne), § 11 (phasage et pilote) et § 12 (preuves exigées avant chaque fusion). Rubly étant
+indisponible, la relecture des parties qui touchent l'argent sera faite par un relecteur externe (§ 8).
+
 Base lue : `develop` (dernier commit). Les chemins sont relatifs à `backend/` sauf `docs/` et `frontend/`.
 Rappel des décisions déjà prises : G1 (mise au guichet toujours en espèces), G2 (gain d'un ticket avec compte toujours
 sur le portefeuille), G7 (pas de direct au guichet), A1 (ticket au porteur rattaché au compte technique `pos_house` du
@@ -227,6 +231,13 @@ guichet par H17).
 9. Notifications de règlement au compte `pos_house` : les ignorer dans `PlayerNotifier` ou dans `SettlementService` ?
 10. Délai de réclamation dépassé : écriture qui solde la dette du portefeuille technique (quel type ?) ou dette laissée
     telle quelle ?
+11. **(ajout du 13/12, menace T4)** Un caissier peut-il payer un ticket au porteur **qu'il a lui-même vendu** ?
+    Proposition : permis (petits PDV à un seul caissier), mais tracé et signalé par une alerte à l'Admin PDV et au
+    Super Admin ; refus possible plus tard par un paramètre.
+12. **(ajout du 13/12, menace T12)** Pièce d'identité enregistrée au paiement au-delà du seuil : alerte si une même
+    pièce encaisse plus de N gains au porteur sur 30 jours (N fixé par le Super Admin) ?
+13. **(ajout du 13/12)** Code de vérification : 128 bits minimum, imprimé en groupes lisibles (ex. 26 caractères en
+    base 32) ; le QR code porte le numéro et le code. D'accord sur la longueur ?
 
 ---
 
@@ -241,6 +252,9 @@ guichet par H17).
 | H16-suite | Impression des tickets de pari | non |
 | H17 | Paiement au porteur (`pos_ticket_payouts`, débit du portefeuille technique, `counter_payment` de la copie) | non (lecture seule) |
 | H18 | Annulation au guichet (3 niveaux) via `voidTicket` + `reverse` | non (appel seulement) |
+
+Ordre de livraison et conditions de passage : voir § 11. H15-b et H17 viennent seulement après l'avis juridique (P4) et
+le pilote du ticket avec compte. « Revue Rubly » : relecteur externe (P2) tant que Rubly est indisponible.
 
 ---
 
@@ -269,3 +283,133 @@ administrative d'un porteur payé refusée.
 - annulation au guichet et annulation administrative simultanées : un seul remboursement ;
 - annulation au guichet et règlement simultanés : un seul des deux gagne ;
 - ventes au porteur simultanées dans deux caisses du même PDV : sérialisées sur le portefeuille technique, soldes justes.
+
+---
+
+## 8. Préalables avant toute ligne de code (ajout du 13/12)
+
+H14 touche le cœur de l'argent (paris, règlement, ledger) d'un site en Production avec de l'argent réel. Rubly, auteur
+de ces modules et seul administrateur du dépôt, est indisponible. Aucune PR H14 n'est ouverte tant que ces conditions ne
+sont pas réunies :
+
+| # | Condition | Pourquoi | Preuve attendue |
+|---|---|---|---|
+| P1 | **Staging en service** sur un serveur séparé de la Production (base, secrets et domaine propres, aucune donnée réelle) | Tester la vente, le règlement et le paiement sans risquer un HTG réel ; le Staging actuel n'est pas configuré (`STAGING_ENABLED` absent) | Un déploiement `deploy-staging.yml` réussi |
+| P2 | **Relecteur externe pour l'argent** (développeur Laravel senior, accord de confidentialité, relit sans droit de fusion) | Rétablir la règle « deux personnes pour l'argent » en l'absence de Rubly | Son approbation écrite sur chaque PR H14-a, H14-b, H15, H17, H18 |
+| P3 | **Accord écrit du propriétaire** : périmètre, risques résiduels (§ 9.4), plafonds du pilote, qui peut tout arrêter | Décision d'entreprise, pas seulement technique | Document signé, hors du dépôt, référencé dans `docs/pdv-progress.md` |
+| P4 | **Avis juridique écrit** sur la vente au porteur et le paiement des gains en espèces (AGJ-3, PVJ-1) | Le ticket au porteur est un titre payable en espèces à une personne anonyme | Avis reçu **avant H15-b et H17** ; H15-a (ticket avec compte) peut le précéder si le propriétaire l'accepte |
+| P5 | **Droits d'administration du dépôt** pour le chef de projet (ou un second administrateur) | Allumer le Staging (`STAGING_ENABLED`), gérer ses secrets et les règles de protection des branches demande ces droits | Accès vérifié |
+
+---
+
+## 9. Analyse des menaces (ajout du 13/12)
+
+Principe : **un ticket au porteur est un titre payable en espèces**. Toute faiblesse se convertit directement en argent.
+Pour chaque menace : le scénario, les contrôles (✅ déjà en place dans le module, 🔧 à construire par H14 à H18), le test
+qui le prouve et le risque qui reste.
+
+### 9.1. Acteurs
+
+| Acteur | Ce qu'il peut | Ce qu'il cherche |
+|---|---|---|
+| Client au porteur | Présenter un ticket, un QR code, un code | Être payé plus d'une fois, payer un ticket qui n'est pas à lui, payer un ticket perdant |
+| Joueur avec compte | Acheter au guichet sur son compte | Contourner ses limites, son auto-exclusion, blanchir des espèces |
+| Caissier | Vendre, annuler (niveau 1), payer, voir et toucher les tickets imprimés | Encaisser sans vendre, annuler et garder la mise, payer un ticket à un complice |
+| Admin PDV | Valider les annulations de niveau 2, les duplicatas, les paiements au-delà du seuil | Couvrir un caissier complice |
+| Tiers externe | Appeler l'API, fabriquer un QR code, voler une session sur un POS partagé | Paiement frauduleux, fuite de données |
+| Erreur interne | Bug, correction de résultat, coupure réseau, double clic | — (incohérence de solde, double paiement) |
+
+### 9.2. Menaces et contrôles
+
+| # | Menace | Contrôles | Test | Risque restant |
+|---|---|---|---|---|
+| T1 | **Double paiement** d'un ticket au porteur (deux caisses en même temps, photocopie) | 🔧 `pos_ticket_payouts UNIQUE(bet_ticket_id)`, verrou `FOR UPDATE` du ticket, référence unique de l'écriture de débit | PG : deux paiements simultanés → un seul | Nul si les trois gardes sont présentes |
+| T2 | **Faux ticket / QR fabriqué** | 🔧 paiement = numéro + code ; code de 128 bits minimum, haché en HMAC-SHA256 (`POS_CODE_KEY`, G4), `hash_equals` ; le QR ne contient que numéro + code, vérifiés par le serveur (§ 14.1) | QR modifié, code faux, numéro inexistant → refus identique | Nul |
+| T3 | **Code deviné** par essais répétés | ✅ limiteur `pos-operations` ; 🔧 blocage du ticket après N essais ratés + alerte Admin PDV, sur le modèle des codes de retrait (`PosWithdrawalCodes`) | N essais → `ticket_locked`, alerte | Nul |
+| T4 | **Caissier qui recopie le code** d'un ticket au porteur vendu, puis le fait payer par un complice avant le vrai porteur | 🔧 le code n'apparaît jamais à l'écran ni dans l'API après l'impression ; paiement seulement dans le PDV de vente ; pièce d'identité au-delà du seuil ; audit du caissier qui paie ; alerte si **le même caissier vend et paie** un ticket gagnant (question 11) | Le code est absent de toute réponse API après la vente | **Moyen** : le caissier tient le papier. Réduit par la question 11 et les statistiques par caissier |
+| T5 | **Caissier qui encaisse sans vendre** (ou vend sur papier hors système) | ✅ le ticket n'existe que s'il est en base avant l'impression (§ 5.3) ; 🔧 un ticket sans QR vérifiable n'est jamais payé ; mention sur le ticket « vérifiez votre ticket » | — | **Moyen** : hors système, non détectable par le code. Réduit par l'information des clients et le contrôle sur place |
+| T6 | **Annulation abusive** : le caissier annule après le départ du client et garde la mise | ✅ annulation avant le début de tout événement seulement (§ 5.2), niveaux 2 et 3 validés ; 🔧 saisie ou scan du ticket original obligatoire, reçu d'annulation, alerte au-delà de 5 annulations par jour, total « annulations » séparé dans les statistiques | Annulation sans le code du ticket → refus ; seuil → alerte | **Faible** : le caissier doit avoir le ticket en main |
+| T7 | **Collusion caissier + Admin PDV** (annulations de niveau 2, duplicatas, paiements au-delà du seuil) | ✅ alertes et statistiques visibles du Super Admin, audit en ajout seul protégé par la base, interdiction de valider ses propres saisies ; 🔧 alertes du Super Admin sur les taux d'annulation et de duplicata par PDV | Admin PDV qui valide sa propre demande → refus | **Moyen** : détecté a posteriori, pas empêché |
+| T8 | **Gain payé puis résultat corrigé** (gagnant → perdant) | 🔧 délai `bearer_payout_delay_hours` figé à la vente (§ 3.2), garde dans `TicketVoidService`, alerte après `reevaluate` d'un ticket payé | Paiement avant le délai → `bearer_payout_too_early` | **Faible** si délai ≥ 72 h ; choisi par le Super Admin sinon |
+| T9 | **Modification du prix par la requête** (cote, mise, gain potentiel, PDV, caisse envoyés par l'écran) | ✅ `PosOperationRequest` refuse les champs fixés par le serveur ; 🔧 la cote est relue en base dans la transaction ; cote changée → refus `odds_changed` avec les nouvelles cotes, le caissier les relit au client qui reconfirme (§ 10) | Cote envoyée différente → refus ; champs interdits → refus | Nul |
+| T10 | **Pari sur un match déjà commencé** ou en direct | 🔧 contrôle serveur à l'heure serveur dans la transaction ; G7 : `live_not_available_at_counter` | Match commencé entre l'écran et la vente → refus | Nul |
+| T11 | **Joueur auto-exclu ou au-delà de ses limites** qui achète au guichet sur son compte | ✅ `PosCustomers::eligible` refuse les comptes exclus ; 🔧 jeu responsable et mise maximale du joueur appliqués par `placeAtCounter` (§ 2) | Joueur en pause → refus | **Faible** : il peut acheter au porteur (pas d'identité). Réduit par le plafond au porteur |
+| T12 | **Blanchiment** : espèces misées puis gains retirés, ou **achat de tickets gagnants** à leurs porteurs | 🔧 plafond au porteur, pièce d'identité (type et numéro) au-delà du seuil de gain ; alerte si une même pièce encaisse souvent ; règle AML sur les espèces misées d'un compte (question 5) | Paiement au-delà du seuil sans pièce → refus | **Moyen** : dépend de l'avis juridique et de la Conformité (P4) |
+| T13 | **Double vente** (double clic, coupure réseau, nouvel envoi) | ✅ double idempotence de la porte (clé par caissier, `pos_counter_operations`) | Même clé → même ticket, aucune écriture de plus | Nul |
+| T14 | **Incohérence partielle** (ticket sans mise, mise sans espèces au registre) | 🔧 ticket, écritures du ledger et mouvement au registre dans **une seule transaction** | Échec forcé à chaque étape → rien n'est écrit | Nul |
+| T15 | **Blocage par contention** : toutes les ventes au porteur d'un PDV attendent le verrou du portefeuille technique | 🔧 mesure de charge sur Staging ; si besoin, question 7 (solde par dernière écriture) | Ventes simultanées dans deux caisses → soldes justes, temps mesuré | **Faible** pour quelques caisses par PDV |
+| T16 | **Session volée** sur un POS partagé | ✅ MFA des caissiers, déconnexion après inactivité (§ 14.3), perte d'accès immédiate au retrait d'un droit | (existants) | Faible |
+| T17 | **Code malveillant** dans un nom de match ou un motif, exécuté à l'écran ou sur le ticket | ✅ échappement par React ; 🔧 test sur la page d'impression du ticket de pari | Nom contenant `<script>` → texte imprimé tel quel | Nul |
+| T18 | **Fuite entre PDV** (statut, ventes ou paiements d'un autre PDV) | ✅ `ResolvePosOutlet`, 404 identique à un PDV inexistant ; 🔧 paiement dans un autre PDV : statut seulement, sans montant ni code | Caissier d'un autre PDV → statut seul, paiement refusé et tracé | Nul |
+| T19 | **Perte de la maison sur un match** (trop de mises au guichet sur une même issue) | 🔧 `ExposureGuard` compte les tickets PDV (§ 2) ; plafonds bas pendant le pilote (§ 11) | Vente au-delà de l'engagement → refus | Faible |
+| T20 | **Changement de code non relu** qui affaiblit un contrôle | ✅ CI obligatoire (4 vérifications) ; 🔧 relecteur externe (P2), protection de `develop` et `main`, tests de sécurité obligatoires (§ 12) | — | Faible avec P2 et P5 |
+
+### 9.3. Ce que le code ne peut pas empêcher
+
+- Une vente faite **hors du système** (T5) : seuls l'information des clients (« un ticket sans QR n'est jamais payé ») et
+  le contrôle sur place la limitent.
+- Un caissier qui **recopie un code** (T4) : on le détecte, on ne l'empêche pas complètement.
+- Une **collusion** entre le caissier et l'Admin PDV (T7) : détectée par les alertes et les statistiques, après coup.
+- La **revente par des tiers non déclarés** de tickets achetés en ligne ou au guichet : hors du module, relève de
+  D-13 (agents, option C reportée) et de l'avis juridique.
+
+### 9.4. Risques résiduels à faire accepter par écrit au propriétaire (P3)
+
+T4, T5, T7 et T12 restent à un niveau **moyen**. Ils sont réduits par le pilote (§ 11), les plafonds bas et le
+rapprochement quotidien, pas supprimés.
+
+---
+
+## 10. Précisions relevées en comparant avec le ticket en ligne (ajout du 13/12)
+
+À reporter dans `docs/pdv-spec.md` (section « Précisions V2-H14 ») une fois décidées.
+
+| # | Point | Proposition |
+|---|---|---|
+| 10.1 | Ticket avec compte vendu au guichet | Soumis au jeu responsable du joueur (limites, pause, auto-exclusion) et à sa mise maximale, comme en ligne |
+| 10.2 | Engagement de la maison | Les ventes au guichet comptent dans `ExposureGuard`, avec les paris en ligne |
+| 10.3 | Cote changée entre l'écran et la vente | Refus `odds_changed` avec les nouvelles cotes ; le caissier les relit au client, qui reconfirme ; jamais d'acceptation automatique d'une cote plus basse |
+| 10.4 | Compte technique `pos_house` | Exclu des alertes AML des joueurs et des « joueurs actifs » ; règle propre aux espèces du guichet à définir avec la Conformité (question 5) |
+| 10.5 | Rapports | Une vente ou un paiement au porteur n'est **jamais** compté comme un dépôt ou un retrait (tableau de bord, grand livre, statistiques) |
+| 10.6 | Classement des nouveaux types | `counter_stake` et `bearer_cash_payout` classés explicitement dans le tableau de bord, le grand livre, le rapprochement et les libellés des filtres par type (écrans admin et portefeuille) |
+| 10.7 | Exclusion AML dans le code | Les nouveaux types sont exclus explicitement du `match` AML (`LedgerService.php:218-225`), avec un test |
+| 10.8 | `placement_key` | `null` pour les ventes au guichet : un même `user_id` technique sert à tous les porteurs du PDV ; l'idempotence est celle de la porte (§ 1) |
+| 10.9 | Copie de vérification d'un ticket (#385) | Ne porte jamais le code de vérification : elle n'est pas encaissable (déjà prévu) |
+| 10.10 | Pas de pari en direct au guichet | Déjà décidé (G7), rappelé ici seulement |
+
+---
+
+## 11. Phasage et mise en service (ajout du 13/12)
+
+**Par paliers, du moins risqué au plus risqué :**
+
+| Palier | Contenu | Condition pour passer au suivant |
+|---|---|---|
+| 1 | H14-a, H14-b (fondations, sans route) | P1, P2, P3 ; relecteur externe OK ; suites Betting, Settlement, Wallet, Reconciliation, Dashboard vertes **sans modification** |
+| 2 | H15-a **ticket avec compte** + H16 (impression) + H18 (annulation) | Essai complet sur Staging : vente, règlement, annulation, rapprochement sans écart |
+| 3 | **Pilote** : un seul PDV, H15-a seulement, plafonds bas, 2 semaines | Rapprochement quotidien sans écart inexpliqué ; aucune alerte de fraude non résolue |
+| 4 | H15-b **au porteur** + H17 (paiement des gains) | P4 (avis juridique) ; essai sur Staging ; tests de concurrence PG verts |
+| 5 | Pilote au porteur sur le même PDV, puis ouverture PDV par PDV | Même critère que le palier 3 |
+
+**Pendant le pilote :**
+- Plafonds bas fixés par le Super Admin (mise maximale au porteur, seuil de pièce d'identité, seuil de validation).
+- `bearer_payout_delay_hours` à 72 h au minimum.
+- Rapprochement chaque jour par caisse : espèces comptées = fonds + ventes − annulations − gains payés.
+- **Arrêt immédiat possible** à quatre niveaux, déjà en place : module (`PDV_ENABLED`), PDV (suspension), caisse
+  (blocage complet), opération (blocage `bet` ou `bearer_payout`).
+- Retour arrière : arrêt par l'interrupteur, sans suppression de données (tables en ajout seul) ; les tickets déjà
+  vendus restent réglés et payables.
+
+---
+
+## 12. Preuves exigées avant chaque fusion (ajout du 13/12)
+
+1. Suite backend complète sous SQLite **et** jeux PostgreSQL du module, Paris, Règlement, Portefeuille, Paiements,
+   Conformité : verts, résultat observé.
+2. Tests de concurrence PostgreSQL du § 7 concernés par la PR : verts.
+3. Tests de sécurité du § 14 de la spécification concernés par la PR, et test de chaque menace du § 9.2 qu'elle traite.
+4. Suites existantes des paris en ligne **inchangées** (aucun test de Rubly modifié pour faire passer la PR).
+5. Pint, lint et build du frontend, tests du frontend (`--maxWorkers=2`).
+6. Essai sur Staging pour toute PR qui touche l'argent.
+7. Approbation écrite du relecteur externe (P2) pour H14-a, H14-b, H15, H17 et H18.
+8. CI verte (4/4) sur le dernier commit.
