@@ -8,7 +8,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 |---|---|
 | Signature de D-22 par Rubly | ❌ Non signée. Ne bloque pas : Rubly a fusionné D-22 et la spécification (#384) le 06/12 et donné son accord pour la suite |
 | Code | Fusionné dans `develop` : #384 à #426 (voir le tableau des tâches). Fusions du 10 au 13/12 décidées par Benginio (chef de projet, nommé par Rubly le 10/12), Rubly étant indisponible, avec un commentaire de trace sur chaque PR |
-| Production | **Pas encore** : la Production tourne `main` (0fdd626 au 13/12), sans le module. Le premier déploiement de `develop` appliquera les 9 migrations `pos_*` (voir « Avant la mise en Production ») |
+| Production | **Pas encore** : la Production tourne `main` (0fdd626 au 13/12), sans le module. Le premier déploiement de `develop` appliquera 12 migrations, dont 9 `pos_*` (plan : [mise-en-production-pdv.md](ops/mise-en-production-pdv.md)) |
 | Interrupteur | `PDV_ENABLED`, éteint par défaut (V2-H01) : rien du module n'est visible ni appelable tant qu'il est éteint |
 
 ## Choix de conception validés (note V2-H01, 04/12)
@@ -94,6 +94,8 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
   validation).
 
 ## Avant la mise en Production
+
+Plan complet, étape par étape : [ops/mise-en-production-pdv.md](ops/mise-en-production-pdv.md) (13/12).
 
 - **Sauvegarde** de la base (`pg_dump`) juste avant : le déploiement applique les migrations du module, dont
   `pos_withdrawal_approvals` (ajouts de tables seulement).
