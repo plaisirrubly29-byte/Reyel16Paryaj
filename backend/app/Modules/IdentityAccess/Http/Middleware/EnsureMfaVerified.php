@@ -10,8 +10,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Un compte administratif doit avoir activé le MFA et l'avoir validé dans la session courante, si
- * identity.mfa.admin_required est actif (désactivé par défaut). Alias : "mfa". À placer sur toutes les routes
- * /admin, après auth:sanctum.
+ * identity.mfa.admin_required est actif (désactivé par défaut) ou s'il a lui-même activé son MFA
+ * (User::requiresMfa). Alias : "mfa". À placer sur toutes les routes /admin, après auth:sanctum.
  */
 class EnsureMfaVerified
 {
@@ -21,7 +21,7 @@ class EnsureMfaVerified
     {
         $user = $request->user();
 
-        if ($user === null || ! $user->isAdmin() || ! config('identity.mfa.admin_required')) {
+        if ($user === null || ! $user->requiresMfa()) {
             return $next($request);
         }
 

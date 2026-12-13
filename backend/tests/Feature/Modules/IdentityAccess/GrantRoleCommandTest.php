@@ -26,6 +26,7 @@ class GrantRoleCommandTest extends TestCase
         $user = User::factory()->create(['phone' => '34123456', 'password' => 'motdepasse123']);
 
         $this->artisan('identity:grant-role', ['login' => '+509 3412-3456', 'role' => 'super_admin', '--reason' => 'Premier Super Admin'])
+            ->expectsOutputToContain('non exigée')
             ->assertSuccessful();
 
         $this->assertTrue($user->fresh()->hasPermission('roles.manage'));
@@ -41,6 +42,16 @@ class GrantRoleCommandTest extends TestCase
         $this->withHeader('Origin', 'http://localhost:5173')
             ->postJson('/api/v1/auth/login', ['phone' => '34123456', 'password' => 'motdepasse123'])->assertOk();
         $this->getJson('/api/v1/admin/users')->assertOk();
+    }
+
+    public function test_it_announces_the_mfa_when_it_is_required(): void
+    {
+        config(['identity.mfa.admin_required' => true]);
+        $user = User::factory()->create();
+
+        $this->artisan('identity:grant-role', ['login' => $user->phone, 'role' => 'support', '--reason' => 'Agent du support'])
+            ->expectsOutputToContain('sera demandée')
+            ->assertSuccessful();
     }
 
     public function test_it_finds_the_account_by_email(): void
