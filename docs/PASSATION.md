@@ -125,8 +125,8 @@ fonctionner.
 | Incident | | [`ops/runbook-incident.md`](ops/runbook-incident.md), [`ops/monitoring-alertes.md`](ops/monitoring-alertes.md) |
 | Sauvegardes | | [`ops/sauvegarde-restauration.md`](ops/sauvegarde-restauration.md) |
 
-Le `.env` de Production n'est que sur le serveur (`/home/deploy/reyel16-production/.env`, `chmod 600`, propriétaire
-`deploy`) ; modèle :
+Le `.env` de Production n'est que sur le serveur, dans le dossier de Production (voir la variable
+`PRODUCTION_DEPLOY_DIR` de l'environnement GitHub `production`), lisible par son seul propriétaire (`chmod 600`) ; modèle :
 `docker/production/production.env.example`. Interrupteurs utiles : `PAYMENTS_WITHDRAWALS_ENABLED` (retraits),
 `PAYMENTS_PLOPPLOP_ENABLED`, `PDV_ENABLED` (module Points de vente, seulement sur `develop` pour l'instant),
 `LOTTERY_ENABLED`, `IDENTITY_ADMIN_MFA_REQUIRED`.
