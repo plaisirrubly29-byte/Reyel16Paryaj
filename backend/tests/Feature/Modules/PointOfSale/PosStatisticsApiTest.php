@@ -4,12 +4,15 @@ namespace Tests\Feature\Modules\PointOfSale;
 
 use App\Models\User;
 use App\Modules\Audit\Enums\AuditAction;
+use App\Modules\Audit\Models\AuditLog;
 use App\Modules\IdentityAccess\Enums\AccountType;
 use App\Modules\IdentityAccess\Enums\RoleSlug;
+use App\Modules\PointOfSale\Models\PosAuditEntry;
 use App\Modules\PointOfSale\Models\PosOutlet;
 use App\Modules\PointOfSale\Models\PosRegister;
 use App\Modules\PointOfSale\Models\PosStaff;
 use App\Modules\PointOfSale\Services\PosAudit;
+use App\Modules\PointOfSale\Services\PosStatisticsExport;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -187,6 +190,83 @@ class PosStatisticsApiTest extends TestCase
         $this->outletGet('statistics?period=custom&from=2026-12-06&to=2026-12-05')->assertUnprocessable();
     }
 
+    public function test_the_outlet_admin_exports_the_numbers_of_the_screen_as_an_excel_workbook(): void
+    {
+        $this->operation($this->c1, 'deposit', 1_000_00, '2026-12-10 11:00:00');
+        $this->operation($this->c1, 'deposit', 500_00, '2026-12-10 11:30:00');
+        app(PosAudit::class)->record(AuditAction::PosOperationRefused, $this->outlet, $this->c1, actor: $this->cashier, result: 'refused');
+
+        $response = $this->outletPost('statistics/export', ['period' => 'today'])->assertOk();
+        $this->assertSame(PosStatisticsExport::MIME, $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('statistiques-PDV-0001-20261210-20261210.xlsx', (string) $response->headers->get('Content-Disposition'));
+
+        $rows = $this->workbook($response);
+        $this->assertSame(['Période', 'du 10/12/2026 au 10/12/2026 (heure d\'Haïti)'], $rows[1]);
+        $this->assertSame(['Caisse', 'Nom', 'État', 'Devise', 'Dépôts (nombre)', 'Dépôts (montant)'], array_slice($rows[4], 0, 6));
+        $this->assertSame(['Opérations refusées', 'Écarts de caisse'], array_slice($rows[4], -2));
+        // C1 : 2 dépôts, 1 500,00 HTG (un vrai nombre), 1 refus. C2 : rien. Puis le total.
+        $this->assertSame(['C1', 'Caisse 1', 'Active', 'HTG', 2, 1500.0], array_slice($rows[5], 0, 6));
+        $this->assertSame(1, $rows[5][count($rows[5]) - 2]);
+        $this->assertSame(['C2', 'Caisse 2', 'Inactive', 'HTG', 0, 0.0], array_slice($rows[6], 0, 6));
+        $this->assertSame(['Total', '', '', 'HTG', 2, 1500.0], array_slice($rows[7], 0, 6));
+        // Lignes 1 et 2 : période et date ; 3 vide ; 4 en-tête ; 5 et 6 les caisses ; 7 le total.
+        $this->assertSame([1, 2, 4, 5, 6, 7], array_keys($rows));
+
+        $log = AuditLog::where('action', AuditAction::PosStatisticsExported)->sole();
+        $this->assertSame([$this->admin->id, 'outlet', 'today', 'xlsx'], [$log->actor_id, $log->metadata['scope'], $log->metadata['period']['preset'], $log->metadata['format']]);
+        $this->assertSame(1, PosAuditEntry::where('action', AuditAction::PosStatisticsExported->value)->where('outlet_id', $this->outlet->id)->count());
+    }
+
+    public function test_the_super_admin_exports_every_outlet(): void
+    {
+        $this->operation($this->c1, 'deposit', 1_000_00, '2026-12-10 11:00:00');
+        $this->operation($this->otherRegister, 'deposit', 2_000_00, '2026-12-10 11:00:00');
+
+        $response = $this->forget()->actingAsVerifiedAdmin($this->superAdmin)->postJson('/api/v1/admin/pos/statistics/export', ['period' => 'today'])->assertOk();
+        $this->assertStringContainsString('statistiques-tous-les-pdv-20261210-20261210.xlsx', (string) $response->headers->get('Content-Disposition'));
+        $rows = $this->workbook($response);
+
+        $this->assertSame('Point de vente', $rows[4][0]);
+        $this->assertSame(['PDV-0001', 'Delmas', 'Ouvert', 'HTG', 1, 1000.0], array_slice($rows[5], 0, 6));
+        $this->assertSame(['PDV-0002', 'Pétion-Ville', 'Suspendu', 'HTG', 1, 2000.0], array_slice($rows[6], 0, 6));
+        $this->assertSame(['Total', '', '', 'HTG', 2, 3000.0], array_slice($rows[7], 0, 6));
+        $this->assertSame('all', AuditLog::where('action', AuditAction::PosStatisticsExported)->sole()->metadata['scope']);
+    }
+
+    public function test_a_name_that_looks_like_a_formula_stays_plain_text(): void
+    {
+        $this->c1->update(['name' => '=HYPERLINK("http://exemple.test","clic")']);
+        $this->c2->update(['name' => '-1+1 <b>&</b>']);
+
+        $response = $this->outletPost('statistics/export', ['period' => 'today'])->assertOk();
+        $rows = $this->workbook($response);
+
+        // Des chaînes, jamais des formules : le classeur ne contient aucune cellule de formule.
+        $this->assertSame('=HYPERLINK("http://exemple.test","clic")', $rows[5][1]);
+        $this->assertSame('-1+1 <b>&</b>', $rows[6][1]);
+        $this->assertStringNotContainsString('<f>', $this->sheetXml($response));
+    }
+
+    public function test_an_invisible_control_character_never_breaks_the_workbook(): void
+    {
+        // Interdits en XML 1.0 : Excel refuserait le classeur. Ils sont retirés, le reste du nom est gardé.
+        $this->c1->update(['name' => "Caisse\x01 A\x0B"]);
+
+        $response = $this->outletPost('statistics/export', ['period' => 'today'])->assertOk();
+
+        $this->assertNotFalse(simplexml_load_string($this->sheetXml($response)));
+        $this->assertSame('Caisse A', $this->workbook($response)[5][1]);
+    }
+
+    public function test_the_export_follows_the_same_access_and_period_rules(): void
+    {
+        $this->outletPost('statistics/export', ['period' => 'today'], $this->cashier)->assertForbidden();
+        $this->outletPost('statistics/export', ['period' => 'today'], $this->otherAdmin)->assertNotFound();
+        $this->forget()->actingAsVerifiedAdmin($this->admin)->postJson('/api/v1/admin/pos/statistics/export', ['period' => 'today'])->assertForbidden();
+        $this->outletPost('statistics/export', ['period' => 'week'])->assertUnprocessable();
+        $this->assertSame(0, AuditLog::where('action', AuditAction::PosStatisticsExported)->count());
+    }
+
     // ---------------------------------------------------------------- Aides
 
     private function global(string $query, ?User $user = null): TestResponse
@@ -203,10 +283,50 @@ class PosStatisticsApiTest extends TestCase
         return $this->actingAsVerifiedAdmin($user ?? $this->admin)->getJson("/api/v1/pos/outlets/{$this->outlet->id}/{$uri}");
     }
 
-    private function forget(): void
+    private function forget(): static
     {
         $this->app['auth']->forgetGuards();
         $this->flushSession();
+
+        return $this;
+    }
+
+    private function sheetXml(TestResponse $response): string
+    {
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($response->baseResponse->getFile()->getPathname()));
+        $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+
+        return $xml;
+    }
+
+    /**
+     * Cellules du classeur exporté, ligne par ligne (numéro de ligne Excel) : texte (chaîne) ou nombre (int ou float).
+     *
+     * @return array<int, list<string|int|float>>
+     */
+    private function workbook(TestResponse $response): array
+    {
+        $sheet = simplexml_load_string($this->sheetXml($response));
+        $rows = [];
+        foreach ($sheet->sheetData->row as $row) {
+            $cells = [];
+            foreach ($row->c as $c) {
+                $cells[] = (string) $c['t'] === 'inlineStr'
+                    ? (string) $c->is->t
+                    : (str_contains((string) $c->v, '.') ? (float) (string) $c->v : (int) (string) $c->v);
+            }
+            $rows[(int) $row['r']] = $cells;
+        }
+
+        return array_filter($rows, fn (array $cells) => $cells !== []);
+    }
+
+    /** @param array<string, mixed> $body */
+    private function outletPost(string $uri, array $body, ?User $user = null): TestResponse
+    {
+        return $this->forget()->actingAsVerifiedAdmin($user ?? $this->admin)->postJson("/api/v1/pos/outlets/{$this->outlet->id}/{$uri}", $body);
     }
 
     /** Opération réussie au guichet, à une heure UTC donnée. */

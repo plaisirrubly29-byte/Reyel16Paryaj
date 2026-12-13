@@ -8,3 +8,5 @@
 .pos-stat-table th, .pos-stat-table td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--border); text-align: left; }
 .pos-stat-table td { font-variant-numeric: tabular-nums; }
 .pos-stat-amount { display: block; }
+.pos-stat-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.pos-export { display: flex; flex-direction: column; gap: 0.4rem; }

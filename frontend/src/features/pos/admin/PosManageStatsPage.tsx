@@ -4,7 +4,8 @@ import { PosPeriodPicker } from '../components/PosPeriodPicker';
 import { usePosPeriod } from '../components/usePosPeriod';
 import { PosStatAmount, PosStatRange, PosStatTotalsTable } from '../components/PosStatsBlocks';
 import { statCount } from '../components/posStats';
-import { useOutletStatistics } from './api';
+import { PosExportButton } from '../components/PosExportButton';
+import { exportOutletStatistics, useOutletStatistics } from './api';
 import { useManagedOutlet } from './useManagedOutlet';
 
 /**
@@ -18,7 +19,10 @@ export function PosManageStatsPage() {
 
   return (
     <div className="stack">
-      <PosPeriodPicker key={period.period} value={period} onChange={setPeriod} />
+      <div className="pos-stat-toolbar">
+        <PosPeriodPicker key={period.period} value={period} onChange={setPeriod} />
+        <PosExportButton onExport={() => exportOutletStatistics(outlet.id, period)} />
+      </div>
       {stats.isPending && <Spinner />}
       {stats.isError && <ErrorAlert error={stats.error} onRetry={() => stats.refetch()} />}
       {stats.data && (
