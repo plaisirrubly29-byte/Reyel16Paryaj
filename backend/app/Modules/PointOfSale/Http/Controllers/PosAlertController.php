@@ -85,7 +85,7 @@ class PosAlertController extends Controller
                 'active' => $active,
                 'unlocked' => $unlock === null ? null : ['at' => $unlock->created_at->toIso8601String(), 'by' => $unlock->actor?->name],
                 // Indication pour l'écran ; le serveur refait tous ces contrôles au déblocage.
-                'can_unlock' => $active && (int) $entry->actor_id !== (int) $request->user()->id
+                'can_unlock' => $active && ! $this->codes->lockInvolves($entry, $request->user())
                     && $this->codes->unlocksToday($entry->register) < $maxUnlocks,
             ];
         });
