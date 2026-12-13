@@ -23,15 +23,20 @@ final class DayRange
         }
         if ($to !== null && $to !== '') {
             self::isDateOnly($to)
-                ? $query->where($column, '<', self::localMidnight($to)->addDay())
+                ? $query->where($column, '<', self::localMidnight($to, nextDay: true))
                 : $query->where($column, '<=', Carbon::parse($to));
         }
     }
 
-    /** Minuit de cette journée en Haïti, exprimé en UTC (heure de la base). */
-    private static function localMidnight(string $date): Carbon
+    /**
+     * Minuit de cette journée (ou du lendemain) en Haïti, exprimé en UTC (heure de la base). Le jour est ajouté en heure
+     * d'Haïti, avant la conversion : au changement d'heure, la journée dure 23 h ou 25 h, pas 24 h.
+     */
+    private static function localMidnight(string $date, bool $nextDay = false): Carbon
     {
-        return Carbon::parse(trim($date), (string) config('app.display_timezone', 'UTC'))->startOfDay()->utc();
+        $midnight = Carbon::parse(trim($date), (string) config('app.display_timezone', 'UTC'))->startOfDay();
+
+        return ($nextDay ? $midnight->addDay() : $midnight)->utc();
     }
 
     private static function isDateOnly(string $value): bool
