@@ -97,14 +97,14 @@ describe('fenêtre d’impression du ticket', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it('un combiné imprime toutes ses sélections', async () => {
+  it('un pari multiple imprime toutes ses sélections', async () => {
     const sheets = capturePrint();
     render(<TicketPrintDialog tickets={[ticket('1', 'pending', 2)]} player={PLAYER} onClose={() => {}} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Imprimer' }));
 
     await waitFor(() => expect(sheets).toHaveLength(1));
-    expect(sheets[0]).toContain('Combiné (2 sélections)');
+    expect(sheets[0]).toContain('Multiple (2 sélections)');
     expect(sheets[0]).toContain('Everton – Chelsea');
     expect(sheets[0]).toContain('Arsenal – Leeds');
   });

@@ -20,7 +20,7 @@ export function BetTicketDoc({ format, ticket, player }: { format: PaperFormat; 
       <dl className="pr-rows">
         <PrintRow label="Référence"><span className="pr-mono">{ticket.reference}</span></PrintRow>
         <PrintRow label="Date">{haitiDateTime(ticket.placed_at)}</PrintRow>
-        <PrintRow label="Type">{combined ? `Combiné (${ticket.selections.length} sélections)` : 'Simple'}</PrintRow>
+        <PrintRow label="Type">{combined ? `Multiple (${ticket.selections.length} sélections)` : 'Simple'}</PrintRow>
         <PrintRow label="Joueur">{player.name} · compte n° {player.id}</PrintRow>
       </dl>
       <ol className="pr-picks">
