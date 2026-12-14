@@ -35,8 +35,9 @@ class EnforceSessionLifetime
         }
 
         $user = Auth::guard('web')->user();
-        // Durée courte de l'administration pour tout compte à MFA obligatoire, dont les caissiers sur un POS partagé (V2-H03).
-        $maxMinutes = (int) config($user->requiresMfa() ? 'identity.session.admin_max_minutes' : 'identity.session.player_max_minutes');
+        // Durée courte de l'administration pour tout compte du personnel, dont les caissiers sur un POS partagé (V2-H03),
+        // que le MFA des admins soit exigé ou non (User::hasStaffSession).
+        $maxMinutes = (int) config($user->hasStaffSession() ? 'identity.session.admin_max_minutes' : 'identity.session.player_max_minutes');
 
         if (now()->getTimestamp() - $startedAt > $maxMinutes * 60) {
             Auth::guard('web')->logout();

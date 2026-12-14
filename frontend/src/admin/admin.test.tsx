@@ -45,6 +45,18 @@ describe('accès à l\'administration', () => {
     expect(screen.queryByRole('navigation', { name: 'Administration' })).toBeNull();
   });
 
+  it("ouvre l'administration sans code MFA quand l'API ne l'exige pas", async () => {
+    mockApi({
+      'GET /me': { status: 200, body: { data: admin({ mfa: { enabled: false, verified: false, required: false } }) } },
+      'GET /admin/audit-logs': { status: 403, body: { error: { code: 'forbidden', message: 'Action non autorisée.' } } },
+    });
+    renderApp('/admin');
+
+    expect(await screen.findByRole('heading', { name: "Vue d'ensemble" })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Commencer' })).toBeNull();
+    expect(screen.queryByLabelText('Code de vérification')).toBeNull();
+  });
+
   it("impose l'activation du MFA, affiche le QR code puis les codes de secours", async () => {
     let enabled = false;
     mockApi({
@@ -302,6 +314,76 @@ describe('tableau de bord', () => {
       expect(url.searchParams.get('period')).toBe('30d');
     });
     expect(await screen.findByText('Aucune alerte : tout est en ordre.')).toBeInTheDocument();
+  });
+});
+
+describe('portefeuille marchand (Super Admin)', () => {
+  const summary = {
+    generated_at: '2026-10-29T14:00:00+00:00',
+    currency: 'HTG',
+    period: { preset: '7d', from: '2026-10-23', to: '2026-10-29', days: 7, timezone: 'America/Port-au-Prince' },
+  };
+  const balance = {
+    provider: 'plopplop',
+    provider_label: 'Plop Plop',
+    status: 'ok',
+    withdrawals_enabled: true,
+    currency: 'HTG',
+    available_minor: 1_000_00,
+    total_minor: 71_877_00,
+    checked_at: '2026-10-29T14:00:00+00:00',
+    pending_withdrawals_count: 2,
+    pending_withdrawals_minor: 1_500_00,
+    withdrawals_total_minor: 123_00,
+    players_balance_minor: 8_000_00,
+    covers_pending_withdrawals: false,
+    covers_players_balance: false,
+    error: null,
+    last_payout_issue: null,
+  };
+
+  it('affiche trois chiffres simples : compte prépayé, retraits en attente, total retraits', async () => {
+    const fetchMock = mockApi({
+      'GET /me': { status: 200, body: { data: admin({ roles: ['super_admin'], permissions: ['dashboard.view', 'payments.merchant_balance'] }) } },
+      'GET /admin/dashboard': { status: 200, body: { data: summary } },
+      'GET /admin/alerts': { status: 200, body: { data: [] } },
+      'GET /admin/merchant-balance': (_init, url) => ({
+        status: 200,
+        body: { data: url.searchParams.get('refresh') === '1' ? { ...balance, total_minor: 70_000_00 } : balance },
+      }),
+    });
+
+    renderApp('/admin');
+
+    const panel = (await screen.findByRole('heading', { name: 'Portefeuille Plop Plop' })).closest('section')!;
+    await within(panel).findByText('Compte prépayé', { selector: '.kpi-label' });
+    const tile = (label: string) => within(panel).getByText(label, { selector: '.kpi-label' }).closest('.kpi') as HTMLElement;
+    expect(within(tile('Compte prépayé')).getByText(/71\s877,00/)).toBeInTheDocument();
+    expect(within(tile('Retraits en attente')).getByText(/1\s500,00/)).toBeInTheDocument();
+    expect(within(tile('Retraits en attente')).getByText('2 demandes')).toBeInTheDocument();
+    expect(within(tile('Total retraits')).getByText(/123,00/)).toBeInTheDocument();
+    // Aucun détail technique pour les employés.
+    expect(within(panel).queryByText(/available|disponible|illisible|insuffisant|validation/i)).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+
+    await userEvent.click(within(panel).getByRole('button', { name: /Actualiser/ }));
+
+    expect(await within(tile('Compte prépayé')).findByText(/70\s000,00/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => new URL(String(u)).searchParams.get('refresh') === '1')).toBe(true);
+  });
+
+  it('n\'est ni affiché ni demandé sans la permission', async () => {
+    const fetchMock = mockApi({
+      'GET /me': { status: 200, body: { data: admin({ roles: ['finance'], permissions: ['dashboard.view', 'ledger.view'] }) } },
+      'GET /admin/dashboard': { status: 200, body: { data: summary } },
+      'GET /admin/alerts': { status: 200, body: { data: [] } },
+    });
+
+    renderApp('/admin');
+
+    expect(await screen.findByText('Aucune alerte : tout est en ordre.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Portefeuille Plop Plop' })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/admin/merchant-balance'))).toBe(false);
   });
 });
 

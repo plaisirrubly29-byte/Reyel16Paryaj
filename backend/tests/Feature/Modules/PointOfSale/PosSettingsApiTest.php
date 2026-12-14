@@ -181,7 +181,8 @@ class PosSettingsApiTest extends TestCase
     {
         $this->getJson('/api/v1/admin/pos/settings')->assertUnauthorized();
 
-        // Super Admin connecté sans code MFA saisi : refusé.
+        // Super Admin connecté sans code MFA saisi, MFA des admins exigé (comme en Production) : refusé.
+        config(['identity.mfa.admin_required' => true]);
         $this->actingAs($this->superAdmin)->withHeader('Origin', config('app.frontend_url'))
             ->getJson('/api/v1/admin/pos/settings')->assertForbidden();
     }

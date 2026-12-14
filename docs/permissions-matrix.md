@@ -36,6 +36,7 @@ Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · �
 | Ledger / rapprochement / transactions des prestataires de paiement — consulter | 👁 | ❌ | ✅ | ❌ | 👁 | ❌ | ❌ |
 | Correction financière | 2️⃣ | ❌ | 2️⃣ | ❌ | ❌ | ❌ | ❌ |
 | Solde joueur — dépôt / retrait reçu hors plateforme (motif) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Portefeuille marchand (Plop Plop, verse les retraits) — consulter le solde | 👁 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Paramètres (limites, règles, fournisseur) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
 | Paramètres — plafonds de risque (perte maximale par match et par marché) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | ✅ (versionné) | ❌ |
 | Points de vente — paramètres (seuils et délais ; D-22, V2-H08 ; `pos.view` / `pos.manage`) | ✅ (versionné) | ❌ | ❌ | ❌ | 👁 | 👁 | ❌ |
@@ -59,7 +60,7 @@ Légende : ✅ autorisé · 👁 lecture seule · 2️⃣ double validation · �
 | Commissions des agents — consulter | 👁 | ❌ | 👁 | ❌ | ❌ | ❌ | 👁 |
 | Commissions des agents — modifier les taux | 2️⃣ | ❌ | 2️⃣ | ❌ | ❌ | ❌ | ❌ |
 
-Règles : aucun rôle ne peut s'accorder lui-même des permissions ; MFA obligatoire pour tous ces rôles ; 2️⃣ = l'initiateur et le validateur sont deux comptes différents (limites d'action : voir D-07 §3) ;
+Règles : aucun rôle ne peut s'accorder lui-même des permissions ; MFA non exigé depuis le 2026-12-07 (décision du propriétaire, `IDENTITY_ADMIN_MFA_REQUIRED`) ; 2️⃣ = l'initiateur et le validateur sont deux comptes différents (limites d'action : voir D-07 §3) ;
 toute action ✅/2️⃣ sur une donnée sensible est journalisée avec motif.
 Règlement : automatique (jobs), relancé seulement par la commande serveur `settlement:run` ; aucune route
 d'administration en V1 (`settlement.run` / `settlement.approve` réservées).

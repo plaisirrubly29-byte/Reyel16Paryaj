@@ -32,6 +32,15 @@
   - `POST /api/v1/admin/finance/corrections` — `finance.correct` ;
   - `POST /api/v1/admin/finance/corrections/{id}/approve|reject` — `finance.approve`.
 
+## Portefeuille marchand (Super Admin)
+
+- `GET /api/v1/admin/merchant-balance` (permission `payments.merchant_balance`, Super Admin seulement ; `?refresh=1`
+  relit le solde) : solde du compte prépayé Plop Plop d'où partent les retraits des joueurs, lu chez le prestataire
+  (`api/marchand/balance`, `MerchantBalanceService`) et gardé une minute en cache, comparé aux retraits en attente ou en
+  cours d'envoi et à la somme des soldes des joueurs. Prestataire injoignable : `status: unavailable`, sans erreur.
+- Affiché sur la vue d'ensemble (carte « Portefeuille marchand »). Centre d'alertes : critique si le solde ne couvre pas
+  les retraits en attente, attention s'il est illisible alors que les retraits sont ouverts.
+
 ## Corrections financières (double validation)
 
 1. Un administrateur **demande** la compensation d'une écriture, avec un motif : rien n'est encore écrit.

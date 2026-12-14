@@ -109,7 +109,7 @@ class User extends Authenticatable
         return $this->roles->contains('slug', $slug);
     }
 
-    /** Compte administratif (au moins un rôle admin) : MFA obligatoire. */
+    /** Compte administratif (au moins un rôle admin). MFA : voir requiresMfa(). */
     public function isAdmin(): bool
     {
         return $this->roles->contains('is_admin', true);
@@ -121,8 +121,27 @@ class User extends Authenticatable
         return $this->account_type->isPointOfSale();
     }
 
-    /** MFA obligatoire : compte administratif ou compte de point de vente (V2-H03 ; agents avec V2-G01). */
+    /**
+     * Le compte doit-il valider son code MFA (administration, espace des points de vente) ?
+     * - Admin : oui si le MFA est exigé (identity.mfa.admin_required) ou s'il l'a activé lui-même. Un MFA activé est
+     *   toujours demandé, sinon un mot de passe volé suffirait sur un compte que son titulaire croit protégé.
+     * - Compte de point de vente (Admin PDV, caissier) : toujours, quel que soit ce réglage (V2-H03, spec § 14.3 ;
+     *   agents avec V2-G01).
+     */
     public function requiresMfa(): bool
+    {
+        $admin = $this->isAdmin()
+            && ((bool) config('identity.mfa.admin_required') || $this->mfa_confirmed_at !== null);
+
+        return $admin || $this->account_type->requiresMfa();
+    }
+
+    /**
+     * Compte du personnel (admin, Admin PDV, caissier) : session courte de l'administration (EnforceSessionLifetime),
+     * que le MFA soit exigé ou non. Volontairement séparé de requiresMfa() : désactiver le MFA des admins ne doit pas
+     * leur donner la durée de session d'un joueur.
+     */
+    public function hasStaffSession(): bool
     {
         return $this->isAdmin() || $this->account_type->requiresMfa();
     }

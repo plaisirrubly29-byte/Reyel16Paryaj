@@ -11,6 +11,7 @@ import { useMe } from '../../features/auth/api/auth';
 import {
   useAlerts,
   useDashboard,
+  useMerchantBalance,
   type AdminAlert,
   type AuditEntry,
   type DailyPoint,
@@ -189,6 +190,49 @@ function Panel({ title, subtitle, action, children, className }: { title: string
   );
 }
 
+/**
+ * Portefeuille marchand Plop Plop, réservé au Super Admin : trois chiffres simples, sans détail technique.
+ * - Compte prépayé : solde du compte prépayé Plop Plop (champ balance de l'API).
+ * - Retraits en attente : demandes des joueurs pas encore versées.
+ * - Total retraits : retraits déjà effectués (saisis par le Super Admin ou versés par Plop Plop).
+ */
+function MerchantBalancePanel() {
+  const balance = useMerchantBalance(true);
+  const b = balance.data;
+  const unreadable = b?.status === 'unavailable';
+  const checkedAt = b?.checked_at ? new Date(b.checked_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null;
+  const value = (minor: number | null | undefined) => (minor === null || minor === undefined ? '—' : money(minor, b?.currency ?? 'HTG'));
+
+  return (
+    <Panel
+      title="Portefeuille Plop Plop"
+      subtitle={checkedAt ? `Mis à jour à ${checkedAt}` : undefined}
+      className="span-3"
+      action={
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => balance.refresh.mutate()} disabled={balance.refresh.isPending || !b || b.status === 'not_configured'}>
+          <Icon name="refresh" size={16} /> Actualiser
+        </button>
+      }
+    >
+      <ErrorAlert error={balance.error ?? balance.refresh.error} onRetry={() => balance.refetch()} />
+      {balance.isPending && <div className="table-state"><Spinner /></div>}
+      {b?.status === 'not_configured' && <p className="dash-panel-empty">Plop Plop n’est pas encore connecté.</p>}
+      {b && b.status !== 'not_configured' && (
+        <div className="kpi-grid kpi-grid-3">
+          <Kpi icon="wallet" label="Compte prépayé" value={unreadable ? '—' : value(b.total_minor ?? b.available_minor)}
+            definition="Solde du compte prépayé Plop Plop, identique à celui affiché dans l'espace marchand Plop Plop." />
+          <Kpi icon="withdraw" label="Retraits en attente" value={value(b.pending_withdrawals_minor)}
+            definition="Gains demandés par les joueurs et pas encore versés sur leur MonCash ou NatCash."
+            hint={plural(b.pending_withdrawals_count, 'demande')} />
+          <Kpi icon="deposit" label="Total retraits" value={value(b.withdrawals_total_minor)}
+            definition="Total des retraits déjà effectués pour les joueurs." />
+        </div>
+      )}
+      {unreadable && <p className="kpi-hint">Connexion à Plop Plop momentanément impossible. Réessayez avec « Actualiser ».</p>}
+    </Panel>
+  );
+}
+
 /** Centre d'alertes : calculées par le serveur sur les données réelles, chacune avec son écran de traitement. */
 function AlertCenter() {
   const alerts = useAlerts();
@@ -329,6 +373,7 @@ export function AdminHomePage() {
   const { data: user } = useMe();
   const permissions = user?.permissions ?? [];
   const canReadAudit = permissions.includes('audit.view');
+  const canSeeMerchantBalance = permissions.includes('payments.merchant_balance');
   const [period, setPeriod] = usePeriod();
   const dashboard = useDashboard(period);
 
@@ -369,6 +414,12 @@ export function AdminHomePage() {
       <div className="dash-grid">
         <AlertCenter />
       </div>
+
+      {canSeeMerchantBalance && (
+        <div className="dash-grid">
+          <MerchantBalancePanel />
+        </div>
+      )}
 
       <div className="dash-toolbar">
         <PeriodPicker key={period.period} value={period} onChange={setPeriod} />
