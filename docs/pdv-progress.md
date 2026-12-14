@@ -1,6 +1,6 @@
 # Suivi du module Points de vente (phase V2-H)
 
-Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.md](pdv-spec.md) · Responsable : Benginio
+Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.md](pdv-spec.md) · Responsable : Benginio · Développeur : Vaillant (`Vaillantval`, depuis le 13/12)
 
 ## État général (13/12)
 
@@ -38,6 +38,46 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 
 **En attente de décision :** G8 (ligne du runbook après la fusion de #382).
 
+## Répartition des tâches (14/12)
+
+Principe : Vaillant commence là où une erreur ne coûte pas d'argent et prend plus de responsabilités au fil de ses PR.
+Benginio garde ce qui touche à l'argent, au serveur et aux secrets. **Chacun relit les PR de l'autre.**
+
+### Vaillant
+
+| Ordre | Tâche | Détail |
+|---|---|---|
+| 1 | Prise en main | Projet en local (`README`), lecture de [`PASSATION.md`](PASSATION.md), [pdv-spec.md](pdv-spec.md), ce suivi et [D-22](decisions/D-22-points-de-vente.md) ; suites de tests lancées (frontend avec `--maxWorkers=2`) |
+| 2 | Première PR : documentation et `ext-zip` | Texte MFA dépassé (« non exigé depuis le 07/12 ») dans [permissions-matrix.md](permissions-matrix.md), le README d'IdentityAccess et le commentaire de `config/identity.php` : exigé en Production depuis le 13/12, toujours exigé pour les comptes PDV ; `docker/staging/staging.env.example` : `IDENTITY_ADMIN_MFA_REQUIRED=true`, comme la Production ; `ext-zip` déclarée dans `composer.json` (export Excel) |
+| 3 | V2-H23, parcours du caissier de bout en bout | Playwright (`e2e/`) : ouverture de session, dépôt, écran Retrait (lecture d'un code), déconnexion après inactivité, fermeture de session ; module allumé dans l'environnement du test seulement |
+| 4 | Export CSV du journal d'audit | Illisible dans un Excel réglé en anglais (même défaut que celui corrigé par le `.xlsx`, #424) ; `Accept: text/csv` encore annoncé dans `frontend/src/shared/api/client.ts` |
+| 5 | Alertes plus réactives pour l'Admin PDV (option A) | Relecture toutes les 15 s, en arrière-plan et au retour sur l'onglet ; compteur dans l'en-tête et le titre de l'onglet |
+| 6 | Bouton « Expliquer cet écart » (option A) | Admin de ce PDV, ligne de journal, sans migration |
+| 7 | Plus tard | Écrans du caissier pour les paris (V2-H22), une fois V2-H14 débloquée ; le backend de l'argent reste à Benginio |
+
+### Benginio
+
+| Tâche | Raison |
+|---|---|
+| Mise en Production de `develop` (A2 à A7, jour J, PDV pilote) : [plan](ops/mise-en-production-pdv.md) | Accès au serveur, secrets, approbation des déploiements |
+| V2-H12 1re partie (circuit de retrait), puis « Payer le retrait » et V2-H13 | Argent réel |
+| Staging séparé | Serveur, coût ; condition de V2-H14 |
+| V2-H14 à V2-H18 (paris, gains, annulations au guichet) | Cœur de l'argent ; relecture par Vaillant |
+| Plop Plop, revendeurs (D-23) | Secrets et argent |
+
+### Règles de travail à deux
+
+1. Une branche par tâche, partie du dernier `develop` ; une PR vers `develop`, relue par l'autre avant la fusion. Seul
+   Benginio fusionne dans `main` et déploie.
+2. Petites PR, une tâche à la fois.
+3. Prévenir l'autre avant de toucher aux fichiers communs : `backend/config/permissions.php`, `PermissionMatrixTest`,
+   `frontend/src/index.css`, les `routes.php`.
+4. Aucun accès de Vaillant au serveur de Production, au `.env` de Production, aux secrets ni aux données réelles :
+   base de dev et comptes de démonstration seulement.
+5. Le backend reste la seule vraie protection : un contrôle d'écran a toujours son contrôle côté serveur ; un endpoint
+   manquant est signalé, jamais contourné. Aucune commande qui supprime ou réinitialise des données ou des volumes
+   Docker.
+
 ## Tâches
 
 | ID | Tâche | Dépend de | PR | État |
@@ -64,7 +104,7 @@ Décision [D-22](decisions/D-22-points-de-vente.md) · Spécification [pdv-spec.
 | V2-H20 | Écrans Super Admin | H05, H07, H19 | #411, #418, #423 | 🔄 Fusionnée sans les paris : PDV, comptes, blocages, journal des opérations, statistiques, alertes de tous les PDV |
 | V2-H21 | Écrans Admin PDV | H06, H19 | #412, #418, #421, #422, #426 | 🔄 Fusionnée sans les paris : caisses, caissiers, sessions, opérations, audit, alertes, statistiques, levée du blocage, validation des retraits |
 | V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | #410, #414, #415 | 🔄 Session, dépôt, écran Retrait (sans paiement), déconnexion après inactivité (§ 14.3). **Reste** : paiement du retrait, pari, paiement des gains, annulation |
-| V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | #415 (passe § 14) | ⏳ Faisable en partie maintenant : parcours caissier de bout en bout (Playwright), documentation d'exploitation |
+| V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | #415 (passe § 14) | ⏳ Faisable en partie maintenant : parcours caissier de bout en bout (Playwright, **Vaillant**), documentation d'exploitation |
 
 ## À décider avec Rubly
 
