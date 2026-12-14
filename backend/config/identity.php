@@ -59,6 +59,11 @@ return [
 
     // Double authentification, par compte (un code TOTP = 10^6 combinaisons).
     'mfa' => [
+        // Double authentification obligatoire pour l'administration. Désactivée sur décision du propriétaire
+        // (2026-12-07) : les admins se connectent avec leur mot de passe seul. IDENTITY_ADMIN_MFA_REQUIRED=true
+        // la rétablit sans changer le code. Un admin peut toujours l'activer sur son compte : elle lui est alors
+        // demandée à chaque connexion, même si elle n'est pas exigée (User::requiresMfa).
+        'admin_required' => (bool) env('IDENTITY_ADMIN_MFA_REQUIRED', false),
         'max_attempts_per_minute' => 5,
         'max_attempts_per_hour' => 20,
         'max_attempts_per_day' => 50,

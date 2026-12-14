@@ -1,33 +1,33 @@
 # Relecteurs demandés automatiquement par zone (docs/REPARTITION.md).
 # Le dernier motif correspondant l'emporte. Les comptes doivent avoir un accès en écriture au dépôt.
 #
-# Équipe : @plaisirrubly29-byte (chef de projet, dev full-stack) · @benginio (dev full-stack)
-#          @widsondelne7376-design (analyste conception)
-# Règle : chaque PR est relue par l'AUTRE développeur ; 2 relecteurs pour tout ce qui touche à l'argent.
+# Équipe : @benginio (chef de projet, dev full-stack) · @widsondelne7376-design (analyste conception)
+# Depuis le 13/12/2026, Rubly (plaisirrubly29-byte) a quitté le projet : il n'est plus relecteur.
+# Nouveaux membres : les ajouter ici une fois qu'ils ont un accès en écriture au dépôt.
 
-# Par défaut : les deux développeurs
-*                                           @plaisirrubly29-byte @benginio
+# Par défaut : le chef de projet
+*                                           @benginio
 
-# Domaine Rubly — frontend, données sportives, paris, résultats, compte, argent & administration (relu par Benginio)
-/backend/app/Modules/IdentityAccess/        @benginio @plaisirrubly29-byte
-/backend/app/Modules/Audit/                 @benginio @plaisirrubly29-byte
-/backend/app/Modules/Admin/                 @benginio @plaisirrubly29-byte
-/backend/app/Modules/Wallet/                @benginio @plaisirrubly29-byte
-/backend/app/Modules/Settlement/            @benginio @plaisirrubly29-byte
-/backend/app/Modules/Payments/              @benginio @plaisirrubly29-byte
-/backend/app/Support/Money.php              @benginio @plaisirrubly29-byte
-/backend/config/permissions.php             @benginio @plaisirrubly29-byte
-/.github/                                   @benginio @plaisirrubly29-byte
-/backend/app/Modules/SportsData/            @benginio @plaisirrubly29-byte
-/backend/app/Modules/Betting/               @benginio @plaisirrubly29-byte
-/frontend/                                  @benginio @plaisirrubly29-byte
+# Frontend, données sportives, paris, résultats, compte, argent & administration
+/backend/app/Modules/IdentityAccess/        @benginio
+/backend/app/Modules/Audit/                 @benginio
+/backend/app/Modules/Admin/                 @benginio
+/backend/app/Modules/Wallet/                @benginio
+/backend/app/Modules/Settlement/            @benginio
+/backend/app/Modules/Payments/              @benginio
+/backend/app/Support/Money.php              @benginio
+/backend/config/permissions.php             @benginio
+/.github/                                   @benginio
+/backend/app/Modules/SportsData/            @benginio
+/backend/app/Modules/Betting/               @benginio
+/frontend/                                  @benginio
 
-# Domaine Benginio — catalogue, infra & opérations (relu par Rubly)
-/backend/app/Modules/Catalogue/             @plaisirrubly29-byte @benginio
-/backend/app/Modules/Compliance/            @plaisirrubly29-byte @benginio
-/docker-compose.yml                         @plaisirrubly29-byte @benginio
-/backend/Dockerfile                         @plaisirrubly29-byte @benginio
+# Catalogue, infra & opérations
+/backend/app/Modules/Catalogue/             @benginio
+/backend/app/Modules/Compliance/            @benginio
+/docker-compose.yml                         @benginio
+/backend/Dockerfile                         @benginio
 
 # Décisions et règles métier : l'analyste conception est aussi demandé
-/docs/decisions.md                          @plaisirrubly29-byte @widsondelne7376-design
-/docs/permissions-matrix.md                 @plaisirrubly29-byte @widsondelne7376-design @benginio
+/docs/decisions.md                          @benginio @widsondelne7376-design
+/docs/permissions-matrix.md                 @widsondelne7376-design @benginio

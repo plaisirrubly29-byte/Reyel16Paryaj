@@ -118,6 +118,19 @@ class PosAccountsTest extends TestCase
         $this->getJson(self::PROBE)->assertForbidden()->assertJsonPath('error.code', 'mfa_required');
     }
 
+    /** Le réglage du MFA des admins ne touche pas les comptes des points de vente : MFA toujours exigé (spec § 14.3). */
+    #[DataProvider('posStaff')]
+    public function test_pos_staff_need_mfa_even_when_the_admin_mfa_is_not_required(AccountType $type): void
+    {
+        config(['identity.mfa.admin_required' => false]);
+        $user = $this->staff($type, withMfa: false);
+
+        $this->assertTrue($user->requiresMfa());
+        $this->actingAs($user)->withHeader('Origin', config('app.frontend_url'))
+            ->getJson(self::PROBE)->assertForbidden()->assertJsonPath('error.code', 'mfa_setup_required');
+        $this->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.mfa.required', true);
+    }
+
     public function test_a_cashier_logs_in_on_the_player_site_and_is_asked_for_mfa(): void
     {
         $cashier = $this->staff(AccountType::Cashier);
@@ -175,6 +188,8 @@ class PosAccountsTest extends TestCase
 
     public function test_an_admin_keeps_the_administration_message_when_mfa_is_missing(): void
     {
+        // MFA des admins exigé (IDENTITY_ADMIN_MFA_REQUIRED, comme en Production) : sinon il n'y a rien à refuser.
+        config(['identity.mfa.admin_required' => true]);
         $admin = User::factory()->withRole(RoleSlug::SuperAdmin)->create();
 
         $this->actingAs($admin)->withHeader('Origin', config('app.frontend_url'))
@@ -191,6 +206,7 @@ class PosAccountsTest extends TestCase
         return [
             'caissier, 8 h - 1 min' => [AccountType::Cashier, -1, true],
             'caissier, 8 h + 1 min' => [AccountType::Cashier, 1, false],
+            'Admin PDV, 8 h + 1 min' => [AccountType::PosAdmin, 1, false],
             'joueur, 8 h + 1 min' => [AccountType::Player, 1, true],
         ];
     }
@@ -205,6 +221,19 @@ class PosAccountsTest extends TestCase
             ->getJson('/api/v1/me');
 
         $connected ? $response->assertOk() : $response->assertUnauthorized();
+    }
+
+    /** Désactiver le MFA des admins ne leur donne pas la session de 12 h d'un joueur (User::hasStaffSession). */
+    public function test_an_admin_keeps_the_short_session_when_the_admin_mfa_is_not_required(): void
+    {
+        config(['identity.mfa.admin_required' => false]);
+        $admin = User::factory()->withRole(RoleSlug::SuperAdmin)->create();
+        $this->assertFalse($admin->requiresMfa());
+        $startedAt = now()->subMinutes((int) config('identity.session.admin_max_minutes') + 1)->getTimestamp();
+
+        $this->actingAs($admin)->withHeader('Origin', config('app.frontend_url'))
+            ->withSession([EnforceSessionLifetime::STARTED_AT => $startedAt])
+            ->getJson('/api/v1/me')->assertUnauthorized();
     }
 
     public function test_players_are_not_affected(): void

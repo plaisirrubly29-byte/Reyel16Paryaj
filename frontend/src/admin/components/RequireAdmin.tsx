@@ -9,7 +9,7 @@ import { MfaSetupPage } from '../pages/MfaSetupPage';
 import { MfaVerifyPage } from '../pages/MfaVerifyPage';
 
 /**
- * Entrée de l'administration : session → rôle administratif → MFA activé → MFA validé pour la session.
+ * Entrée de l'administration : session → rôle administratif → (si l'API l'exige : MFA activé → MFA validé).
  * Reflète les contrôles de l'API (middlewares auth, mfa, permission) qui restent la seule vraie barrière.
  */
 export function RequireAdmin({ children }: { children: ReactNode }) {
@@ -32,8 +32,8 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!user.mfa.enabled) return <div className="content"><MfaSetupPage /></div>;
-  if (!user.mfa.verified) return <div className="content"><MfaVerifyPage /></div>;
+  if (user.mfa.required && !user.mfa.enabled) return <div className="content"><MfaSetupPage /></div>;
+  if (user.mfa.required && !user.mfa.verified) return <div className="content"><MfaVerifyPage /></div>;
 
   return <>{children}</>;
 }
