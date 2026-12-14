@@ -9,14 +9,17 @@ export type TicketPlayer = { id: string; name: string };
 /**
  * Ticket de pari imprimé par le joueur : même feuille que les reçus du guichet (logo noir et blanc, 58 mm, 80 mm ou
  * A4). Reprend les données déjà renvoyées par le serveur à la validation : rien n'est recalculé ici. Le compte du
- * joueur fait foi : le papier n'est qu'une copie.
+ * joueur fait foi : le papier n'est qu'une copie. reprintedAt : réimpression depuis Mes paris, datée sur la feuille.
  */
-export function BetTicketDoc({ format, ticket, player }: { format: PaperFormat; ticket: BetTicket; player: TicketPlayer }) {
+export function BetTicketDoc({ format, ticket, player, reprintedAt }: {
+  format: PaperFormat; ticket: BetTicket; player: TicketPlayer; reprintedAt?: string;
+}) {
   const combined = ticket.selections.length > 1;
 
   return (
     <PrintDoc format={format}>
       <PrintHeader format={format} title="Ticket de pari" />
+      {reprintedAt && <p className="pr-mention">Réimprimé le {haitiDateTime(reprintedAt)}</p>}
       <dl className="pr-rows">
         <PrintRow label="Référence"><span className="pr-mono">{ticket.reference}</span></PrintRow>
         <PrintRow label="Date">{haitiDateTime(ticket.placed_at)}</PrintRow>

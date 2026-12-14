@@ -12,3 +12,6 @@
 .pr-picks { margin: 6px 0; padding: 0; list-style: none; }
 .pr-pick { display: flex; flex-direction: column; padding: 4px 0; border-top: 1px dashed #000; }
 .pr-pick:last-child { border-bottom: 1px dashed #000; }
+
+/* « Réimprimer » dans Mes paris : sous « Rejouer » et « Partager », sur toute la largeur de la carte. */
+.ticket-actions > .ticket-reprint { grid-column: 1 / -1; }

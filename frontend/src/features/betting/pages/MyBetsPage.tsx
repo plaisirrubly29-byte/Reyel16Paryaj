@@ -10,6 +10,7 @@ import { formatKickoff } from '../../catalogue/format';
 import { useBets, type BetFilters, type BetSelection, type BetTicket, type BetTicketStatus } from '../api/bets';
 import { useBetSlip } from '../slip/BetSlipContext';
 import { BetCodeShare } from '../tickets/BetCodeShare';
+import { ReprintButton } from '../print/ReprintButton';
 import { canRebet, rebetSelections } from '../tickets/rebet';
 import { virtualGamesEnabled } from '../../virtual/api/virtualGames';
 import { VirtualBets } from '../../virtual/components/VirtualBets';
@@ -287,6 +288,7 @@ export function TicketCard({ ticket }: { ticket: BetTicket }) {
         <button type="button" className="btn btn-secondary" aria-expanded={sharing} onClick={() => setSharing((v) => !v)}>
           <Icon name="external" size={16} /><span>Partager</span>
         </button>
+        <ReprintButton ticket={ticket} />
       </div>
       {note && <p className="muted small" role="status">{note}</p>}
       {sharing && <BetCodeShare code={ticket.reference} summary={`Cote ${ticket.total_odds} · Mise ${formatMoney(ticket.stake)}`} />}

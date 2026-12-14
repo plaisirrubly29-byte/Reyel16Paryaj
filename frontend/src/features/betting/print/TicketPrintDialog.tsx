@@ -30,8 +30,11 @@ function savedPaper(): PaperFormat {
  * Après un pari validé : fenêtre au milieu de l'écran qui propose d'imprimer le ticket. Seuls les tickets acceptés
  * (« pending ») sont proposés : un pari en direct encore en attente ou refusé ne s'imprime pas. Une feuille par
  * ticket (un bouton par ticket), au format retenu. Impression faite par le navigateur : rien n'est envoyé au serveur.
+ * Mode « reprint » (Mes paris) : même fenêtre pour réimprimer, la feuille porte « Réimprimé le … ».
  */
-export function TicketPrintDialog({ tickets, player, onClose }: { tickets: BetTicket[]; player: TicketPlayer; onClose: () => void }) {
+export function TicketPrintDialog({ tickets, player, onClose, mode = 'placed' }: {
+  tickets: BetTicket[]; player: TicketPlayer; onClose: () => void; mode?: 'placed' | 'reprint';
+}) {
   const titleId = useId();
   const paperId = useId();
   const [paper, setPaper] = useState<PaperFormat>(savedPaper);
@@ -55,17 +58,20 @@ export function TicketPrintDialog({ tickets, player, onClose }: { tickets: BetTi
   }
 
   const single = printable.length === 1;
+  const reprint = mode === 'reprint';
 
   // Portail dans <body> : la fenêtre reste centrée sur l'écran, hors du coupon.
   return createPortal(
     <div className="ticket-print-backdrop">
       <div className="ticket-print" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <span className="ticket-print-icon" aria-hidden="true"><Icon name="check" size={26} /></span>
-        <h2 id={titleId}>{single ? 'Pari validé' : `${printable.length} paris validés`}</h2>
+        <span className="ticket-print-icon" aria-hidden="true"><Icon name={reprint ? 'coupon' : 'check'} size={26} /></span>
+        <h2 id={titleId}>{reprint ? 'Réimprimer le ticket' : single ? 'Pari validé' : `${printable.length} paris validés`}</h2>
         <p className="muted">
-          {single
-            ? <>Voulez-vous imprimer votre ticket <span className="mono">{printable[0].reference}</span> ?</>
-            : 'Voulez-vous imprimer vos tickets ? Une feuille par ticket.'}
+          {reprint
+            ? <>Ticket <span className="mono">{printable[0].reference}</span> : la copie portera la date de réimpression.</>
+            : single
+              ? <>Voulez-vous imprimer votre ticket <span className="mono">{printable[0].reference}</span> ?</>
+              : 'Voulez-vous imprimer vos tickets ? Une feuille par ticket.'}
         </p>
         <label className="ticket-print-paper" htmlFor={paperId}>
           <span>Papier</span>
@@ -80,10 +86,10 @@ export function TicketPrintDialog({ tickets, player, onClose }: { tickets: BetTi
               label={single ? 'Imprimer' : `Imprimer ${t.reference}`}
               format={paper}
               block={!single}
-              render={() => <BetTicketDoc format={paper} ticket={t} player={player} />}
+              render={() => <BetTicketDoc format={paper} ticket={t} player={player} reprintedAt={reprint ? new Date().toISOString() : undefined} />}
             />
           ))}
-          <Button variant="ghost" onClick={onClose}>{single ? 'Non merci' : 'Fermer'}</Button>
+          <Button variant="ghost" onClick={onClose}>{reprint ? 'Annuler' : single ? 'Non merci' : 'Fermer'}</Button>
         </div>
         <p className="muted small">
           Dans la fenêtre d’impression, choisissez votre imprimante et décochez « En-têtes et pieds de page » si l’option

@@ -161,3 +161,54 @@ describe('coupon : impression après le pari', () => {
     expect(within(slip).getByText('Pari placé')).toBeInTheDocument();
   });
 });
+
+describe('Mes paris : réimprimer un ticket', () => {
+  it('la fenêtre de réimpression imprime une copie marquée « Réimprimé le »', async () => {
+    const sheets = capturePrint();
+    const onClose = vi.fn();
+    render(<TicketPrintDialog mode="reprint" tickets={[ticket('1')]} player={PLAYER} onClose={onClose} />);
+
+    const dialog = screen.getByRole('dialog', { name: 'Réimprimer le ticket' });
+    expect(within(dialog).getByText('R16-TICKET0001')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Imprimer' }));
+
+    await waitFor(() => expect(sheets).toHaveLength(1));
+    expect(sheets[0]).toMatch(/Réimprimé le \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/);
+    expect(sheets[0]).toContain('R16-TICKET0001');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('l’impression après le pari ne porte pas la mention de réimpression', async () => {
+    const sheets = capturePrint();
+    render(<TicketPrintDialog tickets={[ticket('1')]} player={PLAYER} onClose={() => {}} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Imprimer' }));
+
+    await waitFor(() => expect(sheets).toHaveLength(1));
+    expect(sheets[0]).not.toContain('Réimprimé');
+  });
+
+  it('« Réimprimer » seulement sur un ticket en cours ; ouvre la fenêtre au milieu de l’écran', async () => {
+    const page = (data: unknown[]) => ({
+      data, links: { first: null, last: null, prev: null, next: null },
+      meta: { current_page: 1, per_page: 20, total: data.length, last_page: 1, from: 1, to: data.length },
+    });
+    mockApi({
+      'GET /me': { status: 200, body: { data: player } },
+      'GET /sports': { status: 200, body: { data: [] } },
+      'GET /wallet': { status: 200, body: { data: { currency: 'HTG', balance: { minor: 100000, currency: 'HTG' }, status: 'active', simulated: false } } },
+      'GET /bets': { status: 200, body: page([ticket('1'), { ...ticket('2'), status: 'won', payout: { minor: 20000, currency: 'HTG' } }, ticket('3', 'lost')]) },
+    });
+    renderApp('/bets');
+
+    await screen.findByText('R16-TICKET0001', { exact: false });
+    const buttons = await screen.findAllByRole('button', { name: 'Réimprimer' });
+    expect(buttons).toHaveLength(1);
+
+    await userEvent.click(buttons[0]);
+    const dialog = await screen.findByRole('dialog', { name: 'Réimprimer le ticket' });
+    expect(within(dialog).getByText('R16-TICKET0001')).toBeInTheDocument();
+  });
+});
