@@ -11,6 +11,7 @@ import { SUSPENDED_LABELS, isLiveClosed, useLiveOdds, type LiveSuspendedReason }
 import { ApiError } from '../../../shared/api/client';
 import { MAX_SELECTIONS, useBetSlip, type BetMode, type SlipSelection } from './BetSlipContext';
 import { BetCodeShare } from '../tickets/BetCodeShare';
+import { TicketPrintDialog } from '../print/TicketPrintDialog';
 import {
   BETS_KEY, isUncertainBetError, rejectionMessage, usePlaceBet, waitForAcceptance, type BetTicket, type OddsChange,
 } from '../api/bets';
@@ -138,6 +139,8 @@ export function BetSlipPanel() {
 
   // Tickets venant d'être placés : affichés à la place du coupon vide, avec le betcode à partager.
   const [placed, setPlaced] = useState<BetTicket[]>([]);
+  // Tickets validés à proposer à l'impression (fenêtre au milieu de l'écran) ; vidé à la fermeture.
+  const [toPrint, setToPrint] = useState<BetTicket[]>([]);
   const [notice, setNotice] = useState<Notice | null>(null);
   // Refus du serveur par sélection (paris simples) : affiché sous la sélection restée dans le coupon.
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
@@ -199,6 +202,7 @@ export function BetSlipPanel() {
             return;
           }
           setPlaced([ticket]);
+          setToPrint([ticket]);
           slip.clear();
           slip.setStake('');
         },
@@ -241,6 +245,7 @@ export function BetSlipPanel() {
 
     slip.removeMany(accepted);
     setPlaced(tickets);
+    setToPrint(tickets);
     setRowErrors(errors);
     const refused = Object.keys(errors).length;
     if (refused > 0) {
@@ -290,6 +295,7 @@ export function BetSlipPanel() {
       </div>
 
       <div className="betslip-body" id={bodyId}>
+        {user && toPrint.length > 0 && <TicketPrintDialog tickets={toPrint} player={user} onClose={() => setToPrint([])} />}
         {slip.full && (
           <Alert tone="warning">Coupon complet : {MAX_SELECTIONS} sélections au maximum. Retirez une sélection pour en ajouter une autre.</Alert>
         )}
