@@ -170,6 +170,30 @@ describe('page Borlette', () => {
     expect(await within(history).findByRole('list', { name: '1er lot 00, 2e lot 13, 3e lot 99' })).toBeInTheDocument();
   });
 
+  it('un clic sur un tirage descend jusqu\'à sa fiche ; rien ne bouge à l\'arrivée sur la page', async () => {
+    const scroll = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      backend();
+      renderApp('/borlette');
+
+      const draws = await screen.findByRole('list', { name: 'Tirages' });
+      await screen.findByRole('region', { name: 'Fiche : Florida Midi' });
+      expect(scroll).not.toHaveBeenCalled();
+
+      await userEvent.click(within(draws).getByRole('button', { name: /New York Midi/ }));
+      const slip = await screen.findByRole('region', { name: 'Fiche : New York Midi' });
+      await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+      const target = scroll.mock.contexts[0] as HTMLElement;
+      expect(target).toHaveClass('lottery-slip-area');
+      expect(target).toContainElement(slip);
+      expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it('vente fermée par le serveur : pas de fiche à valider', async () => {
     backend({ games: { status: 200, body: { data: CLOSED } }, me: loggedIn });
     renderApp('/borlette?tirage=NYM');
