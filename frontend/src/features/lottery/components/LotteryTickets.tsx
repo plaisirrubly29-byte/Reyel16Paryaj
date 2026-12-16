@@ -9,6 +9,7 @@ import {
 } from '../api/lottery';
 import { formatResultDate } from '../format';
 import { gameName, lotLabel, playLabel } from '../games';
+import { LotteryReprintButton } from '../print/LotteryReprintButton';
 import { LotteryBalls } from './LotteryBalls';
 
 const STATUS_FILTERS: { value: LotteryTicketStatus | undefined; label: string }[] = [
@@ -134,6 +135,7 @@ export function LotteryTicketCard({ ticket }: { ticket: LotteryTicket }) {
           <dd className={ticket.status === 'won' ? 'ticket-return' : undefined}>{formatMoney(returned)}</dd>
         </div>
       </dl>
+      <LotteryReprintButton ticket={ticket} />
     </li>
   );
 }

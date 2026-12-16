@@ -1,0 +1,39 @@
+/* Fenêtre « Imprimer votre ticket ? » après un pari validé (même allure que le rappel de session). */
+.ticket-print-backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1rem; background: rgba(94, 0, 16, 0.45); }
+.ticket-print { width: min(26rem, 100%); max-height: calc(100vh - 2rem); overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; padding: 1.5rem 1.25rem; text-align: center; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); }
+.ticket-print h2 { margin: 0; font-size: 1.2rem; }
+.ticket-print p { margin: 0; }
+.ticket-print-icon { display: grid; place-items: center; width: 3.2rem; height: 3.2rem; border-radius: 50%; background: #fdf1ef; color: var(--brand); }
+.ticket-print-paper { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 600; }
+.ticket-print-paper select { padding: 0.35rem 0.5rem; border: 1px solid var(--border, #d9d9d9); border-radius: 8px; font: inherit; font-weight: 400; }
+.ticket-print-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; width: 100%; margin-top: 0.3rem; }
+
+/* Sélections du ticket imprimé : une par bloc, séparées par un trait. */
+.pr-picks { margin: 3px 0; padding: 0; list-style: none; }
+.pr-pick { display: flex; flex-direction: column; padding: 2px 0; border-top: 1px dashed #000; }
+.pr-pick:last-child { border-bottom: 1px dashed #000; }
+
+/*
+ * Ticket serré (essai sur terminal Q1 du 15/12) : deux informations par ligne (date · type, date du match · cote,
+ * mise · cote totale), interlignes et marges réduits, texte plus petit sur les rouleaux. Propre au ticket : les reçus
+ * du guichet gardent leur mise en page.
+ */
+.pr-ticket { line-height: 1.2; }
+.pr-ticket .pr-head { gap: 1px; margin: 0 0 3px; }
+.pr-ticket .pr-rows { margin: 2px 0; }
+.pr-ticket .pr-mention { margin: 3px 0; padding: 2px; }
+.pr-ticket .pr-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; margin: 1px 0; }
+.pr-ticket .pr-foot { margin-top: 4px; padding-top: 3px; }
+.pr-ticket .pr-amount { font-size: 1.2em; }
+.pr-58mm .pr-ticket { font-size: 6.8pt; }
+.pr-58mm .pr-ticket .pr-logo { width: 22mm; }
+.pr-58mm .pr-ticket .pr-row { flex-direction: row; gap: 6px; }
+.pr-58mm .pr-ticket .pr-row dd { text-align: right; }
+.pr-80mm .pr-ticket { font-size: 8pt; }
+.pr-80mm .pr-ticket .pr-logo { width: 32mm; }
+
+/* « Réimprimer » dans Mes paris : sous « Rejouer » et « Partager », sur toute la largeur de la carte. */
+.ticket-actions > .ticket-reprint { grid-column: 1 / -1; }
+
+/* Fiche de borlette : gain maximal de chaque ligne, sous la ligne, un peu plus petit. */
+.pr-ticket .pr-gain { font-size: 0.9em; }
