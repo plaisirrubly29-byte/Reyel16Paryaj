@@ -83,7 +83,17 @@ Toute nouvelle route du module se déclare dans l'un des deux groupes de `routes
   requise ou non. Code faux, d'un autre PDV, expiré, payé ou annulé : même réponse (`withdrawal_code_invalid`), raison
   dans le journal. 5 codes faux en 15 min sur une caisse : saisie bloquée 15 min (`withdrawal_codes_locked`, 429) et
   alerte `pos.withdrawal_codes_locked` dans le journal du PDV. Création du retrait, paiement et remise en
-  portefeuille : 1re partie (circuit de Rubly) et 2e partie b.
+  portefeuille : 1re partie (ci-dessous) et 2e partie b.
+- V2-H12, 1re partie (décidée par Benginio le 15/12) : demande du joueur, `PosPlayerWithdrawals`.
+  `GET /payments/point-of-sale/outlets` (PDV ouverts) et `POST /payments/withdrawals/point-of-sale` (`outlet_id`,
+  `amount_minor`) : montant réservé par `PayoutService::reserve()` (mêmes règles que MonCash et NatCash : KYC, un seul
+  retrait en cours, plafond sur 24 h partagé), puis code créé (`PosWithdrawalCodes::issue`), dans une seule transaction.
+  Retrait `provider = pos`, jamais envoyé à un prestataire ; ne dépend que de `PAYMENTS_WITHDRAWALS_ENABLED`, pas de
+  Plop Plop. Sans middleware `idempotent` (il garderait le code en clair dans `idempotency_keys`). Un compte de PDV est
+  refusé deux fois : `EnsurePosAccountScope`, puis le service. Commande `pos:expire-withdrawal-codes` (chaque minute,
+  même module coupé) : code expiré sans paiement → `PayoutService::release()`, montant rendu une fois, `cancelled`.
+  Pour la 2e partie b : `PayoutService::markPaidAtCounter()` (retrait en attente → payé, audit, joueur prévenu) ; le
+  paiement doit vérifier, sous verrou, que le code n'a pas expiré.
 - V2-H20 : journal des opérations au guichet pour le Super Admin, `GET /admin/pos/operations` (`pos.view`, lecture
   seule ; filtres PDV, caisse, caissier, type, référence, dates incluses) : opérations réussies seulement, sans clé
   d'idempotence ni empreinte ; les refus restent dans l'Audit Log. Écrans : `frontend/src/admin/pos/` (section

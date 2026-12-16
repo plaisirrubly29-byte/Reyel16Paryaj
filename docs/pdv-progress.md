@@ -60,7 +60,7 @@ Benginio garde ce qui touche à l'argent, au serveur et aux secrets. **Chacun re
 | Tâche | Raison |
 |---|---|
 | Mise en Production de `develop` (A2 à A7, jour J, PDV pilote) : [plan](ops/mise-en-production-pdv.md) | Accès au serveur, secrets, approbation des déploiements |
-| V2-H12 1re partie (circuit de retrait), puis « Payer le retrait » et V2-H13 | Argent réel |
+| V2-H12 1re partie (circuit de retrait), puis « Payer le retrait » | Argent réel ; V2-H13 (écran du joueur) confiée à Vaillant |
 | Staging séparé | Serveur, coût ; condition de V2-H14 |
 | V2-H14 à V2-H18 (paris, gains, annulations au guichet) | Cœur de l'argent ; relecture par Vaillant |
 | Plop Plop, revendeurs (D-23) | Secrets et argent |
@@ -93,8 +93,8 @@ Benginio garde ce qui touche à l'argent, au serveur et aux secrets. **Chacun re
 | V2-H09 | Sessions de caisse et registre des espèces | H06, H08 | #407 | ✅ Fusionnée |
 | V2-H10 | Règle d'autorisation § 5.1, idempotence, verrous | H07, H09 | #408 | ✅ Fusionnée |
 | V2-H11 | Dépôt au guichet | H10 | #409 | ✅ Fusionnée |
-| V2-H12 | Retrait en point de vente par code (§ 2.4, § 2.5) | H10 | #414, #421, #422, #426 | 🔄 2e partie a fusionnée : codes, lecture au guichet, anti-essais, écran Retrait, levée du blocage par l'Admin PDV, validation au-delà du seuil. **Reste** : 1re partie (circuit de retrait de Rubly, accord attendu), puis 2e partie b (« Payer le retrait ») |
-| V2-H13 | Écran joueur « Retrait en point de vente » | H12, décision avec Rubly | | ⏳ Bloquée (H12 1re partie) |
+| V2-H12 | Retrait en point de vente par code (§ 2.4, § 2.5) | H10 | #414, #421, #422, #426 | 🔄 2e partie a fusionnée : codes, lecture au guichet, anti-essais, écran Retrait, levée du blocage par l'Admin PDV, validation au-delà du seuil. 1re partie (demande du joueur, circuit commun des retraits) : branche `feature/pdv-h12-1-retrait-guichet`. **Reste** : 2e partie b (« Payer le retrait ») |
+| V2-H13 | Écran joueur « Retrait en point de vente » | H12 1re partie | | ⏳ Après la fusion de H12 1re partie ; confiée à **Vaillant** |
 | V2-H14 | Adaptation du module des paris (vente au nom d'un PDV) | H10, accord de Rubly | #416 (note, ouverte) | ⏳ Bloquée : cœur de l'argent, Staging + relecteur externe + accord écrit du propriétaire |
 | V2-H15 | Pari au guichet, QR code | H14 | | ⏳ Bloquée (H14) |
 | V2-H16 | Impression navigateur : 80 mm, POS H10 58 mm, A4 | H15 | #413 | 🔄 1re partie fusionnée (reçu de dépôt, ticket de test) ; tickets de pari après H15 |
@@ -108,7 +108,7 @@ Benginio garde ce qui touche à l'argent, au serveur et aux secrets. **Chacun re
 
 ## À décider avec Rubly
 
-- **V2-H12, 1re partie** : le circuit de retrait (sa proposition). Débloque « Payer le retrait » (H12 2e partie b) et H13.
+- ~~**V2-H12, 1re partie**~~ : décidée par Benginio le 15/12 (Rubly a quitté le projet), voir le journal.
 - **V2-H14** : relire la note de conception #416 ; conditions posées pour le cœur de l'argent (Staging, relecteur externe,
   accord écrit du propriétaire).
 - **Ajouts dans ses fichiers, à valider** : `MfaService::confirmCode()` (#421, ajout seul) ; règle de levée du blocage des
@@ -397,4 +397,12 @@ Plan complet, étape par étape : [ops/mise-en-production-pdv.md](ops/mise-en-pr
   de débit, caractères interdits en XML retirés), #425 (filtres décalés d'une heure au changement d'heure), #426
   (demande devenue sans objet signalée au caissier, refus de l'Admin tracés `pos.admin_action_refused`, champ MFA).
   Toutes fusionnées dans `develop` après une CI verte, par Benginio, Rubly étant indisponible.
+- **15/12** — V2-H12, 1re partie (branche `feature/pdv-h12-1-retrait-guichet`), décidée par Benginio : le joueur
+  demande un retrait en espèces dans un PDV ouvert ; montant réservé par le circuit des retraits de Payments, extrait en
+  `PayoutService::reserve()` sans changer MonCash et NatCash (leurs tests passent tels quels) : KYC, un seul retrait en
+  cours, plafond sur 24 h partagé. Code de 10 chiffres renvoyé une fois, dans la même transaction. Indépendant de Plop
+  Plop (seul `PAYMENTS_WITHDRAWALS_ENABLED` compte). Sans clé d'idempotence (le code resterait en clair en base) : le
+  double envoi est arrêté par « un seul retrait en cours ». Code expiré sans paiement : `pos:expire-withdrawal-codes`
+  rend le montant. Ajouts dans `PayoutService` (fichier de Rubly) : `reserve()`, `markPaidAtCounter()` (pour la
+  2e partie b), `release()`, libellé « Retrait en point de vente ». Écran du joueur : V2-H13 (Vaillant).
 
