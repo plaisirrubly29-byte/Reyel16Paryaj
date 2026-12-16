@@ -403,6 +403,26 @@ Sessions de caisse, en réutilisant l'existant si le projet en a déjà : ouvert
 - Tant qu'un caissier a une session ouverte sur une caisse, on ne peut ni lui retirer cette caisse ni le transférer : la session se ferme d'abord. Le désactiver reste toujours possible.
 - Alertes d'écart : visibles dans les listes de sessions de l'Admin PDV et du Super Admin (filtre « écarts »). Les notifications arriveront avec V2-E04.
 
+### 8.1. Mon compte : mot de passe (décidé le 16/12, V2-H24)
+
+Pour tous les comptes PDV : caissiers et Admins PDV.
+
+- **Changer son mot de passe** depuis « Mon compte », une fois connecté :
+  - ancien mot de passe, puis nouveau mot de passe saisi deux fois, avec les mêmes règles qu'à l'inscription ;
+  - **code MFA exigé** (les comptes PDV ont tous le MFA, § 14.3) ;
+  - les autres connexions du compte sont fermées ; celle en cours reste ouverte ;
+  - un e-mail « votre mot de passe a été changé » est envoyé, et le changement est enregistré dans l'Audit Log (jamais
+    le mot de passe lui-même) ;
+  - nombre d'essais limité : un mauvais ancien mot de passe ou un mauvais code MFA est compté et tracé.
+- **Mot de passe oublié** : lien sur la page « Connexion caisse », qui utilise le circuit existant du projet (lien par
+  e-mail, durée de validité limitée). La réponse est la même que l'adresse existe ou non.
+- **Demander un nouveau mot de passe** quand le caissier n'a plus accès à son e-mail : il prévient son Admin PDV, et
+  seul le **Super Admin** lui renvoie un lien depuis la fiche du compte, avec un motif (Audit Log).
+  - **Personne ne voit ni ne choisit le mot de passe d'un autre**, pas même le Super Admin.
+  - L'Admin PDV ne renvoie pas de lien : seul le Super Admin gère les comptes (§ 1.2).
+  - Un lien renvoyé ne change rien au MFA (§ 14.3 : téléphone perdu, autre procédure).
+- La session de caisse (fonds, espèces) n'est pas touchée par un changement de mot de passe.
+
 ---
 
 ## 9. Statistiques
