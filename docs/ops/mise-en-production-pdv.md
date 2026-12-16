@@ -119,7 +119,7 @@ On ne lance jamais `migrate:rollback` en Production : les tables vides du PDV ne
 | C1 | `POS_CODE_KEY` : 64 caractères aléatoires (`openssl rand -hex 32`), écrite dans le `.env` de Production (`chmod 600`) et dans le gestionnaire de mots de passe du propriétaire ; **jamais dans Git ni dans une conversation** |
 | C2 | Sauvegarde (B2), puis `PDV_ENABLED=true` et recréation de `backend`, `queue`, `scheduler` (aucune migration, § 2.7) |
 | C3 | Super Admin : paramètres PDV **prudents** (validation de **tout** retrait par l'Admin PDV, tolérance d'écart 0, délai d'inactivité 15 min) |
-| C4 | Création d'un seul PDV pilote : Admin PDV, un ou deux caissiers (premier mot de passe par lien e-mail, MFA activé), une caisse, profil d'impression ; test d'impression sur le vrai appareil |
+| C4 | Création d'un seul PDV pilote, **le Siège** (D-22 PV-15) : aucun plafond de retrait propre, fonds de caisse prévu pour les gros paiements ; Admin PDV, un ou deux caissiers (premier mot de passe par lien e-mail, MFA activé), une caisse, profil d'impression ; test d'impression sur le vrai appareil |
 | C5 | Première journée accompagnée : ouverture de session, quelques dépôts réels de petits montants, fermeture ; contrôle des écarts et des alertes |
 | C6 | Chaque jour pendant 2 semaines : rapprochement de la caisse (fonds + dépôts = espèces comptées), alertes, journal d'audit |
 | C7 | Arrêt d'urgence à tout moment : blocage de la caisse ou de l'opération, suspension du PDV, ou `PDV_ENABLED=false` |
@@ -136,7 +136,7 @@ alertes. Ce qui ne fonctionnera pas encore : **paiement d'un retrait** (« Payer
 |---|---|---|
 | `NOTIFICATIONS_EMAIL` au déploiement | | |
 | Date et heure du déploiement (A7) | | |
-| Date d'allumage du PDV pilote et PDV choisi | | |
+| Date d'allumage du PDV pilote et PDV choisi | PDV choisi : **le Siège** (D-22 PV-15) ; date à fixer | 16/12 |
 
 ---
 

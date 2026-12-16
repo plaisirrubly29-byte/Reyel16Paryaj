@@ -122,6 +122,8 @@ Benginio garde ce qui touche à l'argent, au serveur et aux secrets. **Chacun re
 
 ## Reporté (décidé par Benginio)
 
+- Borlette au guichet (questions B1 à B9 du 08/12) : après V2-H14 et l'avis juridique C2 (l'avis AGJ-3 couvre-t-il la
+  borlette ?), décision du propriétaire.
 - Bouton « Expliquer cet écart » dans les alertes (option A recommandée : Admin de ce PDV, ligne de journal, sans
   migration).
 - Alertes plus réactives pour l'Admin PDV : relecture toutes les 15 s, compteur dans l'en-tête et le titre de l'onglet ;
@@ -397,4 +399,6 @@ Plan complet, étape par étape : [ops/mise-en-production-pdv.md](ops/mise-en-pr
   de débit, caractères interdits en XML retirés), #425 (filtres décalés d'une heure au changement d'heure), #426
   (demande devenue sans objet signalée au caissier, refus de l'Admin tracés `pos.admin_action_refused`, champ MFA).
   Toutes fusionnées dans `develop` après une CI verte, par Benginio, Rubly étant indisponible.
-
+- **16/12** — PDV Siège décidé par Benginio (D-22 PV-12 à PV-17, spec § 3.1) : PDV ordinaire tenu par un caissier à
+  part, jamais le Super Admin ; PDV pilote ; dépôts, retraits et lieu des gros retraits (aucun plafond propre) ; un code
+  n'est payé que dans le PDV choisi. Borlette au guichet reportée (V2-H14, avis juridique).
