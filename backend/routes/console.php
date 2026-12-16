@@ -102,6 +102,12 @@ Schedule::command('payments:payouts')
     ->withoutOverlapping()
     ->onOneServer();
 
+// Retraits en point de vente dont le code a expiré sans être payé (V2-H12) : montant rendu ; même si le module est coupé.
+Schedule::command('pos:expire-withdrawal-codes')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // Cotes fixées à la main arrivées à leur date limite ou au début du match : retour à la cote calculée (V2-D03, D-18).
 Schedule::command('odds:expire-overrides')
     ->everyMinute()

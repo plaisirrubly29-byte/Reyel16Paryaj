@@ -12,6 +12,7 @@ use App\Modules\PointOfSale\Http\Controllers\PosCashSessionController;
 use App\Modules\PointOfSale\Http\Controllers\PosDepositController;
 use App\Modules\PointOfSale\Http\Controllers\PosOperationController;
 use App\Modules\PointOfSale\Http\Controllers\PosOutletController;
+use App\Modules\PointOfSale\Http\Controllers\PosPlayerWithdrawalController;
 use App\Modules\PointOfSale\Http\Controllers\PosRegisterController;
 use App\Modules\PointOfSale\Http\Controllers\PosSettingsController;
 use App\Modules\PointOfSale\Http\Controllers\PosStatisticsController;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\Route;
 /*
 | Module : PointOfSale (points de vente, D-22, phase V2-H)
 | Routes chargées par routes/api.php sous le préfixe /api/v1. 404 tant que PDV_ENABLED=false.
-| Toute route du module se déclare dans l'un de ces deux groupes, jamais en dehors : l'interrupteur passe en premier.
+| Toute route du module se déclare dans l'un de ces trois groupes, jamais en dehors : l'interrupteur passe en premier.
 */
 
 // Super Admin : PDV, Admin PDV, caissiers, blocages, paramètres (permissions pos.*, lignes de la matrice).
@@ -136,4 +137,12 @@ Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active', 'mfa', Ens
             Route::post('/sessions/{session}/force-close', [PosCashSessionController::class, 'forceClose'])->middleware(['throttle:pos-operations', 'idempotent']);
         });
     });
+});
+
+// Joueur : retrait en point de vente (V2-H12, 1re partie). Comptes des PDV refusés par EnsurePosAccountScope (403),
+// admins par PayoutService::reserve (not_a_player). Pas de « mfa » : comme les retraits MonCash et NatCash du joueur.
+// Pas de middleware « idempotent » sur la demande : il garderait en base la réponse, donc le code en clair.
+Route::middleware([EnsurePosEnabled::class, 'auth:sanctum', 'active'])->prefix('payments')->group(function () {
+    Route::get('/point-of-sale/outlets', [PosPlayerWithdrawalController::class, 'outlets']);
+    Route::post('/withdrawals/point-of-sale', [PosPlayerWithdrawalController::class, 'store'])->middleware('throttle:payments-withdrawal');
 });

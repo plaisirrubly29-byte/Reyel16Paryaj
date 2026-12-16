@@ -3463,6 +3463,103 @@ paths:
           description: "`withdrawal_not_cancellable` : déjà envoyé au prestataire, versé, refusé ou annulé"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "428": { description: En-tête Idempotency-Key manquant, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /payments/point-of-sale/outlets:
+    get:
+      tags: [Payments]
+      summary: Points de vente où retirer en espèces (ouverts seulement)
+      description: |
+        Retrait en point de vente (V2-H12, 1re partie) : PDV au statut `active`, triés par nom, sans donnée interne.
+        404 tant que le module PDV est coupé (`PDV_ENABLED=false`). Compte de PDV : 403 `pos_account_scope`.
+      x-task: V2-H12
+      security: [{ sessionCookie: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, code, name, address]
+                      properties:
+                        id: { type: string, example: "1" }
+                        code: { type: string, example: PDV-0001 }
+                        name: { type: string, example: Delmas }
+                        address: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /payments/withdrawals/point-of-sale:
+    post:
+      tags: [Payments]
+      summary: Demander un retrait en espèces dans un point de vente (code renvoyé une seule fois)
+      description: |
+        Retrait en point de vente (V2-H12, 1re partie, décidée le 15/12). Mêmes règles que `POST /payments/withdrawals`,
+        par le même circuit (`PayoutService::reserve`) : compte joueur, KYC validé, un seul retrait en cours (tous moyens
+        confondus), plafond sur 24 heures partagé avec MonCash et NatCash, montant **réservé tout de suite** (écriture
+        `withdrawal`), audit `withdrawal.requested`. Puis un code de 10 chiffres est créé pour le PDV choisi ; seule son
+        empreinte HMAC est gardée. Le tout dans une seule transaction : sans code, rien n'est réservé.
+
+        Dépend seulement de `PAYMENTS_WITHDRAWALS_ENABLED` et du module PDV, **pas** de Plop Plop : un retrait `pos`
+        n'est jamais envoyé à un prestataire. Annulation : `POST /payments/withdrawals/{reference}/cancel` (le code devient
+        inutilisable). Code non payé à son expiration (`expires_at`, paramètre PDV `withdrawal_code_ttl_hours`) : retrait
+        libéré par `pos:expire-withdrawal-codes` (chaque minute), montant rendu une seule fois (`reversal`), statut
+        `cancelled`, audit `withdrawal.cancelled`.
+
+        **Sans Idempotency-Key** : la table d'idempotence garde le corps de la réponse, donc le code en clair. Un double
+        envoi reçoit `withdrawal_already_pending` ; réponse perdue : annuler le retrait et en demander un autre. Réponse
+        `Cache-Control: no-store`. 5 demandes par minute (limite des retraits).
+      x-task: V2-H12
+      security: [{ sessionCookie: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outlet_id, amount_minor]
+              properties:
+                outlet_id: { type: integer, example: 1, description: "PDV ouvert (GET /payments/point-of-sale/outlets)" }
+                amount_minor: { type: integer, example: 250000, description: "Entier ; bornes des retraits (GET /payments/methods, withdrawal)" }
+      responses:
+        "201":
+          description: Retrait demandé (status requested), montant réservé, code à montrer au joueur
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    required: [withdrawal, code, expires_at, outlet]
+                    properties:
+                      withdrawal: { $ref: "#/components/schemas/Withdrawal" }
+                      code: { type: string, example: "123 456 7890", description: "Montré une seule fois, jamais renvoyé ensuite" }
+                      expires_at: { type: string, format: date-time }
+                      outlet:
+                        type: object
+                        properties:
+                          id: { type: string }
+                          code: { type: string }
+                          name: { type: string }
+                          address: { type: [string, "null"] }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { description: "`pos_account_scope` : compte de point de vente", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`withdrawal_already_pending` (details.reference) ; `outlet_not_active` : PDV inconnu ou fermé"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "422":
+          description: |
+            validation_failed ; not_a_player ; kyc_required ; payment_provider_unavailable (retraits coupés) ;
+            insufficient_funds ; withdrawal_daily_limit_exceeded (details.limit_minor, remaining_minor) ; currency_not_supported
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "423": { description: "`wallet_frozen` : portefeuille gelé", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { description: "`withdrawal_codes_unavailable` : clé des codes absente (POS_CODE_KEY)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /payments/webhooks/{provider}:
     post:
       tags: [Payments]
