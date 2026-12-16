@@ -1,6 +1,6 @@
 /*
  * Feuilles imprimées du guichet (V2-H16) : reçus et ticket de test, en A4, 80 mm ou 58 mm. Noir sur blanc uniquement
- * (papier thermique) ; le format de page (@page, hauteur mesurée) est posé au moment de l'impression par printWithPage().
+ * (papier thermique) ; le format de page (@page, hauteur mesurée) est posé au moment de l'impression par preparePrint().
  */
 
 .pr-doc {
@@ -41,11 +41,32 @@
 .pr-80mm .pr-ruler { font-size: 6.6pt; }
 .pr-58mm .pr-ruler { font-size: 6.3pt; }
 
-/* Conteneur d'impression : invisible à l'écran, seul visible sur le papier. */
-.pos-print-root { display: none; }
+/*
+ * Écran d'impression : la feuille seule, en plein écran, avec « Imprimer à nouveau » et « Terminé » dessous. Sur le
+ * papier, seule la feuille sort : le reste de la page et la barre de boutons sont masqués.
+ */
+.pos-print-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: #fff;
+}
+.pos-print-sheet { max-width: 100%; outline: 1px dashed #bbb; }
+.pos-print-toolbar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; max-width: 26rem; text-align: center; }
+.pos-print-toolbar p { flex-basis: 100%; margin: 0; }
 
 @media print {
   body.pos-printing > *:not(.pos-print-root) { display: none !important; }
-  body.pos-printing .pos-print-root { display: block; }
-  body.pos-printing { margin: 0; background: #fff; }
+  body.pos-printing .pos-print-root { position: static; display: block; overflow: visible; padding: 0; background: #fff; }
+  body.pos-printing .pos-print-sheet { outline: none; }
+  body.pos-printing .pos-print-toolbar { display: none !important; }
+  /* index.css donne au body une hauteur minimale d'un écran (100vh) : sur le papier, elle ajoutait une page blanche. */
+  html:has(body.pos-printing), body.pos-printing { height: auto; min-height: 0 !important; margin: 0; background: #fff; }
+  body.pos-printing .pos-print-root { break-after: avoid; page-break-after: avoid; }
 }

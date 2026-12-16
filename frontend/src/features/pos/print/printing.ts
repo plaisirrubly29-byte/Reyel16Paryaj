@@ -44,19 +44,18 @@ const PX_PER_MM = 96 / 25.4;
 export function pageRule(format: PaperFormat, contentHeightPx?: number): string {
   if (format === 'a4') return '@page { size: A4 portrait; margin: 12mm; }';
 
-  const heightMm = contentHeightPx && contentHeightPx > 0 ? Math.ceil(contentHeightPx / PX_PER_MM) + ROLL_FEED_MM : ROLL_FALLBACK_MM;
-  return `@page { size: ${ROLL_WIDTH_MM[format]}mm ${heightMm}mm; margin: 0; }`;
+  return `@page { size: ${ROLL_WIDTH_MM[format]}mm ${rollHeightMm(contentHeightPx)}mm; margin: 0; }`;
 }
 
-/** Hauteur réelle de la feuille, mesurée hors de l'écran (le conteneur d'impression est masqué à l'écran). */
-function measureHeightPx(): number {
-  const root = document.querySelector<HTMLElement>('.pos-print-root');
-  if (!root) return 0;
+/** Hauteur de la page d'un rouleau : le ticket mesuré plus le passage de la lame, ou la hauteur de secours. */
+function rollHeightMm(contentHeightPx?: number): number {
+  return contentHeightPx && contentHeightPx > 0 ? Math.ceil(contentHeightPx / PX_PER_MM) + ROLL_FEED_MM : ROLL_FALLBACK_MM;
+}
 
-  root.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;visibility:hidden';
-  const height = root.getBoundingClientRect().height;
-  root.style.cssText = '';
-  return height;
+/** Hauteur réelle de la feuille, mesurée sur l'écran d'impression (la feuille y est affichée seule). */
+function measureHeightPx(): number {
+  const sheet = document.querySelector<HTMLElement>('.pos-print-sheet');
+  return sheet ? sheet.getBoundingClientRect().height : 0;
 }
 
 /** Date et heure d'Haïti (référence des opérations, § 8), quel que soit le fuseau de l'appareil. */
@@ -75,20 +74,38 @@ export function imagesReady(root: ParentNode): Promise<unknown> {
   return Promise.race([Promise.all(pending), new Promise((resolve) => setTimeout(resolve, 3000))]);
 }
 
-/** Lance l'impression du navigateur : seule la feuille du guichet est visible, au format de page du papier. */
-export function printWithPage(format: PaperFormat): void {
+/**
+ * Prépare la page pour l'impression : format du papier (@page) et seule la feuille visible sur le papier. Renvoie le
+ * nettoyage, à appeler quand l'écran d'impression se ferme (jamais sur une minuterie : voir printNow).
+ */
+export function preparePrint(format: PaperFormat): () => void {
   const style = document.createElement('style');
-  style.textContent = pageRule(format, format === 'a4' ? undefined : measureHeightPx());
+  const heightPx = format === 'a4' ? undefined : measureHeightPx();
+  style.textContent = pageRule(format, heightPx);
+  // Rouleau : la feuille ne dépasse jamais la page, sinon le terminal sort une 2e page blanche (essai Q1 du 15/12).
+  if (format !== 'a4') {
+    style.textContent += ` @media print { body.pos-printing .pos-print-root { height: ${rollHeightMm(heightPx)}mm; overflow: hidden; } }`;
+  }
   document.head.appendChild(style);
   document.body.classList.add('pos-printing');
 
-  const cleanup = () => {
+  return () => {
     document.body.classList.remove('pos-printing');
     style.remove();
-    window.removeEventListener('afterprint', cleanup);
   };
-  window.addEventListener('afterprint', cleanup);
+}
+
+/** Au-delà de ce délai, window.print() a attendu la fin de l'impression (ordinateur). */
+const BLOCKING_PRINT_MS = 500;
+
+/**
+ * Ouvre l'impression du navigateur. Renvoie true si l'impression est terminée au retour (ordinateur : window.print()
+ * attend la fermeture de la boîte), false sinon (Android, iPhone : la page est préparée plus tard). Dans ce second cas,
+ * la feuille doit rester à l'écran : la retirer après une seconde faisait imprimer la page derrière (essai sur
+ * terminal Android Q1 du 15/12 : la fenêtre « Pari validé » sortait à la place du ticket).
+ */
+export function printNow(): boolean {
+  const start = Date.now();
   window.print();
-  // window.print() rend la main une fois la boîte d'impression fermée (ou tout de suite selon le navigateur).
-  setTimeout(cleanup, 1000);
+  return Date.now() - start >= BLOCKING_PRINT_MS;
 }

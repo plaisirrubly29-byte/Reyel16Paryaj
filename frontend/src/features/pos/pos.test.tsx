@@ -257,8 +257,10 @@ describe('dépôt au guichet', () => {
     // 14:00 UTC = 09:00 à Port-au-Prince (UTC−5 en décembre).
     expect(printed!.text).toMatch(/05\/12\/2026\D+09:00/);
     expect(printed!.text.toLowerCase()).not.toContain('solde');
-    // Après l'impression, la feuille disparaît de la page.
+    // Écran d'impression commun (main, 0b5adff) : la feuille reste à l'écran jusqu'à « Terminé », puis disparaît.
+    await userEvent.click(await screen.findByRole('button', { name: 'Terminé' }));
     await waitFor(() => expect(document.querySelector('.pos-print-root')).toBeNull());
+    expect(document.body.classList.contains('pos-printing')).toBe(false);
     print.mockRestore();
   });
 

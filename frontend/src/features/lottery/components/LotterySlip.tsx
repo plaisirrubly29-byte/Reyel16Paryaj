@@ -15,6 +15,7 @@ import { drawDate, formatCountdown, formatDrawMoment, formatResultDate, salesClo
 import {
   gameHelp, gameName, lotLabel, optionLabel, playLabel, possibleWins, randomNumber, validatePlay, type DraftPlay,
 } from '../games';
+import { LotteryPrintDialog } from '../print/LotteryPrintDialog';
 
 type Props = { draw: LotteryDraw; sales: LotterySales };
 
@@ -128,6 +129,7 @@ export function LotterySlip({ draw, sales }: Props) {
   /** Date choisie par le joueur après un « tirage fermé » ; sinon la prochaine occurrence du tirage. */
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [ticket, setTicket] = useState<LotteryTicket | null>(null);
+  const [toPrint, setToPrint] = useState<LotteryTicket | null>(null);
 
   const currency = game?.min_stake.currency ?? 'HTG';
   const nextDate = draw.next_draw_at ? drawDate(draw.next_draw_at, draw.timezone) : null;
@@ -207,6 +209,7 @@ export function LotterySlip({ draw, sales }: Props) {
       {
         onSuccess: (accepted) => {
           setTicket(accepted);
+          setToPrint(accepted);
           setPlays([]);
           setChosenDate(null);
           setConfirming(false);
@@ -303,6 +306,7 @@ export function LotterySlip({ draw, sales }: Props) {
       </form>
 
       {ticket && <Receipt ticket={ticket} />}
+      {user && toPrint && <LotteryPrintDialog ticket={toPrint} player={user} onClose={() => setToPrint(null)} />}
 
       {plays.length === 0 ? (
         !ticket && <p className="lottery-empty">Votre fiche est vide : ajoutez une boule.</p>
