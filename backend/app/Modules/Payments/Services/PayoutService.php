@@ -35,6 +35,9 @@ use Throwable;
  */
 class PayoutService
 {
+    /** Méthode (metadata.method) et prestataire (provider) d'un retrait en point de vente, payé en espèces (V2-H12). */
+    public const COUNTER_METHOD = 'pos';
+
     private const LAST_PAYOUT_KEY = 'payments:payout:last-at';
 
     /** Un retrait « processing » est vérifié chez le prestataire après ce délai. */
@@ -73,6 +76,23 @@ class PayoutService
             throw new ApiException('payment_provider_unavailable', __('Les retraits ne sont pas disponibles pour le moment.'), 422);
         }
 
+        return $this->reserve($user, $provider->name(), $amount, $method, self::methodLabel($method), ['recipient' => $recipient]);
+    }
+
+    /**
+     * Réserve un retrait pour le joueur : contrôles communs à tous les retraits (joueur, KYC, un seul retrait en cours,
+     * plafond sur 24 heures), montant débité au ledger, retrait « pending » audité. Utilisé par request() (prestataire)
+     * et par le retrait en point de vente (V2-H12, provider « pos »), pour que les règles restent les mêmes partout.
+     * L'appelant vérifie avant que ce mode de retrait est ouvert.
+     *
+     * @param  string  $label  libellé de l'écriture au ledger
+     * @param  array<string, mixed>  $metadata  ajouté à ['method' => $method]
+     *
+     * @throws ApiException not_a_player | kyc_required | withdrawal_already_pending | withdrawal_daily_limit_exceeded
+     *                      | insufficient_funds | wallet_frozen
+     */
+    public function reserve(User $user, string $providerName, Money $amount, string $method, string $label, array $metadata = []): PaymentTransaction
+    {
         if ($user->isAdmin()) {
             throw new ApiException('not_a_player', __('Seul un joueur peut retirer.'), 422);
         }
@@ -82,7 +102,7 @@ class PayoutService
             $this->kyc->assertCanWithdraw($user);
         }
 
-        return DB::transaction(function () use ($user, $amount, $method, $recipient, $provider) {
+        return DB::transaction(function () use ($user, $providerName, $amount, $method, $label, $metadata) {
             // Verrou sur le joueur : ses demandes simultanées passent une par une.
             User::whereKey($user->id)->lockForUpdate()->first();
 
@@ -109,13 +129,13 @@ class PayoutService
 
             $transaction = PaymentTransaction::create([
                 'user_id' => $user->id,
-                'provider' => $provider->name(),
+                'provider' => $providerName,
                 'direction' => PaymentDirection::Payout,
                 'status' => PaymentStatus::Pending,
                 'amount_minor' => $amount->minor,
                 'currency' => $amount->currency,
                 'reference' => 'pay_'.Str::lower((string) Str::ulid()),
-                'metadata' => ['method' => $method, 'recipient' => $recipient],
+                'metadata' => ['method' => $method] + $metadata,
             ]);
 
             // Montant réservé tout de suite : refusé si le solde ne suffit pas (la transaction est alors annulée).
@@ -124,7 +144,7 @@ class PayoutService
                 $amount,
                 "payout:{$transaction->reference}",
                 (string) $transaction->id,
-                self::methodLabel($method),
+                $label,
             );
             $transaction->forceFill(['ledger_entry_id' => $entry->id])->save();
 
@@ -169,6 +189,65 @@ class PayoutService
             );
 
             return $transaction;
+        });
+    }
+
+    /**
+     * Retrait en point de vente payé en espèces au guichet (V2-H12, 2e partie b) : « pending » → « succeeded », audité,
+     * joueur prévenu. Le montant a déjà été débité à la demande (reserve). Appelée dans la transaction du paiement.
+     *
+     * @param  array<string, mixed>  $metadata  ajouté aux métadonnées du retrait (PDV, caisse, opération)
+     *
+     * @throws ApiException withdrawal_not_payable si le retrait n'est plus en attente (annulé, expiré, déjà payé)
+     */
+    public function markPaidAtCounter(PaymentTransaction $transaction, array $metadata): PaymentTransaction
+    {
+        return DB::transaction(function () use ($transaction, $metadata) {
+            $locked = PaymentTransaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
+            if ($locked->direction !== PaymentDirection::Payout || $locked->status !== PaymentStatus::Pending) {
+                throw new ApiException('withdrawal_not_payable', __('Ce retrait n\'est plus en attente.'), 409, ['status' => $locked->status->value]);
+            }
+
+            $locked->forceFill([
+                'status' => PaymentStatus::Succeeded,
+                'completed_at' => now(),
+                'metadata' => array_merge($locked->metadata ?? [], $metadata),
+            ])->save();
+
+            $this->audit->record(AuditAction::WithdrawalPaid, $locked,
+                before: ['status' => 'requested'],
+                after: ['status' => 'paid', 'amount_minor' => $locked->amount_minor],
+                reason: 'Payé en espèces au point de vente',
+                metadata: ['user_id' => $locked->user_id, 'provider' => $locked->provider],
+            );
+            $this->notifier->withdrawalPaid($locked->user, $locked->reference, $locked->amount_minor, $locked->currency);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Libère un retrait encore en attente qui ne sera pas versé (ex. code de retrait en point de vente expiré) : montant
+     * rendu une seule fois, retrait « cancelled », audité. Renvoie false s'il n'était plus en attente (rien à faire).
+     */
+    public function release(PaymentTransaction $transaction, string $reason): bool
+    {
+        return DB::transaction(function () use ($transaction, $reason) {
+            $locked = PaymentTransaction::whereKey($transaction->id)->lockForUpdate()->firstOrFail();
+            if ($locked->direction !== PaymentDirection::Payout || $locked->status !== PaymentStatus::Pending) {
+                return false;
+            }
+
+            $this->refund($locked, 'withdrawal_released');
+            $locked->forceFill(['status' => PaymentStatus::Cancelled, 'completed_at' => now()])->save();
+
+            $this->audit->record(AuditAction::WithdrawalCancelled, $locked,
+                before: ['status' => 'requested'], after: ['status' => 'cancelled'],
+                reason: $reason,
+                metadata: ['user_id' => $locked->user_id, 'provider' => $locked->provider],
+            );
+
+            return true;
         });
     }
 
@@ -376,6 +455,11 @@ class PayoutService
 
     public static function methodLabel(string $method): string
     {
+        // Retrait en point de vente (V2-H12) : hors de la liste des méthodes, pour ne jamais être proposé au prestataire.
+        if ($method === self::COUNTER_METHOD) {
+            return __('Retrait en point de vente');
+        }
+
         return (string) (config("payments.withdrawals.methods.{$method}") ?? $method);
     }
 }
