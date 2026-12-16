@@ -66,5 +66,7 @@
   body.pos-printing .pos-print-root { position: static; display: block; overflow: visible; padding: 0; background: #fff; }
   body.pos-printing .pos-print-sheet { outline: none; }
   body.pos-printing .pos-print-toolbar { display: none !important; }
-  body.pos-printing { margin: 0; background: #fff; }
+  /* index.css donne au body une hauteur minimale d'un écran (100vh) : sur le papier, elle ajoutait une page blanche. */
+  html:has(body.pos-printing), body.pos-printing { height: auto; min-height: 0 !important; margin: 0; background: #fff; }
+  body.pos-printing .pos-print-root { break-after: avoid; page-break-after: avoid; }
 }

@@ -44,8 +44,12 @@ const PX_PER_MM = 96 / 25.4;
 export function pageRule(format: PaperFormat, contentHeightPx?: number): string {
   if (format === 'a4') return '@page { size: A4 portrait; margin: 12mm; }';
 
-  const heightMm = contentHeightPx && contentHeightPx > 0 ? Math.ceil(contentHeightPx / PX_PER_MM) + ROLL_FEED_MM : ROLL_FALLBACK_MM;
-  return `@page { size: ${ROLL_WIDTH_MM[format]}mm ${heightMm}mm; margin: 0; }`;
+  return `@page { size: ${ROLL_WIDTH_MM[format]}mm ${rollHeightMm(contentHeightPx)}mm; margin: 0; }`;
+}
+
+/** Hauteur de la page d'un rouleau : le ticket mesuré plus le passage de la lame, ou la hauteur de secours. */
+function rollHeightMm(contentHeightPx?: number): number {
+  return contentHeightPx && contentHeightPx > 0 ? Math.ceil(contentHeightPx / PX_PER_MM) + ROLL_FEED_MM : ROLL_FALLBACK_MM;
 }
 
 /** Hauteur réelle de la feuille, mesurée sur l'écran d'impression (la feuille y est affichée seule). */
@@ -76,7 +80,12 @@ export function imagesReady(root: ParentNode): Promise<unknown> {
  */
 export function preparePrint(format: PaperFormat): () => void {
   const style = document.createElement('style');
-  style.textContent = pageRule(format, format === 'a4' ? undefined : measureHeightPx());
+  const heightPx = format === 'a4' ? undefined : measureHeightPx();
+  style.textContent = pageRule(format, heightPx);
+  // Rouleau : la feuille ne dépasse jamais la page, sinon le terminal sort une 2e page blanche (essai Q1 du 15/12).
+  if (format !== 'a4') {
+    style.textContent += ` @media print { body.pos-printing .pos-print-root { height: ${rollHeightMm(heightPx)}mm; overflow: hidden; } }`;
+  }
   document.head.appendChild(style);
   document.body.classList.add('pos-printing');
 
