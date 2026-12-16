@@ -34,3 +34,6 @@
 
 /* « Réimprimer » dans Mes paris : sous « Rejouer » et « Partager », sur toute la largeur de la carte. */
 .ticket-actions > .ticket-reprint { grid-column: 1 / -1; }
+
+/* Fiche de borlette : gain maximal de chaque ligne, sous la ligne, un peu plus petit. */
+.pr-ticket .pr-gain { font-size: 0.9em; }
