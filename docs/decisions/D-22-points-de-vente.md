@@ -55,6 +55,12 @@ l'option C et autorise les options B et C pour les points de vente**, dans les c
 | PV-9 | Clients au comptoir | Avec compte (dépôt, retrait, pari, gains) **et** ticket au porteur sans compte (pari et gains seulement, mise plafonnée). | ✅ Retenu |
 | PV-10 | Répartition backend / frontend | **Benginio réalise tout le module, backend et frontend** (développeur full stack), comme demandé par Rubly. Contrairement à D-13, où le frontend revient à Rubly. | ✅ Retenu |
 | PV-11 | Identifiants des tâches | Une phase dédiée au module, **P10-01, P10-02…**, attribuée à Benginio. Si la convention du document de répartition utilise un autre format, on garde le même découpage avec ce format. | ✅ Retenu |
+| PV-12 | PDV Siège | Le Siège est un **PDV ordinaire** : créé inactif par le Super Admin, avec son Admin PDV, ses caisses et ses caissiers, puis activé une fois prêt (PV-3). Aucun code particulier : contrôles du guichet, audit, blocages et sessions de caisse s'appliquent. *(Décidé par Benginio le 16/12, S1.)* | ✅ Retenu |
+| PV-13 | Qui vend au Siège | Un **compte caissier à part**, tenu par **une autre personne** que le Super Admin, pour éviter le conflit d'intérêts (corriger un résultat et vendre). *(16/12, S2.)* | ✅ Retenu |
+| PV-14 | Le Super Admin au guichet | **Jamais.** Les comptes PDV sont séparés des comptes admin (PV-5) ; le Super Admin supervise : opérations, écarts, blocages, audit. *(16/12, S3.)* | ✅ Retenu |
+| PV-15 | PDV pilote | Le **Siège** est le PDV pilote de l'allumage du module (phase C du plan `docs/ops/mise-en-production-pdv.md`). *(16/12, S4.)* | ✅ Retenu |
+| PV-16 | Rôle du Siège | Dépôts et retraits, et **lieu des gros retraits** : aucun plafond de retrait propre au Siège (seul le plafond général s'applique), fonds de caisse prévu pour les gros paiements, validation de l'Admin du Siège au-delà du seuil. Les autres PDV peuvent recevoir un plafond plus bas ; au-delà, le joueur choisit le Siège. *(16/12, S5.)* | ✅ Retenu |
+| PV-17 | Code de retrait payé dans un autre PDV | **Non.** Un code ne vaut que dans le PDV choisi par le joueur (spec § 2.5). Pour aller au Siège, le joueur annule son retrait depuis son compte (montant rendu tout de suite) et en demande un nouveau pour le Siège. *(16/12, S6.)* | ✅ Retenu |
 
 ## 5. Avis juridiques
 

@@ -183,6 +183,22 @@ Statuts : **actif**, **suspendu**, **fermé** (à aligner sur les conventions ex
 
 Chaque PDV a un identifiant unique et des relations claires avec ses caisses, ses utilisateurs et ses transactions.
 
+### 3.1. PDV Siège (décidé le 16/12, D-22 PV-12 à PV-17)
+
+- Le Siège est un **PDV ordinaire**, créé inactif puis activé par le Super Admin. Aucun code particulier.
+- Il est tenu par un **caissier à part**, autre personne que le Super Admin. Le compte Super Admin ne vend jamais.
+- Il fait les **dépôts et les retraits**, et c'est le **lieu des gros retraits** :
+  - aucun plafond de retrait propre au Siège : seul le plafond général des retraits s'applique ;
+  - les autres PDV peuvent recevoir un plafond plus bas (limites de retrait par PDV, fixées par le Super Admin) ;
+    au-delà, la demande du joueur est refusée **avant toute réservation**, et il choisit le Siège ;
+  - fonds de caisse prévu pour les gros paiements : la caisse refuse un paiement si ses espèces ne suffisent pas ;
+  - validation de l'Admin du Siège au-delà du seuil, pièce d'identité vérifiée, comme partout (§ 2.4, § 2.5).
+- Un code de retrait n'est **payé que dans le PDV choisi** par le joueur, même au Siège. Pour changer de PDV, le joueur
+  annule son retrait depuis son compte (montant rendu tout de suite) et en demande un nouveau.
+- Le Siège est le **PDV pilote** de l'allumage du module en Production.
+- Paris sportifs et borlette au Siège : pas avant V2-H14 (adaptation des modules de paris et de borlette) et, pour la
+  borlette, l'avis juridique demandé au propriétaire.
+
 ---
 
 ## 4. Caisses (Admin PDV)
