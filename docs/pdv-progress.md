@@ -105,6 +105,7 @@ Benginio garde ce qui touche à l'argent, au serveur et aux secrets. **Chacun re
 | V2-H21 | Écrans Admin PDV | H06, H19 | #412, #418, #421, #422, #426 | 🔄 Fusionnée sans les paris : caisses, caissiers, sessions, opérations, audit, alertes, statistiques, levée du blocage, validation des retraits |
 | V2-H22 | Écrans Caissier (ordinateur et POS H10) | H11, H12, H15 à H18 | #410, #414, #415 | 🔄 Session, dépôt, écran Retrait (sans paiement), déconnexion après inactivité (§ 14.3). **Reste** : paiement du retrait, pari, paiement des gains, annulation |
 | V2-H23 | Revue de sécurité finale, tests de bout en bout, documentation | Toutes | #415 (passe § 14) | ⏳ Faisable en partie maintenant : parcours caissier de bout en bout (Playwright, **Vaillant**), documentation d'exploitation |
+| V2-H24 | Mon compte : changer son mot de passe, mot de passe oublié, nouveau lien envoyé par le Super Admin ([spec § 8.1](pdv-spec.md)) | H03 | | ⏳ À faire : serveur par Benginio (touche IdentityAccess), écran « Mon compte » par **Vaillant** |
 
 ## À décider avec Rubly
 
@@ -397,4 +398,6 @@ Plan complet, étape par étape : [ops/mise-en-production-pdv.md](ops/mise-en-pr
   de débit, caractères interdits en XML retirés), #425 (filtres décalés d'une heure au changement d'heure), #426
   (demande devenue sans objet signalée au caissier, refus de l'Admin tracés `pos.admin_action_refused`, champ MFA).
   Toutes fusionnées dans `develop` après une CI verte, par Benginio, Rubly étant indisponible.
-
+- **16/12** — V2-H24 ajoutée à la spécification (§ 8.1), à la demande de Benginio : changer son mot de passe (ancien
+  mot de passe et code MFA), mot de passe oublié depuis « Connexion caisse », nouveau lien envoyé par le Super Admin
+  seul. Personne ne voit ni ne choisit le mot de passe d'un autre.
