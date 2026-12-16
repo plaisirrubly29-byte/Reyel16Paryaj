@@ -2308,7 +2308,9 @@ a.match-line-teams:hover { color: var(--brand); }
 .lottery-pick3 strong { color: var(--text); letter-spacing: 0.05em; }
 
 .lottery-detail { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: start; }
-@media (max-width: 900px) { .lottery-detail { grid-template-columns: minmax(0, 1fr); } }
+/* Fiche du tirage choisi : sous l'en-tête fixe quand la page y descend ; sur téléphone, avant les résultats (16/12). */
+.lottery-slip-area { min-width: 0; scroll-margin-top: calc(var(--nav-h) + 1rem); }
+@media (max-width: 900px) { .lottery-detail { grid-template-columns: minmax(0, 1fr); } .lottery-slip-area { order: -1; } }
 .lottery-history, .lottery-slip { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: var(--shadow-sm); }
 .lottery-history h2, .lottery-slip h2 { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.75rem; }
 .lottery-history-list { list-style: none; margin: 0; padding: 0; }

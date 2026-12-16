@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SportsSidebar } from '../../catalogue/components/SportsSidebar';
 import { Alert } from '../../../shared/components/Alert';
@@ -20,18 +21,33 @@ function soonest(draws: LotteryDraw[]): LotteryDraw | undefined {
 /**
  * Borlette : les tirages du jour (heure, temps restant, dernières boules sorties), puis pour le tirage choisi
  * l'historique des résultats et la fiche pour jouer. Le tirage choisi reste dans l'URL (?tirage=NYM).
+ *
+ * Avec les vrais tirages (19 en production), la fiche est loin sous la liste : un clic sur un tirage amène la page
+ * jusqu'à sa fiche (16/12, « le bouton ne marche pas »). À l'arrivée sur la page, rien ne bouge.
  */
 export function LotteryPage() {
   const draws = useLotteryDraws();
   const [params, setParams] = useSearchParams();
   const list = draws.data ?? [];
   const selected = list.find((d) => d.key === params.get('tirage')) ?? soonest(list);
+  const slipRef = useRef<HTMLDivElement>(null);
+  /** Tirage cliqué dont la fiche reste à montrer (null : pas de défilement en attente). */
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
 
   function select(key: string) {
     const p = new URLSearchParams(params);
     p.set('tirage', key);
     setParams(p, { replace: true });
+    setJumpTo(key);
   }
+
+  // Après l'affichage de la fiche du tirage cliqué : on descend jusqu'à elle (sans animation si l'appareil le demande).
+  useEffect(() => {
+    if (jumpTo === null || selected?.key !== jumpTo) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    slipRef.current?.scrollIntoView?.({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    setJumpTo(null);
+  }, [jumpTo, selected?.key]);
 
   return (
     <div className="sportsbook">
@@ -42,7 +58,7 @@ export function LotteryPage() {
           <span className="lottery-hero-icon" aria-hidden="true"><Icon name="lottery" size={30} /></span>
           <div>
             <h1 id="lottery-title">Borlette</h1>
-            <p>Tirages de Floride et de New York, résultats publiés en direct. Choisissez un tirage pour voir ses boules et jouer.</p>
+            <p>Tirages des États-Unis (New York, Floride, Texas, Géorgie…), résultats publiés en direct. Choisissez un tirage : sa fiche s&apos;ouvre pour jouer.</p>
           </div>
         </section>
 
@@ -89,7 +105,9 @@ export function LotteryPage() {
             {selected && (
               <div className="lottery-detail">
                 <LotteryHistory draw={selected} />
-                <SlipArea draw={selected} />
+                <div className="lottery-slip-area" ref={slipRef}>
+                  <SlipArea draw={selected} />
+                </div>
               </div>
             )}
           </>
