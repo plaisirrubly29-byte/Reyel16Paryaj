@@ -28,8 +28,9 @@ Les workflows GitHub passent `--target` et ne sont pas concernés.
 Réglages de chaque service construit depuis le dépôt (`Azedgroup0/Reyel16Paryaj`, branche `develop`) :
 
 - Dockerfile : `docker/production/Dockerfile`, dossier racine du dépôt.
-- `backend` : commande avant déploiement `php artisan migrate --force && php artisan db:seed --class=PermissionSeeder --force` ;
-  volume monté sur `/var/www/backend/storage/app/kyc` (documents KYC chiffrés).
+- `backend` : commande avant déploiement `php artisan migrate --force && php artisan db:seed --class=PermissionSeeder --force`.
+  **Pas de volume KYC** : un volume Railway appartient à root et l'image tourne en `www-data`, qui ne pourrait pas y
+  écrire. Les documents KYC (fictifs) sont donc perdus à chaque déploiement du Staging.
 - `queue`, `scheduler` : commande de démarrage `reyel16-entrypoint php artisan …`. Le point d'entrée construit les
   caches de Laravel à partir des variables ; le répéter est sans effet si Railway le garde déjà.
 - `web` : domaine Railway sur le port 8080 ; contrôle de santé `/api/v1/health`.
