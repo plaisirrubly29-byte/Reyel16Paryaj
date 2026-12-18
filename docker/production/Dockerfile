@@ -7,6 +7,10 @@
 #
 # Aucun secret dans les images : la configuration vient des variables d'environnement au démarrage
 # (docker/staging/docker-compose.yml + .env du serveur). L'image de développement reste backend/Dockerfile.
+#
+# Sans --target (Railway, qui ne choisit pas de cible) : l'image construite est celle de FINAL_STAGE, « web » par
+# défaut ; « backend » pour les services backend, queue et scheduler (docs/ops/staging-railway.md).
+ARG FINAL_STAGE=web
 
 # ---------------------------------------------------------------------------------------------------------------
 # Backend : PHP 8.3 FPM (même base Debian et mêmes extensions que l'image de développement).
@@ -74,3 +78,9 @@ COPY docker/production/Caddyfile /etc/caddy/Caddyfile
 COPY --from=frontend /app/dist /srv/frontend
 # Point d'entrée PHP : Caddy vérifie que le fichier existe avant de le confier à php-fpm (même chemin des deux côtés).
 COPY backend/public /var/www/backend/public
+
+# ---------------------------------------------------------------------------------------------------------------
+# Image construite sans --target : FINAL_STAGE (web par défaut, comme avant ; backend sur Railway). Avec --target
+# (workflows GitHub, docker build ci-dessus), cette dernière étape est ignorée.
+# ---------------------------------------------------------------------------------------------------------------
+FROM ${FINAL_STAGE}
